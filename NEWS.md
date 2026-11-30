@@ -1,5 +1,15 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+### Fixes
+
+- Float32 on the CPU (#96): the decaying exponentials of the characteristic functions (`exp(ψ)` at large frequencies,
+  `exp(-γT)` in Heston, the Merton jump term) fell into the subnormal range, where each operation costs tens of normal
+  ones. They go through the new `exp_or_zero` hook, exactly zero below `floatmin / eps`, and the Clenshaw sums skip the
+  zero tail. Heston smile of 500 strikes in Float32: `CosMethod(1024)` 4.35 → 0.39 ms, `LewisMethod(400, 4096)` 42.7 →
+  2.79 ms (Float64: 1.07 and 4.59 ms). Prices are unchanged in the cases measured.
+
 ## 0.10.3 (2026-11-30)
 
 ### Changes
