@@ -1,14 +1,17 @@
 # Scalar hooks: the kernels call these instead of the functions of Base, and the extensions of the AD back-ends add
 # methods for their number types where Base does not work or is not differentiable.
 
-# HyperDualNumbers defines neither real nor imag for its complex hyper-duals, Hyper{<:Complex}
-# (JuliaDiff/HyperDualNumbers.jl#38, open since 2022): its extension overloads these two hooks, the only one that does.
-# Every other back-end goes through Base. Once real and imag exist upstream, the hooks and the overloads can go.
+# HyperDualNumbers defines neither real, imag nor conj for its complex hyper-duals, Hyper{<:Complex}
+# (JuliaDiff/HyperDualNumbers.jl#38, open since 2022; PR #43 adds them): its extension overloads these three hooks, the
+# only one that does.
+# Every other back-end goes through Base. Once they exist upstream, the hooks and the overloads can go.
 real_mod(x) = real(x)
 imag_mod(x) = imag(x)
+conj_mod(x) = conj(x)
 # Mooncake cannot differentiate the complex sqrt of Base: its extension overlays this hook.
 sqrt_mod(x) = sqrt(x)
-# DualNumbers and HyperDualNumbers have no sincos: their extensions overload this hook.
+# DualNumbers and HyperDualNumbers have no sincos (JuliaDiff/DualNumbers.jl#106, PR #107; JuliaDiff/HyperDualNumbers.jl#43): their
+# extensions overload this hook.
 sincos_mod(x) = sincos(x)
 # real(exp(z)), without the imaginary part of the exponential.
 exp_mod(x) = exp(real_mod(x)) * cos(imag_mod(x))

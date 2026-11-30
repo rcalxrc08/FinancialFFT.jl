@@ -2,7 +2,7 @@ module FinancialFFTHyperDualNumbersExt
 
 using FinancialFFT, HyperDualNumbers, FFTW
 import FFTW: fft!, fft
-import FinancialFFT: v_value_mod, real_mod, imag_mod, sincos_mod, brfft_mod
+import FinancialFFT: v_value_mod, real_mod, imag_mod, conj_mod, sincos_mod, brfft_mod
 
 # HyperDualNumbers has no sincos. f(x) = f(v) + f'(v) (ε₁ + ε₂ + ε₁₂) + f''(v) ε₁ε₂, and the first two derivatives of
 # sin and cos are again ±sin and ±cos of the value: one sincos of the value gives the two.
@@ -48,5 +48,8 @@ end
 function imag_mod(x::Hyper)
     return hyper(imag_mod(x.value), imag_mod(x.epsilon1), imag_mod(x.epsilon2), imag_mod(x.epsilon12))
 end
+
+# conj is linear: the conjugate of every component (the Carr-Madan input of brfft_mod, #43)
+conj_mod(x::Hyper) = hyper(conj(x.value), conj(x.epsilon1), conj(x.epsilon2), conj(x.epsilon12))
 
 end

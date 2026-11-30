@@ -28,7 +28,7 @@ Every quadrature has a comment naming the rule and its order: the trapezoidal ru
 (`density_integral_price`), the rectangle rule of Lewis, the trapezoidal rule behind the FFT density, the trapezoidal
 rule in `log v` of `fft_parameters.jl`; COS has none. The floors of the convergence figure are not from the Fourier
 quadrature: Simpson with the default `M = 2^10` limits the density pricers to ~5e-10 (O(M⁻⁴)), and the fixed
-log-strike step `2π / A` the Carr-Madan methods (strike interpolation). Keep a comment on any new quadrature.
+log-strike step `π / A` (`2π / A` before #43) the Carr-Madan methods (strike interpolation). Keep a comment on any new quadrature.
 Quadrature weights come from PatternVectors.
 
 ## Carr-Madan (`carrmadan.jl`)
@@ -38,11 +38,18 @@ Quadrature weights come from PatternVectors.
 - The binary call is minus the strike derivative of the call: `α + iv` leaves the denominator, and the price is divided
   by `K`.
 - Both Carr-Madan kernels transform `w .* exp.(ψ(…) .+ v_im .* c)` (#45): the factors that do not depend on the model
-  (signs `(-1)^j`, trapezoidal weights, `dx/2`, the inverse of the denominator with one real division, `inv_denominator`)
+  (signs `(-1)^j`, `dx/2` and 0 at the dropped end, the inverse of the denominator with one real division, `inv_denominator`)
   are floats even when the exponent is a dual, the drift is a phase in the exponent, and the real constant of the
   exponent (`-(1 + α) corr`, `correction / 2`) leaves the FFT for the scalar factor of the prices.
 - Carr-Madan computes the weights in a loop of their own (`carr_madan_weights`, inside `@ignore_derivatives`), which
   measured faster. Measured on Merton against the previous commit: Carr-Madan 35% faster (price) and 19% (ForwardDiff).
+- Both kernels take the trapezoidal sum on the whole line, a Hermitian vector given by its N + 1 entries on the nodes
+  `0, dx, …, A` (weight 0 at `A`), and transform it with `brfft_mod` of length 2N (#43, D-011): the log-strike step is
+  `π / A`, every other strike gives the prices of the former complex FFT of length N, and the 6-point interpolation
+  errs 40-60 times less at a fixed `A`. `brfft` costs 1.1-1.5 times the complex FFT of length N (and 45-95 µs of
+  planning against 10-20): at a fixed `(A, Npow)` a price is 10-55% slower, at equal accuracy (`(A/2, Npow - 1)`, what
+  the tolerance mode picks) 1.0-2.5 times faster. A single complex FFT of length N packing the even and odd outputs
+  measured slower than `brfft` (reverse copies, interleave).
 - `FFTGrid(A, Npow)` and `FFTTolerance(ε, Npow_max)` (the `grid` field) are defined here.
 
 ## Carr-Madan-Lewis (`carrmadan_lewis.jl`)

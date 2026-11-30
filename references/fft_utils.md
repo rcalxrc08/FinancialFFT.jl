@@ -9,7 +9,7 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   extension (components for DualNumbers, HyperDualNumbers, TaylorSeries; one batched `brfft` for ForwardDiff; a tape
   instruction for ReverseDiff; a primitive for Mooncake; a ChainRules `rrule` for Zygote, since the rule of AbstractFFTs
   builds its weights on the CPU). The adjoint is `brfft_adjoint`, `rfft` with weights 1, 2, …, 2, 1 (a PatternVector;
-  an `rfft` plan can be passed). #43 can reuse `brfft_mod` for the Carr-Madan methods.
+  an `rfft` plan can be passed). The Carr-Madan methods use it too (#43).
 - Planning a real FFTW transform costs 38-114 µs (2^10-2^18), as much as a transform of 2^14: the extensions that
   transform several components (DualNumbers, HyperDualNumbers, TaylorSeries) share one `plan_brfft` (FFTW's or FFTA's;
   TaylorSeries writes into one output buffer with `mul_mod!`, FFTW's `mul!` or a copy for FFTA, which has no `mul!` for
@@ -63,7 +63,7 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 
 ## Interpolation at the strikes
 
-Both Carr-Madan methods interpolate the FFT output at the strikes with `grid_interpolate`: 6-point Lagrange
+Both Carr-Madan methods interpolate the FFT output (log-strike step `π / A`, #43) at the strikes with `grid_interpolate`: 6-point Lagrange
 (`lagrange_quintic`, order `h⁶`, about 65 times more accurate than the cubic spline it replaced, #39) with gathers, whose
 pullback is a scatter, so every back-end differentiates it, on the device too; a number on the device is interpolated as
 a one-point array and summed (CUDA extension). The interpolant is only C⁰: strike derivatives jump at the nodes by about

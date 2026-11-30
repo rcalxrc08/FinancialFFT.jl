@@ -7,7 +7,7 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
 | Load | Why |
 |:--|:--|
 | `abstracts.jl` | `AbstractIntegrationMethod`, `AbstractFFTMethod`, `AbstractIntegralMethod`, `AbstractDensityMethod` |
-| `mods.jl` | `real_mod`, `imag_mod`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod` |
+| `mods.jl` | `real_mod`, `imag_mod`, `conj_mod`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod` |
 | `checks.jl` | `check_domain` and one `@non_differentiable` validation per constructor (`check_fft_grid`, `check_lewis`, …) |
 | `references/autodiff.md` | which extension overloads which hook and why |
 | `references/conventions.md` | before adding a hook |

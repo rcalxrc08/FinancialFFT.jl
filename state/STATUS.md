@@ -1,7 +1,7 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-11-27
+the index an agent reads first._ Updated: 2026-11-30
 
 ## Current focus
 
@@ -13,7 +13,7 @@ the index an agent reads first._ Updated: 2026-11-27
 stops on the gradient and accepts a step within the rounding of the loss that halves the gradient. 0.9.0 (2026-11-26,
 breaking, `NEWS.md`): `LewisMethod(ε)` (#48, Lewis part; `grid` field); VibratoMonteCarlo and FinancialCalibrator
 widen their compat. COS from a tolerance next, together with #101. 0.10.0 (2026-11-26, breaking):
-trapezoidal weights for the Carr-Madan methods (#104), `CosMethod(ε)` (#48, fixes #101). #48 open for the densities. 0.10.1 (2026-11-27): `CosMethod(ε)` under ForwardDiff below the tail floor (found by FinancialCalibrator#10).
+trapezoidal weights for the Carr-Madan methods (#104), `CosMethod(ε)` (#48, fixes #101). #48 open for the densities. 0.10.1 (2026-11-27): `CosMethod(ε)` under ForwardDiff below the tail floor (found by FinancialCalibrator#10). 0.10.2 (2026-11-30): Carr-Madan methods on a complex-to-real FFT of length 2N, strike step π / A (#43, D-011).
 
 0.7.0 released 2026-11-22 (localregistry, tag `v0.7.0`; #95, #72, #89, #93, #51, #40; breaking #89, #93, `NEWS.md`);
 VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the next release (`NEWS.md`, Unreleased): #74,
@@ -32,7 +32,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 | #63 | Mooncake on the GPU: Lewis, COS, `CosDensityMethod` work (Mooncake 0.5.72); Carr-Madan and `FFTDensityInverter` do not | `Broken` in `mooncake_gpu` |
 | EnzymeAD/Enzyme.jl#4108 | Enzyme silently wrong on Float32 Heston (complex `sqrt`/`inv`) | use Float64 |
 | #96 | COS on Heston: Float32 2.2x slower than Float64 on the host | — |
-| #88 | density pricers and Carr-Madan stop at 1e-8 to 1e-10 | larger `M` / `A` |
+| #88 | density pricers and Carr-Madan stop at 1e-8 to 1e-10 (Carr-Madan: 40-60 times lower at a fixed `A` with #43) | larger `M` / `A` |
 | #99 | Lewis, COS and the other methods sit on a Float64 floor of about `eps(S0)` (the subtraction from `S0 e^{-dT}`) | the convergence figure draws it (#40); control variate open |
 | #81 | test suite 30-38 minutes on CI (~50 locally) | select suites with `test_args` |
 
@@ -42,7 +42,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
-- #43 complex-to-real FFT for Carr-Madan; #42
+- #42
   complex arrays on the GPU.
 - #49 docs on the Dual Spectral Theorem.
 

@@ -1,5 +1,22 @@
 # FinancialFFT.jl release notes
 
+## 0.10.2 (2026-11-30)
+
+### Changes
+
+- `CarrMadanMethod` and `CarrMadanLewisMethod` (#43, #88): the trapezoidal sum on the whole line is real, so it is
+  transformed by a complex-to-real FFT of length `2^(Npow + 1)` on the same `2^Npow + 1` nodes. The log-strike step
+  halves to `π / A`, and the six-point interpolation in the strike, which limits the prices at a fixed `A`, errs 40-60
+  times less. Prices at a given `(A, Npow)` change (more accurate) and take 10-55% longer; `(A / 2, Npow - 1)` gives the
+  prices of `(A, Npow)` in 0.10.1, faster. With a tolerance, `CarrMadanMethod(ε)` and `CarrMadanLewisMethod(ε)` pick half
+  the `A` and one power of two less: pricing 1.0-2.5 times faster at the same accuracy.
+- `conj_mod` hook (HyperDualNumbers has no `conj` for complex hyper-duals; JuliaDiff/HyperDualNumbers.jl#43).
+
+### Fixes
+
+- GPU suite: the Black-Scholes pricer of the tests used an undefined `und` since 0.8.0.
+
+
 ## 0.10.1 (2026-11-27)
 
 ### Fixes
