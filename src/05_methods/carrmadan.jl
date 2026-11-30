@@ -23,8 +23,8 @@ fft_grid(grid::FFTGrid, method, mcProcess, und, zero_rate, opt) = (grid.A, grid.
     CarrMadanMethod(ε; α = 0.75, Npow_max = 23, mode = SerialMode())
 
 Carr–Madan (1999) FFT method. The damped call transform is integrated with the trapezoidal rule
-on the frequency grid `v ∈ [0, A)` with `2^Npow` nodes, a single FFT returns call prices on a
-log-strike grid, and prices at the requested strikes are interpolated on it with six-point Lagrange polynomials.
+on the frequency grid `v ∈ [0, A)` with `2^Npow` nodes, a single complex-to-real FFT of length `2^(Npow + 1)` returns
+call prices on a log-strike grid of step `π / A`, and prices at the requested strikes are interpolated on it with six-point Lagrange polynomials.
 Supports `EuropeanOption`, `BinaryEuropeanOption` and their smiles.
 
 With a tolerance `ε`, `A` and `Npow` are chosen at pricing time, for the model and the strikes of the payoff, so that the
@@ -34,7 +34,8 @@ parameters are constants for differentiation, and pricing throws an `ArgumentErr
 needed. Choosing them costs about one price: for a model priced many times, compute them once and pass `(A, Npow)`.
 
 # Arguments
-- `A`: upper bound of the frequency integration domain (`A > 0`). The strike grid has step `2π / A`.
+- `A`: upper bound of the frequency integration domain (`A > 0`). The strike grid has step `π / A`; since 0.10.2 (whose
+  step is half that of before), `(A / 2, Npow - 1)` gives the prices of `(A, Npow)` in earlier versions, faster.
 - `Npow`: base-2 logarithm of the number of FFT nodes (`2 < Npow < 24`).
 - `α`: damping exponent (`α > 0`). It needs `E[S^(1 + α)]` to be finite, so it is capped halfway between 1 and the
   exponential moment bound of the model. The frequency step `A / 2^Npow` must be small with respect to the capped value.
@@ -64,23 +65,27 @@ carr_madan_call(price, ::VanillaPayoff) = price
 carr_madan_call(price, opt::BinaryPayoff) = @. price / opt.K
 # 1 / z as conj(z) / |z|², with one real division: z is a denominator of the transforms, far from 0 and from overflow.
 inv_denominator(z) = conj(z) * inv(abs2(z))
-# Quadrature: the trapezoidal rule on the nodes v_j = j dx, weights (1/2, 1, 1, …) dx (the end weight 1/2 at A is dropped,
+# Quadrature: the trapezoidal rule on the nodes v_j = j dx, weights (1/2, 1, 1, …) dx (the end weight at A is dropped,
 # where the integrand has decayed). The real part of the integrand is even in v, so this is the trapezoidal rule on the
 # whole line, which for an integrand analytic in a strip and decayed at A errs only by aliasing: copies of the price at the
 # multiples of the period 2b = 2π / dx of the strike grid, decreasing exponentially in b. Simpson's weights, which this
 # replaced (#104), are (4 T_dx - T_2dx) / 3 and add copies at the odd multiples of b with weight -1/3: they needed one
 # more power of two for the same accuracy (measured on six models, #104). Neither rule is what limits the prices at a
-# fixed A: the log-strike step 2π / A sets the error of the 6-point interpolation in the strike (#88). It is not what limits the prices: the log-strike step 2π / A, fixed by A whatever Npow, sets the error of the
-# 6-point interpolation in the strike (#88).
-# The constant weights of the Carr-Madan transform on the nodes v: signs (-1)^j, trapezoidal weights, dx / 2 and
+# fixed A: the log-strike step, fixed by A whatever Npow, sets the error of the 6-point interpolation in the strike (#88).
+# The rule on the whole line, Σ_{|j| < N} c_j exp(-i v_j k) with c_{-j} = conj(c_j), is real at every k: on the 2N strikes
+# -b + j π / A it is the DFT of length 2N of a Hermitian vector given by its N + 1 entries c_0, …, c_N (c_N = 0, the
+# dropped end), a complex-to-real transform (brfft_mod, #43). Its real part on every other strike is what the complex FFT
+# of length N it replaced gave, and the strike step halves to π / A: the six-point interpolation
+# errs 2^6 times less (40-60 times measured on Black-Scholes and Variance Gamma). Each c_j, j > 0, carries half the
+# weight dx of the rule on [0, A), its conjugate the other half; c_0 is real and keeps its dx / 2: dx / 2 on every node.
+hermitian_trapezoid_signs(N1) = PatternVector(N1, EvenOddPattern(Int8(1), Int8(-1))), PatternVector(N1, FinalValuePattern(Int8(1), Int8(0)))
+# The constant weights of the Carr-Madan transform on the N + 1 nodes v: signs (-1)^j, dx / 2 (0 at the dropped end) and
 # 1 / ((α + iv) (1 + α + iv)), with α + iv dropped by den = one for a binary. In a loop of their own, which vectorises:
 # faster, as measured, than computing them in the broadcast of the exponential.
 function carr_madan_weights(v, alfa, dx, den)
-    N = length(v)
-    one_minus_one = PatternVector(N, EvenOddPattern(Int8(1), Int8(-1)))
-    trapezoid = PatternVector(N, InitialValuePattern(Int8(1), Int8(2)))
+    one_minus_one, dropped_end = hermitian_trapezoid_signs(length(v))
     dx_2 = dx / 2
-    return @. one_minus_one * trapezoid * dx_2 * inv_denominator(den(v * im + alfa) * (alfa + 1 + v * im))
+    return @. one_minus_one * dropped_end * dx_2 * inv_denominator(den(v * im + alfa) * (alfa + 1 + v * im))
 end
 
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanMethod, opt_::FourierPayoff)
@@ -95,30 +100,30 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     FT = float_type(S0, rT, dT, T)
     A = to_float_type(FT, A_grid)
-    #* v-> compute integral as a summation
     dx = A / N
     # A vector, not a float range: Enzyme, which ignores @ignore_derivatives, fails on the TwicePrecision of a float range even
     # with constant inputs (EnzymeAD/Enzyme.jl#4016; Mooncake with active ones, see fft_density.jl). k * dx is rounded once, as the range is.
-    v = ChainRulesCore.@ignore_derivatives adapt_array([k * dx for k = 0:(N-1)], mode)
+    # The N + 1 nodes of the Hermitian half, the last one (A) with weight 0.
+    v = ChainRulesCore.@ignore_derivatives adapt_array([k * dx for k = 0:N], mode)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
-    dk = twoπ / A
+    # the strike step of the transform of length 2N
+    dk = pi / A
     # not pi * N / A: an irrational times an integer is a Float64
     b = N * (pi / A)
     drift_rd = rT - dT
     alfa = ChainRulesCore.@ignore_derivatives carr_madan_damping(mcProcess, T, to_float_type(FT, method.α))
     # transform of exp(α k) C(k): E[exp((1 + α + iv) X)] / ((α + iv) (1 + α + iv)), i.e. the exponent evaluated in
     # 1 + α + iv. The factors that do not depend on the model are constant weights (the signs (-1)^j that centre the strike
-    # grid, the trapezoidal weights, dx / 2, the inverse of the denominator with one real division), on floats even when the
-    # exponent is a dual.
+    # grid, dx / 2, the inverse of the denominator with one real division), on floats even when the exponent is a dual.
     weights = ChainRulesCore.@ignore_derivatives carr_madan_weights(v, alfa, dx, carr_madan_factor(opt))
     # exponent ψ(1 + α + iv) - (1 + α + iv) corr + i v drift: its real constant -(1 + α) corr leaves the FFT (which is
     # linear) and joins the factor of the prices
     drift_corr = drift_rd - corr
-    complex_vec_z_k = @. weights * exp(FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T) + v * im * drift_corr)
-    y = fft(complex_vec_z_k)
-    z_T = @. real_mod(y) * invπ
+    # brfft_mod has the sign +i: the conjugate entries give the DFT, which is real
+    y = brfft_mod((@. conj_mod(weights * exp(FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T) + v * im * drift_corr))), 2 * N)
+    z_T = @. y * invπ
 
-    # prices on the log-strike grid -b + dk j, j = 0, …, N - 1
+    # prices on the log-strike grid -b + dk j, j = 0, …, 2N - 1
     k_interp = @. log(opt.K / S0)
     prices = @. S0 * exp(-dT - (1 + alfa) * corr - alfa * (k_interp - drift_rd)) * $grid_interpolate(z_T, -b, dk, k_interp)
     return call_to_put(carr_madan_call(prices, opt), S0 * exp(-dT), exp(-rT), opt)

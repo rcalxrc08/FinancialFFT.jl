@@ -1,5 +1,5 @@
 # The parameters A and Npow of the Carr-Madan methods from a price tolerance ε (issue #41). Three errors, for the
-# log-strike grid [-b, b) with step dk = 2π / A and b = π N / A:
+# log-strike grid [-b, b) with step dk = π / A (the complex-to-real transform of length 2N, #43) and b = π N / A:
 # - interpolation and truncation: the FFT samples (1/π) Re ∫₀^A exp(-ivk) ψ(v) dv; six-point Lagrange interpolation errs on
 #   exp(-ivk) by at most min(L₆ (v dk)⁶, 1 + Λ₆), and the truncation drops the v > A, so both are bounded by
 #   E(A) = scale / π ∫₀^∞ |ψ(v)| w(v dk) dv, with w = 1 beyond A. E decreases with A: A_min solves E(A) = ε / 2.
@@ -54,13 +54,14 @@ end
 frequency_bound_error(tolerance) = ArgumentError("a tolerance of $tolerance needs A > 1e6: the characteristic function decays too slowly")
 
 # Carr-Madan methods: the smallest A with E(A) <= ε, where the weight is the six-point interpolation error below A and 1
-# beyond it. E is continuous and decreasing in A, and A enters every term (through 2π v / A): bisection in log A, which
-# needs no derivative. Throws if not reached at A = 1e6 (tolerance: the one asked for, for the message).
+# beyond it. E is continuous and decreasing in A, and A enters every term (through v dk = π v / A): bisection in log A,
+# which needs no derivative. Throws if not reached at A = 1e6 (tolerance: the one asked for, for the message).
 function interpolation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where {FT}
     u, m = frequency_error_terms(modulus, scale)
     L6, cap = FT(lagrange_error_constant), 1 + FT(lagrange_lebesgue_constant)
-    weight(θ) = θ < twoπ ? min(L6 * θ^6, cap) : one(θ)
-    E(A) = sum(m[i] * weight(twoπ * u[i] / A) for i in eachindex(u))
+    # θ = v dk reaches π at v = A
+    weight(θ) = θ < pi ? min(L6 * θ^6, cap) : one(θ)
+    E(A) = sum(m[i] * weight(pi * u[i] / A) for i in eachindex(u))
     lo, hi = one(FT), FT(10)^6
     E(hi) > ε && throw(frequency_bound_error(tolerance))
     # 30 halvings of [0, log 1e6] give A to a relative 1e-8

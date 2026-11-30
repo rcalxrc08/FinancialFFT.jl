@@ -81,3 +81,19 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
   Zygote traces, ~11 μs each (FinancialMonteCarlo#80).
 - **Consequences:** breaking for callers catching `AssertionError` (0.7, `NEWS.md`).
 - **Status:** active
+
+## D-011 (2026-11-30, #43) Carr-Madan on the whole-line trapezoidal sum, a complex-to-real FFT of length 2N
+
+- **Decision:** both Carr-Madan methods evaluate the integrand on the N + 1 nodes `0, dx, …, A` (weight 0 at `A`) and
+  transform the Hermitian vector with `brfft_mod(conj(c), 2N)`; the log-strike grid has step `π / A` on `[-b, b)`, and
+  the interpolation bound of `fft_parameters.jl` uses `θ = π v / A`.
+- **Why:** the half-line trapezoidal sum is real on the whole line, so the complex FFT of length N computed an imaginary
+  part to drop; the complex-to-real transform of length 2N returns the same prices on every other strike plus the
+  strikes in between, which halves the step of the 6-point interpolation that limits the prices at a fixed `A` (#88):
+  errors 40-60 times lower. `brfft` is 1.1-1.5 times slower than `fft` of length N, so at equal accuracy
+  (`(A/2, Npow - 1)`) pricing is 1.0-2.5 times faster, at a fixed `(A, Npow)` 10-55% slower. Packing the even and odd
+  outputs in one complex FFT of length N measured slower than `brfft`; the transform of the old method's input
+  (not Hermitian) needed its Hermitian part first and gained nothing (#43).
+- **Consequences:** prices at a given `(A, Npow)` change (more accurate); `CarrMadanMethod(ε)` picks half the `A` and one
+  power of two less. Caching the `brfft` plan across calls (FinancialCalibrator's loss) is left to the caller.
+- **Status:** active

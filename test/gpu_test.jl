@@ -14,7 +14,7 @@ end
 # A smile has a single strike here: its prices are summed, since scalar indexing is disallowed on the GPU.
 function gpu_bs_pricer(method, kind, iscall)
     return function (S0, K, r, T, sigma, d)
-        price = pricer(BlackScholesProcess(sigma), und, ZeroRate(r), FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode()), gpu_payoff(kind, T, K, iscall))
+        price = pricer(BlackScholesProcess(sigma), Underlying(S0, d), ZeroRate(r), FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode()), gpu_payoff(kind, T, K, iscall))
         return price isa AbstractArray ? sum(price) : price
     end
 end
