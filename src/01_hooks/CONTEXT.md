@@ -18,7 +18,7 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
   inactive for Enzyme, component-wise for duals and series).
 - `sqrt_mod` exists because Mooncake cannot differentiate Base's complex `sqrt`; `sincos_mod` because DualNumbers and
   HyperDualNumbers have no `sincos`.
-- `exp_or_zero` (and `exp_mod`, which uses it) is zero where `Re x < log(floatmin / eps)`: subnormals cost the CPU tens of
+- `exp_or_zero` (and `exp_mod`, which uses it) is zero where `Re x < log(floatmin) / 2`: subnormals cost the CPU tens of
   normal operations in every later kernel (#96, D-012). Generic, no extension method: the test is on `v_value_mod`.
 - Constructors validate through one function each from `checks.jl` (`DomainError` with the value), marked
   `@non_differentiable` and called without `@ignore_derivatives`: its closure costs ~11 μs per block under Zygote
@@ -35,6 +35,6 @@ Setup: `using FinancialFFT`.
 | Check | Expect |
 |:--|:--|
 | `FinancialFFT.v_value_mod(1.5)`, `FinancialFFT.real_mod(1.0 + 2.0im)` | `1.5`, `1.0` |
-| `FinancialFFT.exp_or_zero(-70f0)`, `FinancialFFT.exp_or_zero(-60f0)` | `0f0`, `exp(-60f0)` |
+| `FinancialFFT.exp_or_zero(-50f0)`, `FinancialFFT.exp_or_zero(-40f0)` | `0f0`, `exp(-40f0)` |
 | `LewisMethod(100.0, 2)` | throws `DomainError` (value 2) |
 | `run_tests()` with `test_args = ["types"]` | pass |

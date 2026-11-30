@@ -8,7 +8,8 @@ _Coding standards that hold in every stage._ (Layer 3 reference.)
 - Numeric kernels call the hooks (`real_mod`, `imag_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `adapt_array`, …),
   never `real`/`imag`/raw arrays (`autodiff.md`).
 - An exponential that decays with the frequency (`exp(ψ)` of a characteristic function, `exp(-γT)` in Heston, a jump
-  term) goes through `exp_or_zero`: zero below `floatmin / eps`, never subnormal (#96, D-012).
+  term) goes through `exp_or_zero`: zero below `sqrt(floatmin)`, never subnormal, with room for the products with the
+  weights (#96, D-012).
 - Constants for AD inside `@ignore_derivatives ignore_derivatives_mod.(…)`; constant setup in named functions Enzyme
   can mark inactive; no float ranges on any path (Enzyme).
 - No element-wise indexing of arrays that may live on the device; one strike per column through a lazy `transpose`.

@@ -133,7 +133,7 @@ struct CosTermModulus{E, M, TT}
     model::M
     T::TT
 end
-(m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp(real_mod(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
+(m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real_mod(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
 
 function cos_range_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)

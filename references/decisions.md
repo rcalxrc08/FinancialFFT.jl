@@ -101,15 +101,18 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
 ## D-012 (2026-11-30, #96) No subnormals: decaying exponentials through `exp_or_zero`
 
 - **Decision:** every exponential that decays with the frequency (`exp(ψ)` of a characteristic function, `exp(-γT)` in
-  Heston, the Merton jump term) goes through `exp_or_zero`, exactly zero where `Re x < log(floatmin / eps)` of the
+  Heston, the Merton jump term) goes through `exp_or_zero`, exactly zero where `Re x < log(floatmin) / 2` of the
   value type (the test on `v_value_mod`, the argument replaced so no subnormal exponential is computed), in every mode;
   the CPU Clenshaw sums start at the last coefficient above `floatmin / eps` (`clenshaw_trim`, once per series).
 - **Why:** in Float32 these values reach the subnormal range (below 1.2e-38), and each CPU operation on a subnormal costs
   tens of normal ones, in every kernel that reads them: Float32 was 2-10 times slower than Float64 on Heston (COS,
-  Lewis smiles, CosDensity, Carr-Madan). The dropped values are below about 1e-31 (Float32) and 1e-292 (Float64), far
-  below the rounding of a price; prices were bitwise unchanged on the 48 cases checked. Flushing subnormals with
+  Lewis smiles, CosDensity, Carr-Madan). The dropped values are below `sqrt(floatmin)`, about 1e-19 (Float32) and
+  1e-154 (Float64), far below the rounding of a price; prices were bitwise unchanged on every method, six models, two
+  maturities, calls and binaries, in both precisions. `floatmin / eps` (a first version) left no margin for the
+  products with the quadrature weights (about eps at the end of a Carr-Madan grid), which were still subnormal. Flushing subnormals with
   `set_zero_subnormals` instead would change the state of the caller's thread and miss FFTW's threads.
 - **Consequences:** a new rule in `conventions.md` and `CLAUDE.md`. The thresholds use `floatmin` and `eps` of the type:
-  `eps(v)` of a small value is itself subnormal (a first version did this). The CUDA path gains the same test, where
+  `eps(v)` of a small value is itself subnormal (a first version did this). The error bounds of the tolerance forms
+  use `exp_or_zero` too, and `interpolation_frequency_bound` skips the terms whose sum is below `ε eps`. The CUDA path gains the same test, where
   subnormals cost nothing; the GPU suite has to confirm it.
 - **Status:** active

@@ -13,14 +13,16 @@ sqrt_mod(x) = sqrt(x)
 # DualNumbers and HyperDualNumbers have no sincos (JuliaDiff/DualNumbers.jl#106, PR #107; JuliaDiff/HyperDualNumbers.jl#43): their
 # extensions overload this hook.
 sincos_mod(x) = sincos(x)
-# exp(x) of a characteristic function, or exactly zero where Re x < log(floatmin / eps) (-62 in Float32, -672 in
-# Float64): below about 1e-31 (Float32) the values add nothing above the rounding of a price, and on the CPU each
-# operation on a subnormal costs tens of normal ones, in every kernel that reads them (#96: Float32 Heston pricing 2-4
-# times slower than Float64). The argument is replaced too, so no subnormal exponential is computed; the test is on the
-# value (a constant for differentiation, and the derivatives there are as negligible). Every mode, the GPU included.
+# exp(x) of a characteristic function, or exactly zero where Re x < log(floatmin) / 2 (-43.7 in Float32, -354 in
+# Float64): below sqrt(floatmin), about 1e-19 in Float32, the values add nothing above the rounding of a price, and on the
+# CPU each operation on a subnormal costs tens of normal ones, in every kernel that reads them (#96: Float32 Heston
+# pricing 2-10 times slower than Float64). The margin of sqrt(floatmin) keeps the products with the quadrature weights
+# (down to about eps) normal too; floatmin / eps did not (Carr-Madan). The argument is replaced too, so no subnormal
+# exponential is computed; the test is on the value (a constant for differentiation, and the derivatives there are as
+# negligible). Every mode, the GPU included.
 function exp_or_zero(x)
     x_r = v_value_mod(real_mod(x))
-    negligible = x_r < log(floatmin(typeof(x_r)) / eps(typeof(x_r)))
+    negligible = x_r < log(floatmin(typeof(x_r))) / 2
     e = exp(ifelse(negligible, zero(x), x))
     return ifelse(negligible, zero(e), e)
 end
