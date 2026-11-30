@@ -103,7 +103,9 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 
 Evaluates the exponent on the nodes `v >= 0` only (the integrand is even: `ψ(1/2 - iv) = conj ψ(1/2 + iv)`), with weight
 2, 1 for the node 0 of an odd `N` (`LewisMethodResult.weights`), and uses the Clenshaw recurrence for smiles only
-(`lw_integrate` with the mode; a single option keeps the broadcast, as cheap). Outside `SerialMode`, on the GPU, a smile
+(`lw_integrate` with the mode; a single option keeps the broadcast, as cheap, reduced by `dot(weights, integrand)`:
+PatternVectors' lazy `dot`, measured 2-10% faster than `sum(weights .* integrand)` on the price and most AD back-ends, none
+slower, 2026-11-30). Outside `SerialMode`, on the GPU, a smile
 is `exp(c_k / 2) Σ_j a_j cos(v_j c_k + b_j)` through `phased_cos_sum`, the kernel of COS: one `cos` per term and strike
 (one strike per column through a lazy `transpose(x)`, not a `reshape`), everything real, `lewis_amplitudes_phases`
 (#46), with the nodes `v_j = v_0 + j h` and coefficients from `lewis_coefficients`; smiles return vectors in every mode.

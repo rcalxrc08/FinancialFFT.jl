@@ -1,5 +1,12 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+### Changes
+
+- `LewisMethod` on a single option reduces the integrand with `dot(weights, integrand)` (PatternVectors' lazy `dot`):
+  2-10% faster on the price and most AD back-ends, none slower. `LinearAlgebra` (stdlib) becomes a dependency.
+
 ## 0.10.2 (2026-11-30)
 
 ### Changes

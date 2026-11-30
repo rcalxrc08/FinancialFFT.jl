@@ -3,6 +3,7 @@ import FFTA
 using FFTW, PatternVectors, MuladdMacro, ChainRulesCore, FinancialMonteCarlo, Adapt
 import FinancialMonteCarlo: BinaryEuropeanOptionSmile, EuropeanOptionSmile
 using IrrationalConstants: twoπ, invπ
+using LinearAlgebra: dot
 include("01_hooks/abstracts.jl")
 include("01_hooks/mods.jl")
 include("01_hooks/checks.jl")
