@@ -86,7 +86,7 @@ end
 function evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re1, im1)
     re_term = corr_adj / 2 + re1
     term_im = corr_adj * v + im1
-    exp_re = exp(re_term)
+    exp_re = exp_or_zero(re_term)
     sin_im, cos_im = sincos(term_im)
     return exp_re * (cos_im / 2 + sin_im * v) / (1 // 4 + v^2)
 end
@@ -152,8 +152,8 @@ end
 # - binary: exp(c / 2 + Re ψ) (cos θ / 2 + v sin θ) / (1/4 + v²), θ = v c + Im ψ, and
 #   cos θ / 2 + v sin θ = sqrt(1/4 + v²) cos(θ - atan(2v)).
 # Everything is real: no tuples in the broadcast (Zygote on the GPU), and no arrays mixing real and complex numbers.
-lewis_amplitudes_phases(v, char_exp_v, weights, ::VanillaPayoff) = (@. weights * exp(real_mod(char_exp_v)) / (1 // 4 + v^2)), imag_mod.(char_exp_v)
-lewis_amplitudes_phases(v, char_exp_v, weights, ::BinaryPayoff) = (@. weights * exp(real_mod(char_exp_v)) / sqrt(1 // 4 + v^2)), (@. imag_mod(char_exp_v) - atan(2 * v))
+lewis_amplitudes_phases(v, char_exp_v, weights, ::VanillaPayoff) = (@. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)), imag_mod.(char_exp_v)
+lewis_amplitudes_phases(v, char_exp_v, weights, ::BinaryPayoff) = (@. weights * exp_or_zero(real_mod(char_exp_v)) / sqrt(1 // 4 + v^2)), (@. imag_mod(char_exp_v) - atan(2 * v))
 function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr)
     corr_adj = @. log(S0 / abstractPayoff.K) + rT_corr + dT
     v = char_exp_v_r.v_im_adj
@@ -167,12 +167,12 @@ lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr, ::Financ
 # Coefficients C_j of the integrand, Re[exp((1/2 + i v_j) c) C_j] for c = log(S0 / K) + …, as real and imaginary parts:
 # exp(ψ_j) / (1/4 + v_j²) for vanilla options, exp(ψ_j) / (1/2 + i v_j) for binary ones.
 function lewis_coefficients(v, char_exp_v, ::VanillaPayoff)
-    w = @. exp(real_mod(char_exp_v)) / (1 // 4 + v^2)
+    w = @. exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
     sin_cos = @. sincos_mod(imag_mod(char_exp_v))
     return (@. w * last(sin_cos)), (@. w * first(sin_cos))
 end
 function lewis_coefficients(v, char_exp_v, ::BinaryPayoff)
-    w = @. exp(real_mod(char_exp_v)) / (1 // 4 + v^2)
+    w = @. exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
     sin_cos = @. sincos_mod(imag_mod(char_exp_v))
     return (@. w * (last(sin_cos) / 2 + v * first(sin_cos))), (@. w * (first(sin_cos) / 2 - v * last(sin_cos)))
 end
@@ -186,9 +186,10 @@ function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj,
     c_re_unweighted, c_im_unweighted = lewis_coefficients(v, char_exp_v_r.char_exp_v, abstractPayoff)
     c_re = c_re_unweighted .* char_exp_v_r.weights
     c_im = c_im_unweighted .* char_exp_v_r.weights
+    c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     v_0 = first(v)
     h = (last(v) - v_0) / (length(v) - 1)
-    total_sum_lewis = map(c -> lewis_clenshaw(c_re, c_im, v_0, h, c), corr_adj)
+    total_sum_lewis = map(c -> lewis_clenshaw(c_re_sum, c_im_sum, v_0, h, c), corr_adj)
     return convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, abstractPayoff)
 end
 function lewis_clenshaw(c_re, c_im, v_0, h, c)

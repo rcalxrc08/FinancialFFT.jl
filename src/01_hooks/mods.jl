@@ -13,8 +13,19 @@ sqrt_mod(x) = sqrt(x)
 # DualNumbers and HyperDualNumbers have no sincos (JuliaDiff/DualNumbers.jl#106, PR #107; JuliaDiff/HyperDualNumbers.jl#43): their
 # extensions overload this hook.
 sincos_mod(x) = sincos(x)
-# real(exp(z)), without the imaginary part of the exponential.
-exp_mod(x) = exp(real_mod(x)) * cos(imag_mod(x))
+# exp(x) of a characteristic function, or exactly zero where Re x < log(floatmin / eps) (-62 in Float32, -672 in
+# Float64): below about 1e-31 (Float32) the values add nothing above the rounding of a price, and on the CPU each
+# operation on a subnormal costs tens of normal ones, in every kernel that reads them (#96: Float32 Heston pricing 2-4
+# times slower than Float64). The argument is replaced too, so no subnormal exponential is computed; the test is on the
+# value (a constant for differentiation, and the derivatives there are as negligible). Every mode, the GPU included.
+function exp_or_zero(x)
+    x_r = v_value_mod(real_mod(x))
+    negligible = x_r < log(floatmin(typeof(x_r)) / eps(typeof(x_r)))
+    e = exp(ifelse(negligible, zero(x), x))
+    return ifelse(negligible, zero(e), e)
+end
+# real(exp(z)), without the imaginary part of the exponential (zero where exp_or_zero is).
+exp_mod(x) = exp_or_zero(real_mod(x)) * cos(imag_mod(x))
 # The value of a number without its derivatives (extensions: the value of a dual, of a tracked real, the constant term
 # of a Taylor series).
 v_value_mod(s::Real) = s

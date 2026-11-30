@@ -93,7 +93,7 @@ function fft_density_values(mcProcess, und, r, N, A, a, T, mode)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     phase = drift_rd - corr - a
     char_exp = characteristic_exponent_i.(u_im, mcProcess, T)
-    Y_r = brfft_mod((@. exp(char_exp + phase * u_im)), 2 * n2)
+    Y_r = brfft_mod((@. exp_or_zero(char_exp + phase * u_im)), 2 * n2)
     twice_A = 2 * A
     density_vals_adj = density_floor.(Y_r ./ twice_A, eps(FT))
     ChainRulesCore.@ignore_derivatives @assert !isnan(sum(density_vals_adj) * twice_A / (2 * n2)) "Returned result is NaN"

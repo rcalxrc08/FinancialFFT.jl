@@ -23,7 +23,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 | Item | Branch | Issue | Next step |
 |:--|:--|:--|:--|
-| — | — | — | — |
+| Subnormals in Float32: `exp_or_zero` at every decaying `exp`, Clenshaw tail trimmed | `claude/sharp-newton-iwmul9` | #96 | library sweep before/after, test suites, GPU suite (no GPU in the cloud session), decision D-012, `NEWS.md` |
 
 ## Known issues
 
@@ -31,7 +31,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 |:--|:--|:--|
 | #63 | Mooncake on the GPU: Lewis, COS, `CosDensityMethod` work (Mooncake 0.5.72); Carr-Madan and `FFTDensityInverter` do not | `Broken` in `mooncake_gpu` |
 | EnzymeAD/Enzyme.jl#4108 | Enzyme silently wrong on Float32 Heston (complex `sqrt`/`inv`) | use Float64 |
-| #96 | COS on Heston: Float32 2.2x slower than Float64 on the host | — |
+| #96 | Float32 subnormals on the host (Heston: COS 4x, Lewis smiles 9x slower than Float64; also Carr-Madan, CosDensity, Merton) | fixed on `claude/sharp-newton-iwmul9`, untested on the GPU |
 | #88 | density pricers and Carr-Madan stop at 1e-8 to 1e-10 (Carr-Madan: 40-60 times lower at a fixed `A` with #43) | larger `M` / `A` |
 | #99 | Lewis, COS and the other methods sit on a Float64 floor of about `eps(S0)` (the subtraction from `S0 e^{-dT}`) | the convergence figure draws it (#40); control variate open |
 | #81 | test suite 30-38 minutes on CI (~50 locally) | select suites with `test_args` |

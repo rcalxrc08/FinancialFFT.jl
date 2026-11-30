@@ -30,6 +30,7 @@ Rules for every change (details in `references/conventions.md` and `references/a
 
 - Prices keep the float type of the inputs: no Float64 literals, no `pi * N`, no float ranges (Enzyme).
 - Numeric kernels go through the hooks (`real_mod`, `v_value_mod`, `ignore_derivatives_mod`, `adapt_array`, …);
+  a decaying `exp` (of `ψ`, `-γT`, a jump term) through `exp_or_zero`, never subnormal (#96);
   constants for AD inside `@ignore_derivatives ignore_derivatives_mod.(…)`.
 - No element-wise indexing of arrays that may live on the device; pricing paths type stable.
 - Every quadrature names its rule and order; `@muladd` for every `a * b + c`.

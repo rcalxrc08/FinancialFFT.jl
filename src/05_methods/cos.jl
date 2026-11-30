@@ -78,8 +78,9 @@ function cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.Seria
     sin_cos = sincos_mod.(phase)
     c_re = @. coefficient * last(sin_cos)
     c_im = @. coefficient * first(sin_cos)
+    c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     θ = x .* (last(u) / (length(u) - 1))
-    return map(θ_j -> cos_clenshaw(c_re, c_im, θ_j), θ)
+    return map(θ_j -> cos_clenshaw(c_re_sum, c_im_sum, θ_j), θ)
 end
 cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.AbstractMode) = phased_cos_sum(coefficient, phase, u, x)
 
@@ -178,7 +179,7 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     end
     driftT = rT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
-    coefficient = @. payoff * exp(FinancialFFT.real_mod(v_char_exp)) / bma
+    coefficient = @. payoff * exp_or_zero(FinancialFFT.real_mod(v_char_exp)) / bma
     phase = @. FinancialFFT.imag_mod(v_char_exp)
     S0_adj = S0 * exp(-dT)
     x = @. log(S0_adj / K) + driftT - a
