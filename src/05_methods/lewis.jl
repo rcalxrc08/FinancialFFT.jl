@@ -141,7 +141,7 @@ function lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr)
     corr_adj = log(S0 / abstractPayoff.K) + rT_corr + dT
     char_exp_v = char_exp_v_r.char_exp_v
     v_im_adj = char_exp_v_r.v_im_adj
-    total_sum_lewis = sum(char_exp_v_r.weights .* evaluate_integrand_lewis_v2(v_im_adj, corr_adj, char_exp_v, abstractPayoff))
+    total_sum_lewis = dot(char_exp_v_r.weights, evaluate_integrand_lewis_v2(v_im_adj, corr_adj, char_exp_v, abstractPayoff))
     return convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, abstractPayoff)
 end
 
