@@ -58,7 +58,11 @@ end
 # each operation on a subnormal costs the CPU tens of times a normal one, in the recurrence too while it starts from them
 # (#96: a Heston smile by COS 4 times slower in Float32 than in Float64). Views, once per series (not per strike); the
 # index is computed on the values. CPU only: it reads the coefficients one by one.
-clenshaw_significant(x) = abs(v_value_mod(x)) >= floatmin(v_value_mod(x)) / eps(v_value_mod(x))
+# floatmin and eps of the type, not of the value: eps(v) is the spacing at v, subnormal for a small v (#96).
+function clenshaw_significant(x)
+    v = v_value_mod(x)
+    return abs(v) >= floatmin(typeof(v)) / eps(typeof(v))
+end
 function clenshaw_trim(c_re, c_im)
     n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(c_re, c_im)
     return view(c_re, firstindex(c_re):n), view(c_im, firstindex(c_im):n)
