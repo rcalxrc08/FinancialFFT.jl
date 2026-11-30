@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.10.3 (2026-11-30)
 
 ### Changes
 
