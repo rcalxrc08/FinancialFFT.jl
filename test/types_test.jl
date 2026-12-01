@@ -40,4 +40,23 @@
             @test (@inferred FinancialFFT.density_values(f, [-0.1, 0.0, 0.1])) isa Vector{Float64}
         end
     end
+    # No subnormals (#96, D-012): exp_or_zero is exactly zero below sqrt(floatmin) and exp above, for real and complex
+    # arguments and dual numbers; clenshaw_trim drops only a tail below floatmin / eps.
+    @testset "exp_or_zero and clenshaw_trim" begin
+        for T in (Float32, Float64)
+            cut = log(floatmin(T)) / 2
+            @test FinancialFFT.exp_or_zero(T(cut - 1)) === zero(T)
+            @test FinancialFFT.exp_or_zero(T(cut + 1)) == exp(T(cut + 1))
+            @test FinancialFFT.exp_or_zero(complex(T(cut - 1), T(2))) === zero(Complex{T})
+            @test FinancialFFT.exp_or_zero(complex(T(-1), T(2))) == exp(complex(T(-1), T(2)))
+            @test (@inferred FinancialFFT.exp_or_zero(T(-3))) isa T
+            d = FinancialFFT.exp_or_zero(ForwardDiff.Dual(T(cut - 1), one(T)))
+            @test ForwardDiff.value(d) == 0 && ForwardDiff.partials(d)[1] == 0
+            @test !issubnormal(FinancialFFT.exp_or_zero(T(cut - 1) / 2))
+            c = T[1, 0.5, 1e-3, floatmin(T), 0, 0]
+            @test length(FinancialFFT.clenshaw_trim(c)) == 3
+            c_re, c_im = FinancialFFT.clenshaw_trim(c, T[0, 0, 0, 0, 1, 0])
+            @test length(c_re) == length(c_im) == 5
+        end
+    end
 end

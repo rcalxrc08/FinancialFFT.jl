@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.10.4 (2026-12-01)
 
 ### Fixes
 
@@ -10,7 +10,9 @@
   zero tail. Heston smile of 500 strikes in Float32: `CosMethod(1024)` 4.35 → 0.39 ms, `LewisMethod(400, 4096)` 42.7 →
   2.79 ms (Float64: 1.07 and 4.59 ms). The grid search of `CarrMadanMethod(ε)` and
   `CarrMadanLewisMethod(ε)` skips its negligible terms (20-25% faster in Float32). Prices are bitwise unchanged on
-  every method, six models, two maturities, calls and binaries, in Float32 and Float64.
+  every method, six models, two maturities, calls and binaries, in Float32 and Float64. Measured against 0.10.3 on
+  smiles of 500 strikes (Heston, BS, VG; COS, Lewis, Carr-Madan, Carr-Madan-Lewis): Float32 up to 21 times faster
+  (Heston Lewis), Float64 4.5-5 times on Black-Scholes COS and Lewis, no case slower beyond noise (5%).
 
 ## 0.10.3 (2026-11-30)
 

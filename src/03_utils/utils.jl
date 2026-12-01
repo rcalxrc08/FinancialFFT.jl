@@ -56,7 +56,7 @@ end
 # The coefficients of a series for the Clenshaw sums, without its tail of terms below floatmin / eps (subnormal or zero,
 # as the decay of φ leaves most of a COS or Lewis grid in Float32): they add nothing above the rounding of the price, and
 # each operation on a subnormal costs the CPU tens of times a normal one, in the recurrence too while it starts from them
-# (#96: a Heston smile by COS 4 times slower in Float32 than in Float64). Views, once per series (not per strike); the
+# (#96: a Heston smile by COS 4 times slower in Float32 than in Float64). Copies (a view made the recurrence over 500 strikes up to 30% slower in Float64), once per series (not per strike); the
 # index is computed on the values. CPU only: it reads the coefficients one by one.
 # floatmin and eps of the type, not of the value: eps(v) is the spacing at v, subnormal for a small v (#96).
 function clenshaw_significant(x)
@@ -65,11 +65,11 @@ function clenshaw_significant(x)
 end
 function clenshaw_trim(c_re, c_im)
     n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(c_re, c_im)
-    return view(c_re, firstindex(c_re):n), view(c_im, firstindex(c_im):n)
+    return c_re[firstindex(c_re):n], c_im[firstindex(c_im):n]
 end
 function clenshaw_trim(coefficients)
     n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(coefficients, coefficients)
-    return view(coefficients, firstindex(coefficients):n)
+    return coefficients[firstindex(coefficients):n]
 end
 function clenshaw_last_index(c_re, c_im)
     for k = lastindex(c_re):-1:(firstindex(c_re)+1)
