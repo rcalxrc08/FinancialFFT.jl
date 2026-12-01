@@ -66,7 +66,7 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     one_half = one(dx) / 2
     # correction (1/2 + ix) + ψ(1/2 + ix): the real constant correction / 2 leaves the FFT and joins the factor of the
     # integral. brfft_mod has the sign +i: the conjugate entries give the DFT, which is real.
-    integral_value = brfft_mod((@. conj_mod(one_minus_one * dropped_end * dx_2 * inverse_denominator(x) * exp(FinancialFFT.characteristic_exponent_i(complex(one_half, x), mcProcess, T) + x * im * correction))), 2 * N)
+    integral_value = brfft_mod((@. conj_mod(one_minus_one * dropped_end * dx_2 * inverse_denominator(x) * exp_or_zero(FinancialFFT.characteristic_exponent_i(complex(one_half, x), mcProcess, T) + x * im * correction))), 2 * N)
     # the integral on the log-strike grid -N π / A + π j / A, j = 0, …, 2N - 1
     pi_over_A = pi / A
     integral = @. exp(correction / 2 - rT) * invπ * $grid_interpolate(integral_value, -N * pi_over_A, pi_over_A, log(opt.K / S0))

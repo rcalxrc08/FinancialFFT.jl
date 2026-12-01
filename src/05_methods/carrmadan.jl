@@ -120,7 +120,7 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     # linear) and joins the factor of the prices
     drift_corr = drift_rd - corr
     # brfft_mod has the sign +i: the conjugate entries give the DFT, which is real
-    y = brfft_mod((@. conj_mod(weights * exp(FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T) + v * im * drift_corr))), 2 * N)
+    y = brfft_mod((@. conj_mod(weights * exp_or_zero(FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T) + v * im * drift_corr))), 2 * N)
     z_T = @. y * invπ
 
     # prices on the log-strike grid -b + dk j, j = 0, …, 2N - 1

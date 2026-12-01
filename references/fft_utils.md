@@ -44,6 +44,10 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 - `clenshaw_exp_sum` (complex coefficients as real/imaginary arrays, `Val(true)` for the real part only) and
   `clenshaw_cos_sum` (real coefficients) are shared by COS, Lewis smiles and `CosDensity` (its `density_value`, and its
   `density_array` in `SerialMode`).
+- The CPU callers (COS, Lewis smiles, `CosDensity`) start the recurrence at the last coefficient above `floatmin / eps`
+  (`clenshaw_trim`, copies, once per series: views made the recurrence up to 30% slower in Float64; #96): the rest is zero after `exp_or_zero`. The threshold uses `floatmin`
+  and `eps` of the type: `eps(v)` of a small value is subnormal, and dividing by it made the scan itself the slowest part
+  (88 μs of a 137 μs single-option COS price in a first version).
 - Near θ = 0 or π (`|cos θ| > 0.95`) they switch to Reinsch's form, on `d_k = b_k - σ b_{k+1}`: about 1.8 times slower
   per term (longer dependency chain), but on the Lewis coefficients, where `θ = h c` is close to 0 at the money, the
   plain recurrence errs by up to 1e-7 and Reinsch's by 1e-13.

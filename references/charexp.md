@@ -16,6 +16,8 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
 - Methods call the three-argument `characteristic_exponent_i(imv, process, T)`, the log of `E[exp(imv X_T)]`, which
   defaults to `ψ_i * T`: a process that is not Lévy (Heston, nonlinear in `T`) defines the three-argument `_i`/`_vi`
   instead.
+- `exp(-γT)` (Heston) and the Merton jump term `exp(…) - 1` go through `exp_or_zero`: at large frequencies they
+  underflow, and the subnormals made Heston's exponent 35% slower in Float32 (#96).
 - Complex `sqrt` goes through `sqrt_mod` (Mooncake cannot differentiate Base's, `autodiff.md`).
 - Open: #82 (LogNormalMixture exponent, ShiftedProcess by a strike shift), #90 (Heston from an arbitrary starting
   variance). `charexp_and_ders.jl` (untracked, git-excluded) is WIP for derivatives.

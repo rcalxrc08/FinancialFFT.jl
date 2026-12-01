@@ -61,7 +61,13 @@ function interpolation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) wh
     L6, cap = FT(lagrange_error_constant), 1 + FT(lagrange_lebesgue_constant)
     # θ = v dk reaches π at v = A
     weight(θ) = θ < pi ? min(L6 * θ^6, cap) : one(θ)
-    E(A) = sum(m[i] * weight(pi * u[i] / A) for i in eachindex(u))
+    # Terms whose sum stays below ε eps cannot change the comparison with ε: a term m_i below `negligible`, or one with
+    # θ below θ_cut (then m_i L6 θ⁶ <= negligible). Skipping them keeps every product above floatmin: at the low
+    # frequencies θ⁶ underflows in Float32, and subnormals made this search 10% slower (#96).
+    negligible = ε * eps(FT) / length(u)
+    θ_cut = (negligible / (L6 * maximum(m)))^(1 // 6)
+    term(m_i, θ) = (m_i < negligible) | (θ < θ_cut) ? zero(m_i) : m_i * weight(θ)
+    E(A) = sum(term(m[i], pi * u[i] / A) for i in eachindex(u))
     lo, hi = one(FT), FT(10)^6
     E(hi) > ε && throw(frequency_bound_error(tolerance))
     # 30 halvings of [0, log 1e6] give A to a relative 1e-8
@@ -114,7 +120,7 @@ function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, model, und, zero_
     k_min = log(K_min / S0)
     # |α + iv|² for a vanilla option, 1 for a binary (carr_madan_factor is identity or one)
     den = carr_madan_factor(opt)
-    modulus(v) = v_value_mod(exp(real_mod(FinancialFFT.characteristic_exponent_i(v * im + 1 + α_d, model, T)) - (1 + α_d) * corr) / sqrt(den(α_d^2 + v^2) * ((1 + α_d)^2 + v^2)))
+    modulus(v) = v_value_mod(exp_or_zero(real_mod(FinancialFFT.characteristic_exponent_i(v * im + 1 + α_d, model, T)) - (1 + α_d) * corr) / sqrt(den(α_d^2 + v^2) * ((1 + α_d)^2 + v^2)))
     # the price is F0 exp(-α (k - drift)) times the damped call, divided by K for a binary
     scale, P, c, γ = opt isa BinaryPayoff ? (F0 * exp(-α_d * (k_min - drift)) / K_min, exp(-rT), zero(FT), 1 + α_d) : (F0 * exp(-α_d * (k_min - drift)), F0, one(FT), α_d)
     # weight 2 on the copies at ±2b
@@ -133,7 +139,7 @@ function lewis_error_setup(model, und, zero_rate, opt, ε)
     correction = drift - corr
     den = lewis_denominator(opt)
     # |den(x)| = den(|x|) for both abs2 and identity
-    modulus(v) = v_value_mod(exp(real_mod(correction * (1 // 2 + v * im) + FinancialFFT.characteristic_exponent_i(1 // 2 + v * im, model, T))) / den(sqrt(1 // 4 + v^2)))
+    modulus(v) = v_value_mod(exp_or_zero(real_mod(correction * (1 // 2 + v * im) + FinancialFFT.characteristic_exponent_i(1 // 2 + v * im, model, T))) / den(sqrt(1 // 4 + v^2)))
     # the integral is exp(k / 2) times the binary, exp(-k / 2) (F0 - C) / S0 for a vanilla option
     scale = opt isa BinaryPayoff ? sqrt(S0 / K_min) * exp(-rT) : sqrt(S0 * K_max) * exp(-rT)
     return (; FT, T, S0, rT, F0 = S0 * exp(-dT), K_min, K_max, corr, drift, ε, modulus, scale)

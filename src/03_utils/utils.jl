@@ -53,6 +53,30 @@ function ChainRulesCore.rrule(::typeof(brfft_mod), x::AbstractVector, n::Integer
     return brfft_mod(x, n), brfft_mod_pullback
 end
 
+# The coefficients of a series for the Clenshaw sums, without its tail of terms below floatmin / eps (subnormal or zero,
+# as the decay of φ leaves most of a COS or Lewis grid in Float32): they add nothing above the rounding of the price, and
+# each operation on a subnormal costs the CPU tens of times a normal one, in the recurrence too while it starts from them
+# (#96: a Heston smile by COS 4 times slower in Float32 than in Float64). Copies (a view made the recurrence over 500 strikes up to 30% slower in Float64), once per series (not per strike); the
+# index is computed on the values. CPU only: it reads the coefficients one by one.
+# floatmin and eps of the type, not of the value: eps(v) is the spacing at v, subnormal for a small v (#96).
+function clenshaw_significant(x)
+    v = v_value_mod(x)
+    return abs(v) >= floatmin(typeof(v)) / eps(typeof(v))
+end
+function clenshaw_trim(c_re, c_im)
+    n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(c_re, c_im)
+    return c_re[firstindex(c_re):n], c_im[firstindex(c_im):n]
+end
+function clenshaw_trim(coefficients)
+    n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(coefficients, coefficients)
+    return coefficients[firstindex(coefficients):n]
+end
+function clenshaw_last_index(c_re, c_im)
+    for k = lastindex(c_re):-1:(firstindex(c_re)+1)
+        (clenshaw_significant(c_re[k]) || clenshaw_significant(c_im[k])) && return k
+    end
+    return firstindex(c_re)
+end
 # Σ_k (c_re_k + i c_im_k) exp(i k θ), k = 0, 1, …, as (real part, imaginary part), by the Clenshaw recurrence
 # b_k = C_k + 2 cos(θ) b_{k+1} - b_{k+2}, S = b_0 - exp(-iθ) b_1. Near θ = 0 (or π) the b_k grow like the number of
 # terms and S cancels, so there it runs in Reinsch's form, on d_k = b_k - σ b_{k+1} with σ = 1 (or -1), and with

@@ -1,5 +1,21 @@
 # FinancialFFT.jl release notes
 
+## 0.10.4 (2026-12-01)
+
+### Fixes
+
+- Float32 on the CPU (#96): the decaying exponentials of the characteristic functions (`exp(ψ)` at large frequencies,
+  `exp(-γT)` in Heston, the Merton jump term) fell into the subnormal range, where each operation costs tens of normal
+  ones. They go through the new `exp_or_zero` hook, exactly zero below `sqrt(floatmin)`, and the Clenshaw sums skip the
+  zero tail. Heston smile of 500 strikes in Float32: `CosMethod(1024)` 4.35 → 0.39 ms, `LewisMethod(400, 4096)` 42.7 →
+  2.79 ms (Float64: 1.07 and 4.59 ms). The grid search of `CarrMadanMethod(ε)` and
+  `CarrMadanLewisMethod(ε)` skips its negligible terms (20-25% faster in Float32). Prices are bitwise unchanged on
+  every method, six models, two maturities, calls and binaries, in Float32 and Float64. Measured against 0.10.3 on
+  smiles of 500 strikes (Heston, BS, VG; COS, Lewis, Carr-Madan, Carr-Madan-Lewis): Float32 up to 21 times faster
+  (Heston Lewis), Float64 4.5-5 times on Black-Scholes COS and Lewis, no case slower beyond noise (5%). On CUDA (MX150)
+  the device has no subnormal penalty: no case slower (Carr-Madan within 2% over five rounds), Black-Scholes COS and
+  Lewis in Float32 1.65-2.2 times faster.
+
 ## 0.10.3 (2026-11-30)
 
 ### Changes

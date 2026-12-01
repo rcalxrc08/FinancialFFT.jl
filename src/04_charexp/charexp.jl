@@ -21,7 +21,7 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.MertonPro
     lam = mcProcess.λ
     adj_σ = σ^2 / 2
     adj_σ₀ = sigma1^2 / 2
-    val = adj_σ * imv^2 + lam * (exp(imv * (adj_σ₀ * imv + mu1)) - 1)
+    val = adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
     return val
 end
 
@@ -32,7 +32,7 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.MertonPr
     lam = mcProcess.λ
     adj_σ = σ^2 / 2
     adj_σ₀ = sigma1^2 / 2
-    val = @. adj_σ * imv^2 + lam * (exp(imv * (adj_σ₀ * imv + mu1)) - 1)
+    val = @. adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
     return val
 end
 
@@ -121,7 +121,7 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonPro
     β = κ_s - ρσ * imv
     α = imv * (imv - 1)
     γ = sqrt_mod(β * β - σ² * α)
-    exp_γT = exp(-γ * T)
+    exp_γT = exp_or_zero(-γ * T)
     den = γ + β + (γ - β) * exp_γT
     val_ = adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
     return val_
@@ -143,7 +143,7 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonPr
     β = @. κ_s - ρσ * imv
     α = @. imv * (imv - 1)
     γ = @. sqrt_mod(β * β - σ² * α)
-    exp_γT = @. exp(-γ * T)
+    exp_γT = @. exp_or_zero(-γ * T)
     den = @. γ + β + (γ - β) * exp_γT
     val_ = @. adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
     return val_
