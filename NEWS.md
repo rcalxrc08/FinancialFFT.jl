@@ -12,7 +12,9 @@
   `CarrMadanLewisMethod(ε)` skips its negligible terms (20-25% faster in Float32). Prices are bitwise unchanged on
   every method, six models, two maturities, calls and binaries, in Float32 and Float64. Measured against 0.10.3 on
   smiles of 500 strikes (Heston, BS, VG; COS, Lewis, Carr-Madan, Carr-Madan-Lewis): Float32 up to 21 times faster
-  (Heston Lewis), Float64 4.5-5 times on Black-Scholes COS and Lewis, no case slower beyond noise (5%).
+  (Heston Lewis), Float64 4.5-5 times on Black-Scholes COS and Lewis, no case slower beyond noise (5%). On CUDA (MX150)
+  the device has no subnormal penalty: no case slower (Carr-Madan within 2% over five rounds), Black-Scholes COS and
+  Lewis in Float32 1.65-2.2 times faster.
 
 ## 0.10.3 (2026-11-30)
 
