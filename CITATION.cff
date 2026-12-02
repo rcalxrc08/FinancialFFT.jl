@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "FinancialFFT.jl"
+abstract: "Fourier option pricing in Julia: FFT, COS, Lewis and Carr–Madan methods for European options under Lévy and stochastic-volatility models."
+authors:
+  - family-names: Scaramuzzino
+    given-names: Nicola
+version: "0.10.4"
+license: MIT
+repository-code: "https://github.com/rcalxrc08/FinancialFFT.jl"
+url: "https://rcalxrc08.github.io/FinancialFFT.jl/"
+keywords:
+  - option pricing
+  - fourier transform
+  - fft
+  - cos method
+  - levy processes
+  - heston model
+  - quantitative finance
+  - julia

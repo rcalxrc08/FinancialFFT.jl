@@ -39,3 +39,5 @@ Rules for every change (details in `references/conventions.md` and `references/a
 - Format with `.JuliaFormatter.toml`; update the CONTEXT.md, references and `state/STATUS.md` a change touches in the
   same commit (a new rule also gets an entry in `references/decisions.md`); default branch `master`; push to the `GitHub` remote
   (`origin` is the legacy GitLab mirror, never pushed).
+- `CITATION.cff` carries the citation metadata (GitHub "Cite this repository", Zenodo): bump its `version` with
+  `Project.toml` on every release.

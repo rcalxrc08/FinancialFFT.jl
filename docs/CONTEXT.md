@@ -19,6 +19,7 @@ The Documenter site (`DeployPage.yml`).
 - `methods.md` "Truncation range" follows `src/02_range/extrema_computation_opt.jl`; `ad.md` tables come from
   `benchmark/ad.jl` and `benchmark/ad_gpu.jl`.
 - The design files are identical copies across the rcalxrc08 packages: edit them together.
+- `make.jl` sets `canonical = "https://rcalxrc08.github.io/FinancialFFT.jl/"` in `Documenter.HTML`, so search engines index one copy of each page; change it with the deployment.
 
 ## Outputs
 
