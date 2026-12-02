@@ -26,5 +26,6 @@ _The site, its figures and the shared design._ (Layer 3 reference.)
   pages into Guides and Reference. `index.md` is the landing page; its GPU section is the target of `[GPU](@ref)` in
   `ad.md` and `calibration.md`.
 - `ad.md`, "Choosing a back-end": the tables printed by `benchmark/ad.jl` and `benchmark/ad_gpu.jl` (#61).
-- Markdown tables need `|:--|` columns. #49: a page on the Dual Spectral Theorem (LewisMethod + TaylorSeries).
+- Markdown tables need `|:--|` columns.
+- `spectral.md` (Theory, #49): the Dual Spectral Theorem, `Taylor1` through `LewisMethod`; its `@example spectral` blocks check the identities of `d`, `r`, `S0` at build time (the same as `test/spectral_test.jl`) and link the VibratoMonteCarlo.jl page `spectral/` by its anchors (`#dual-spectral-theorem`, `#The-general-dual-theorem`, ...): keep them in step when either page changes.
 - The logo and favicon live in `etc/` (drawn by `etc/logo.jl`).

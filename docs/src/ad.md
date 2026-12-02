@@ -127,7 +127,9 @@ Which back-end to use:
   number, cheaper than a full gradient.
 - **Derivatives of high order:** TaylorSeries, `Taylor1` for one input to any order, `TaylorN` for all the mixed
   derivatives of several inputs in one pass. Its numbers are heap-allocated polynomials, so for first and
-  second derivatives it is tens of times slower than ForwardDiff: use it for the orders the others do not reach.
+  second derivatives it is tens of times slower than ForwardDiff: use it for the orders the others do not reach. Why a
+  `Taylor1` through `LewisMethod` gives every order of any parameter, and the identities it satisfies:
+  [The Dual Spectral Theorem](spectral.md).
 - **ReverseDiff** is the slowest: every operation on a tracked number is recorded on a tape at each call. A compiled
   tape is 6 to 13 times faster, but it replays the operations recorded at one point, with every quantity that the
   package keeps constant for differentiation frozen at that point: the truncation range of COS and of the densities,

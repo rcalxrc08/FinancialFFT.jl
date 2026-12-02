@@ -17,6 +17,7 @@ The suites, how to select them, what CI runs.
 | `other_models_test.jl` | Merton, Kou, VG, NIG, Heston against `LewisMethod` |
 | `multiple_options_test.jl` | smiles |
 | `density_test.jl` | densities and their prices |
+| `spectral_test.jl` | the Dual Spectral Theorem: `Taylor1` through `LewisMethod`, the identities of `d`, `r`, `S0` (#49) |
 | `types_test.jl` | `@inferred`, float types, BigFloat |
 | `aqua_test.jl` | Aqua, the one excluded ambiguity |
 | `gpu_test.jl` | `CudaMode`, opt-in (`test_args = ["gpu"]`) |

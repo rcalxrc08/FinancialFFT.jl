@@ -1,5 +1,21 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+### Documentation
+
+- A Theory page, "The Dual Spectral Theorem" (#49): `LewisMethod` with a `TaylorSeries.Taylor1` parameter gives every
+  derivative of a price up to order `n`, for any model and parameter (Faà di Bruno on `exp` of the characteristic
+  exponent), the frequency space form of the Spectral Theorem of VibratoMonteCarlo.jl, linked both ways. The identities
+  of the polynomial multipliers (`d`, `r`, `S0`: the Greeks of a call from the prices of a call, a digital and an
+  asset-or-nothing option, in every Lévy model) are computed at build time, and the integrability limit of Variance
+  Gamma is shown on a gamma that does not converge.
+
+### Tests
+
+- Suite `spectral`: `Taylor1` against nested ForwardDiff, and the identities of `d`, `r`, `S0` on Black-Scholes,
+  Merton and Variance Gamma (`rtol = 1e-12`).
+
 ## 0.10.4 (2026-12-01)
 
 ### Fixes

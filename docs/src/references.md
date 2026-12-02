@@ -14,6 +14,7 @@
 <a href="#Calibration"><b>04</b>Calibration</a>
 <a href="#Implicit-function-theorem"><b>05</b>Implicit function theorem</a>
 <a href="#Sensitivities-from-densities"><b>06</b>Sensitivities from densities</a>
+<a href="#Fourier-Greeks"><b>07</b>Fourier Greeks</a>
 </nav>
 </div>
 ```
@@ -87,3 +88,16 @@ differentiating a solver.
   269–285, 1996. The likelihood ratio method, whose weights are the scores of a [`density`](@ref).
 - M. B. Giles, *Vibrato Monte Carlo Sensitivities*, in Monte Carlo and Quasi-Monte Carlo Methods 2008, Springer, 2009,
   369–382.
+
+## Fourier Greeks
+
+- E. Eberlein, K. Glau and A. Papapantoleon, *Analysis of Fourier Transform Valuation Formulas and Applications*,
+  Applied Mathematical Finance 17(3), 211–240, 2010, [arXiv:0809.3405](https://arxiv.org/abs/0809.3405). The
+  hypotheses of the Fourier price and of its derivatives in ``S_0`` ([The Dual Spectral Theorem](spectral.md)).
+- F. De Olivera and E. Mordecki, *Computing Greeks for Lévy Models: the Fourier Transform Approach*, 2014,
+  [arXiv:1407.1343](https://arxiv.org/abs/1407.1343). Fourier Greeks up to the third order, jump parameters included.
+- T. Behrens, G. Junike and W. Schoutens, *Failure of Fourier Pricing Techniques to Approximate the Greeks*, 2023,
+  [arXiv:2306.08421](https://arxiv.org/abs/2306.08421). Where the derivatives of the integrand stop being integrable
+  (Variance Gamma at short maturities, [Limits](spectral.md#Limits)).
+- N. Scaramuzzino, [The Spectral Theorem](https://rcalxrc08.github.io/VibratoMonteCarlo.jl/spectral/), in the
+  documentation of VibratoMonteCarlo.jl. The theorem in price space, and the hypotheses and proofs of the dual one.

@@ -1,7 +1,7 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-01
+the index an agent reads first._ Updated: 2026-12-03
 
 ## Current focus
 
@@ -43,7 +43,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
 - #42
   complex arrays on the GPU.
-- #49 docs on the Dual Spectral Theorem.
+- #49 docs on the Dual Spectral Theorem: page `docs/src/spectral.md` and suite `spectral` on branch `dual-spectral-49` (2026-12-03), not pushed.
 
 ## Working notes
 
