@@ -92,7 +92,9 @@ function fft_density_values(mcProcess, und, r, N, A, a, T, mode)
     drift_rd = FinancialMonteCarlo.integral(r.r, T) - FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     phase = drift_rd - corr - a
-    char_exp = characteristic_exponent_i.(u_im, mcProcess, T)
+    # the vectorised exponent, called directly: broadcasting characteristic_exponent_i over an array passes the model as
+    # Ref(model), which Mooncake refuses on the GPU (#63); a lazy argument (Lewis, COS) already reaches this method
+    char_exp = characteristic_exponent_vi(u_im, mcProcess, T)
     Y_r = brfft_mod((@. exp_or_zero(char_exp + phase * u_im)), 2 * n2)
     twice_A = 2 * A
     density_vals_adj = density_floor.(Y_r ./ twice_A, eps(FT))
@@ -125,14 +127,21 @@ function density_value(f::FFTDensity, y)
     return interpolate_density(s - i, v[i], v[i+1], v[i+2], v[i+3])
 end
 
-# Gathers: indexing with arrays of indices runs on the device, and its pullback is a scatter.
-function density_array(f::FFTDensity, y::AbstractArray)
+# Gathers: indexing with arrays of indices runs on the device, and its pullback is a scatter. An array of points (a matrix,
+# one column per strike of a smile) is evaluated as a vector and reshaped: on the GPU a gather with a matrix of indices goes
+# through a bitcast, which Mooncake refuses to differentiate (#63).
+density_array(f::FFTDensity, y::AbstractArray) = reshape(density_array(f, vec(y)), size(y))
+function density_array(f::FFTDensity, y::AbstractVector)
     v = f.values
     s = @. (clamp(y, f.a, f.b) - f.a) / f.dx
-    # a name of its own inside the closure: assigning i there too would box it (Core.Box) and hide every type below
-    i, i_1, i_2, i_3 = ChainRulesCore.@ignore_derivatives begin
-        idx = stencil_index.(s, length(v))
-        idx, idx .+ 1, idx .+ 2, idx .+ 3
-    end
+    i, i_1, i_2, i_3 = density_stencils(s, length(v))
     return interpolate_density.(s .- i, v[i], v[i_1], v[i_2], v[i_3])
 end
+# The four nodes of the cubic around each point, as index arrays: constants for differentiation, in a function marked
+# @non_differentiable (#98), inactive for Enzyme and a zero-derivative primitive for Mooncake, which would otherwise
+# broadcast stencil_index over its dual numbers on the GPU, where floor(Int, ·) has no method (#63).
+function density_stencils(s::AbstractArray, n)
+    idx = stencil_index.(s, n)
+    return idx, idx .+ 1, idx .+ 2, idx .+ 3
+end
+ChainRulesCore.@non_differentiable density_stencils(::Any, ::Any)

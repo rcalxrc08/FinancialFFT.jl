@@ -6,7 +6,9 @@ using Base: IEEEFloat
 
 # Mooncake cannot differentiate through the FFTW plan (a foreigncall), so fft is a primitive.
 # fft is linear, so the tangent is the fft of the tangent and the adjoint is the unnormalized inverse transform.
-const ComplexVector = Vector{<:Complex{<:IEEEFloat}}
+# DenseVector: CPU arrays and CuArrays alike (#63), whose plans come from cuFFT through the same AbstractFFTs calls;
+# without the rule Mooncake tries to differentiate cuFFT's plan creation, a try/catch it does not support.
+const ComplexVector = DenseVector{<:Complex{<:IEEEFloat}}
 
 Mooncake.@is_primitive DefaultCtx ForwardMode Tuple{typeof(fft), ComplexVector}
 function Mooncake.frule!!(::Dual{typeof(fft)}, x::Dual{<:ComplexVector})
@@ -53,5 +55,10 @@ Mooncake.@mooncake_overlay FinancialFFT.sqrt_mod(z::Complex{<:Real}) = sqrt(sqrt
 
 # Mooncake ignores ChainRulesCore.@ignore_derivatives: the quantities that must stay constants go through this hook.
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), IEEEFloat}
+# The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
+# primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU
+# fails in floor(Int, ·) (#63).
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.lagrange_stencils), AbstractArray, Integer}
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.density_stencils), AbstractArray, Integer}
 
 end

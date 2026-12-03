@@ -29,7 +29,6 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 | Issue | Symptom | Workaround |
 |:--|:--|:--|
-| #63 | Mooncake on the GPU: Lewis, COS, `CosDensityMethod` work (Mooncake 0.5.72); Carr-Madan and `FFTDensityInverter` do not | `Broken` in `mooncake_gpu` |
 | EnzymeAD/Enzyme.jl#4108 | Enzyme silently wrong on Float32 Heston (complex `sqrt`/`inv`) | use Float64 |
 | #88 | density pricers and Carr-Madan stop at 1e-8 to 1e-10 (Carr-Madan: 40-60 times lower at a fixed `A` with #43) | larger `M` / `A` |
 | #99 | Lewis, COS and the other methods sit on a Float64 floor of about `eps(S0)` (the subtraction from `S0 e^{-dT}`) | the convergence figure draws it (#40); control variate open |
@@ -39,6 +38,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 - #98 `@ignore_derivatives` closures: Lewis, COS, CosDensity converted to `@non_differentiable` functions (D-013, branch `zygote-closures-98`, 2026-12-03), Zygote 2-5% faster; Carr-Madan and FFTDensityInverter kept (under 0.4%).
 - Enzyme against ForwardDiff (D-014, branch `enzyme-perf`, 2026-12-03): forward wins on smiles; reverse improved, still slower below ~5 parameters.
+- #63 Mooncake on the GPU: every method (branch `mooncake-gpu-63`, 2026-12-03, Mooncake 0.5.74): fft rules for CuArrays, stencils as zero-derivative primitives, the FFT density through the vectorised exponent and a vector gather.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).

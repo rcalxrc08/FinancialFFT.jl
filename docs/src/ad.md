@@ -139,9 +139,7 @@ Which back-end to use:
 ## Known limitations
 
 - ReverseDiff.jl requires version 1.18 or later.
-- On the GPU ForwardDiff.jl and Zygote.jl differentiate every method, see [GPU](@ref). Mooncake.jl (0.5.72 and later,
-  since [Mooncake.jl#1450](https://github.com/chalk-lab/Mooncake.jl/issues/1450) was fixed) differentiates
-  `LewisMethod`, `CosMethod` and `CosDensityMethod` there, not yet the Carr-Madan methods and `FFTDensityInverter`
+- On the GPU ForwardDiff.jl, Zygote.jl and Mooncake.jl (0.5.74 and later) differentiate every method, see [GPU](@ref)
   ([#63](https://github.com/rcalxrc08/FinancialFFT.jl/issues/63)).
 - Enzyme.jl differentiates every method and density on the CPU, in forward and reverse mode, through an extension
   on EnzymeCore that marks the constants of the methods inactive and gives the rules of the FFTs

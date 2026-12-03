@@ -39,6 +39,7 @@ EnzymeRules.inactive(::typeof(FinancialFFT.constant_integration_grid), args...) 
 EnzymeRules.inactive(::typeof(FinancialFFT.clenshaw_last_index), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencil), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencils), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.density_stencils), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.float_type), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.to_float_type), args...) = nothing
 

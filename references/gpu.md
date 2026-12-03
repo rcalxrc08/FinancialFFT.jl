@@ -15,8 +15,13 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
 - Mooncake's CUDA broadcast rules rejected arrays mixing real and complex element types and `mapreduce` other than `+`
   (chalk-lab/Mooncake.jl#1450, fixed upstream): with Mooncake 0.5.72 (2026-11-22, CUDA 6.5.1) Lewis, COS and
   `CosDensityMethod` differentiate on the GPU (22 Unexpected Passes, now tolerances of `mooncake_gpu` in `cases.jl`).
-  Still `Broken`: the Carr-Madan methods, and `FFTDensityInverter`, whose broadcasts take a differentiable
-  `Ref(model)`, a deliberate guard of Mooncake (#63).
+  The rest since #63 (2026-12-03, Mooncake 0.5.74): the Carr-Madan methods needed the `fft` rules for `CuArray`s (the
+  rules are written on AbstractFFTs calls, the type was `Vector`; without them Mooncake differentiates cuFFT's plan
+  creation, a `try`/`catch` it refuses) and the Lagrange stencils as zero-derivative primitives (Mooncake broadcasts
+  `floor(Int, ·)` over its duals on the device); `FFTDensityInverter` calls the vectorised exponent instead of
+  broadcasting `characteristic_exponent_i` with `Ref(model)` (a guard of Mooncake), has its stencils as primitives, and
+  gathers a smile through a vector (a gather with a matrix of indices bitcasts on the device). Every `mooncake_gpu`
+  entry of `cases.jl` has a tolerance.
 - Enzyme does not work on the GPU: reverse mode on broadcasts over `CuArray`s (EnzymeAD/Enzyme.jl#3451), forward mode
   needs runtime activity (EnzymeAD/Enzyme.jl#4017) and has no derivative of the CUDA `__nv_sincos` of complex `exp`
   (EnzymeAD/Enzyme#2552, #3307). With CUDA < 6.5 forward mode is also silently wrong, primal included, after a

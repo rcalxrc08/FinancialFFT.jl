@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Features
+
+- Mooncake on the GPU differentiates every method (#63, Mooncake 0.5.74, CUDA 6.5.1), the Carr-Madan methods and
+  `FFTDensityInverter` included: the `fft`/`brfft_mod` rules of the Mooncake extension accept `CuArray`s, the Lagrange
+  and density stencils are zero-derivative primitives, and `FFTDensityInverter` evaluates the vectorised exponent and
+  gathers a smile through a vector. Gradients within 1e-11 of ForwardDiff; the 24 `Broken` entries of the GPU suite are
+  tolerances.
+
 ### Performance
 
 - Zygote (#98): the constants of the Lewis, COS and CosDensity paths (grids, ranges, nodes, the Clenshaw trim, the
