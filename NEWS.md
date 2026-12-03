@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Performance
+
+- Zygote (#98): the constants of the Lewis, COS and CosDensity paths (grids, ranges, nodes, the Clenshaw trim, the
+  Lagrange stencils, `float_type`) are named functions marked `@non_differentiable` instead of `@ignore_derivatives`
+  blocks, whose closures Zygote traces at ~2.4 μs each: Zygote gradients 2-5% faster, 17% on a Black–Scholes COS price;
+  nothing changes for the other back-ends (D-013).
+
 ### Documentation
 
 - A Theory page, "The Dual Spectral Theorem" (#49): `LewisMethod` with a `TaylorSeries.Taylor1` parameter gives every

@@ -153,6 +153,28 @@ function cos_range_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     return ignore_derivatives_mod(lims[1]), ignore_derivatives_mod(lims[2]), N
 end
 
+# The constants of the COS pricer, each in a function marked @non_differentiable and called without a closure: a
+# ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs (0.7.20) for the closure it traces (#98). ForwardDiff,
+# ReverseDiff, Mooncake and Enzyme do not read the mark: the values come through v_value_mod and ignore_derivatives_mod.
+# The range of y = log(S_T / K) for every strike of a smile, from the range of log(S_T / S0).
+function cos_strike_range(a_S0, b_S0, S0, K)
+    K_min, K_max = extrema(K)
+    return v_value_mod(a_S0 + log(S0 / K_max)), v_value_mod(b_S0 + log(S0 / K_min))
+end
+# The frequencies k π / (b - a), k = 0, …, N. A vector, not a float range: Enzyme has no derivative for the
+# TwicePrecision of Base.floatrange (EnzymeAD/Enzyme.jl#4016, FinancialCalibrator.jl#41), as in carrmadan.jl; k * du is
+# rounded once. Shared with CosDensityMethod.
+cos_frequencies(du, N, mode) = FinancialFFT.adapt_array([k * du for k = 0:N], mode)
+# The cosine coefficients of the put payoff on [a, min(0, b)], the first one halved.
+function cos_payoff_coefficients(opt, u, a, b)
+    adj = PatternVector(length(u), InitialValuePattern(true, false))
+    return cos_payoff_integral(opt).(u, adj, a, max(a, min(0, b)))
+end
+ChainRulesCore.@non_differentiable cos_range_and_terms(::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_strike_range(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_frequencies(::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_payoff_coefficients(::Any, ::Any, ::Any, ::Any)
+
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosMethod, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
@@ -163,20 +185,13 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     K = opt.K
     # The limits are for log(S_T / S0): on y = log(S_T / K) they move with the strike, and the range covers all of them.
     # Sharing it among the strikes shares the payoff coefficients: only the phase below depends on the strike.
-    a_S0, b_S0, N = ChainRulesCore.@ignore_derivatives cos_range_and_terms(method.grid, mcProcess, und, r, opt)
-    a, b = ChainRulesCore.@ignore_derivatives begin
-        K_min, K_max = extrema(K)
-        v_value_mod(a_S0 + log(S0 / K_max)), v_value_mod(b_S0 + log(S0 / K_min))
-    end
+    # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
+    a_S0, b_S0, N = cos_range_and_terms(method.grid, mcProcess, und, r, opt)
+    a, b = cos_strike_range(a_S0, b_S0, S0, K)
     bma = b - a
-    # A vector, not a float range: Enzyme, which ignores @ignore_derivatives, has no derivative for the TwicePrecision of
-    # Base.floatrange (EnzymeAD/Enzyme.jl#4016, FinancialCalibrator.jl#41), as in carrmadan.jl. k * du is rounded once.
     du = pi / bma
-    u = ChainRulesCore.@ignore_derivatives FinancialFFT.adapt_array([k * du for k = 0:N], mode)
-    payoff = ChainRulesCore.@ignore_derivatives begin
-        adj = PatternVector(length(u), InitialValuePattern(true, false))
-        cos_payoff_integral(opt).(u, adj, a, max(a, min(0, b)))
-    end
+    u = cos_frequencies(du, N, mode)
+    payoff = cos_payoff_coefficients(opt, u, a, b)
     driftT = rT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
     coefficient = @. payoff * exp_or_zero(FinancialFFT.real_mod(v_char_exp)) / bma

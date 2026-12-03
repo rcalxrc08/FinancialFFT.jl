@@ -4,13 +4,17 @@
 adapt_array(x, mode) = FinancialMonteCarlo.to_mode(x, mode)
 # The real floating-point type of the inputs, without their derivatives: grids, truncation ranges and the parameters of
 # the methods are built in it, so that Float32 or BigFloat inputs are not promoted to Float64.
-float_type(x...) = ChainRulesCore.@ignore_derivatives float(promote_type(map(x_i -> typeof(v_value_mod(x_i)), x)...))
+# Marked @non_differentiable and called without a closure, as the other constants of the methods: a
+# ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs (0.7.20) for the closure it traces (#98).
+float_type(x...) = float(promote_type(map(x_i -> typeof(v_value_mod(x_i)), x)...))
+ChainRulesCore.@non_differentiable float_type(::Any...)
 # The zero of the common type of x..., from their types, without arithmetic on the values. A Taylor series is the
 # exception: its type says neither the order nor the JetSpace, so the TaylorSeries extension builds it from the values.
 zero_promoted(x...) = zero_of_type(promote_type(map(typeof, x)...), x...)
 zero_of_type(::Type{T}, x...) where {T} = zero(T)
 # A parameter of a method (a constant for differentiation) in the floating-point type FT.
-to_float_type(FT, x) = ChainRulesCore.@ignore_derivatives convert(FT, v_value_mod(x))
+to_float_type(FT, x) = convert(FT, v_value_mod(x))
+ChainRulesCore.@non_differentiable to_float_type(::Any, ::Any)
 # Relative tolerance of a computation in FT that has 1e-14 in Float64: scaled by the machine epsilon.
 scaled_tolerance(FT, toll) = FT(toll) * (eps(FT) / FT(eps(Float64)))
 
@@ -64,11 +68,11 @@ function clenshaw_significant(x)
     return abs(v) >= floatmin(typeof(v)) / eps(typeof(v))
 end
 function clenshaw_trim(c_re, c_im)
-    n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(c_re, c_im)
+    n = clenshaw_last_index(c_re, c_im)
     return c_re[firstindex(c_re):n], c_im[firstindex(c_im):n]
 end
 function clenshaw_trim(coefficients)
-    n = ChainRulesCore.@ignore_derivatives clenshaw_last_index(coefficients, coefficients)
+    n = clenshaw_last_index(coefficients, coefficients)
     return coefficients[firstindex(coefficients):n]
 end
 function clenshaw_last_index(c_re, c_im)
@@ -77,6 +81,7 @@ function clenshaw_last_index(c_re, c_im)
     end
     return firstindex(c_re)
 end
+ChainRulesCore.@non_differentiable clenshaw_last_index(::Any, ::Any)
 # Σ_k (c_re_k + i c_im_k) exp(i k θ), k = 0, 1, …, as (real part, imaginary part), by the Clenshaw recurrence
 # b_k = C_k + 2 cos(θ) b_{k+1} - b_{k+2}, S = b_0 - exp(-iθ) b_1. Near θ = 0 (or π) the b_k grow like the number of
 # terms and S cancels, so there it runs in Reinsch's form, on d_k = b_k - σ b_{k+1} with σ = 1 (or -1), and with
@@ -233,22 +238,25 @@ end
 # Node at the left of s (a position in steps from the first node, 0-based), moved inwards within three nodes of the ends,
 # so that the six nodes of the stencil exist.
 lagrange_stencil(s, n) = clamp(floor(Int, v_value_mod(s)), 2, n - 4)
+# The stencils of an array of points: the left nodes and their five neighbours, as six index arrays.
+function lagrange_stencils(s::AbstractArray, n)
+    idx = lagrange_stencil.(s, n)
+    return idx, idx .- 1, idx .+ 1, idx .+ 2, idx .+ 3, idx .+ 4
+end
+ChainRulesCore.@non_differentiable lagrange_stencil(::Any, ::Any)
+ChainRulesCore.@non_differentiable lagrange_stencils(::Any, ::Any)
 
 # Values v on the uniform grid x0 + h j, j = 0, …, length(v) - 1, interpolated at k, a number or an array, from the six
 # nodes around each point. Gathers only, whose pullback is a scatter: every back-end differentiates it, on the device
 # too. The grid is a constant for differentiation. The node i (0-based) is v[i + 1].
 function grid_interpolate(v, x0, h, k::Number)
     s = (k - x0) / h
-    i = ChainRulesCore.@ignore_derivatives lagrange_stencil(s, length(v))
+    i = lagrange_stencil(s, length(v))
     return lagrange_quintic(s - i, v[i-1], v[i], v[i+1], v[i+2], v[i+3], v[i+4])
 end
 function grid_interpolate(v, x0, h, k::AbstractArray)
     s = @. (k - x0) / h
-    # a name of its own inside the closure: assigning i there too would box it (Core.Box) and hide every type below
-    i, i_m1, i_1, i_2, i_3, i_4 = ChainRulesCore.@ignore_derivatives begin
-        idx = lagrange_stencil.(s, length(v))
-        idx, idx .- 1, idx .+ 1, idx .+ 2, idx .+ 3, idx .+ 4
-    end
+    i, i_m1, i_1, i_2, i_3, i_4 = lagrange_stencils(s, length(v))
     return lagrange_quintic.(s .- i, v[i_m1], v[i], v[i_1], v[i_2], v[i_3], v[i_4])
 end
 const VanillaPayoff = Union{EuropeanOption, EuropeanOptionSmile}

@@ -6,8 +6,9 @@ mask_outside_range(f, y::Number, value) = ifelse(f.a <= v_value_mod(y) <= f.b, v
 # The test at an array of points, a constant for differentiation, in a function of its own that the Enzyme extension marks
 # inactive (it cannot tell the ends of the range, fields of a density with active values, from active memory).
 inside_range(a, b, y) = @. a <= v_value_mod(y) <= b
+ChainRulesCore.@non_differentiable inside_range(::Any, ::Any, ::Any)
 function mask_outside_range(f, y::AbstractArray, value)
-    is_inside = ChainRulesCore.@ignore_derivatives inside_range(f.a, f.b, y)
+    is_inside = inside_range(f.a, f.b, y)
     return @. ifelse(is_inside, value, zero(value))
 end
 
@@ -37,6 +38,9 @@ function density_integration_grid(a, b, log_K_S0_val, M, opt, mode)
     put_payoff = density_put_payoff(opt)
     return z_grid, @. simpson * put_payoff(z_grid) * z_diff / (3 * M)
 end
+# The grid at the values of log(K / S0), which Mooncake differentiates through the hook (it ignores the mark).
+constant_integration_grid(a, b, log_K_S0, M, opt, mode) = density_integration_grid(a, b, ignore_derivatives_mod(log_K_S0), M, opt, mode)
+ChainRulesCore.@non_differentiable constant_integration_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
 # Price of opt from a density f of the log-return: Simpson's rule on M intervals of log-moneyness for the put, whose
 # integration domain ends at the strike, so that the kink of the payoff is an endpoint; the call by parity. Quadrature:
@@ -50,8 +54,8 @@ function density_integral_price(mcProcess, und, r, f, M, opt, mode)
     K = opt.K
     # one strike per column
     log_K_S0 = transpose(@. log(K / S0))
-    # the grid is a constant for differentiation (Mooncake ignores @ignore_derivatives, hence the hook)
-    z, payoff = ChainRulesCore.@ignore_derivatives density_integration_grid(f.a, f.b, ignore_derivatives_mod(log_K_S0), M, opt, mode)
+    # the grid is a constant for differentiation (#98: marked @non_differentiable, with the hook inside for Mooncake)
+    z, payoff = constant_integration_grid(f.a, f.b, log_K_S0, M, opt, mode)
     # the nodes are inside the range: no mask
     f_z = density_array(f, z .+ log_K_S0, mode)
     df = exp(-rT)

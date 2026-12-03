@@ -43,19 +43,24 @@ struct CosDensity{num_1, num_2, num_3} <: AbstractDensity
     end
 end
 
+# The range of the density and the weights of its series (the k = 0 term halved): constants for differentiation, in
+# functions marked @non_differentiable (#98); the frequencies are cos_frequencies of the COS pricer.
+cos_density_range(mcProcess, rT, dT, T) = v_value_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
+cos_series_weights(N) = PatternVector(N + 1, InitialValuePattern(Int8(1), Int8(2)))
+ChainRulesCore.@non_differentiable cos_density_range(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_series_weights(::Any)
+
 function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosDensityMethod, T)
     mode = FinancialMonteCarlo.execution_mode(method)
     N = method.N
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
-    a, b = ChainRulesCore.@ignore_derivatives v_value_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
+    # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
+    a, b = cos_density_range(mcProcess, rT, dT, T)
     bma = b - a
-    # A vector, not a float range: Enzyme, which ignores @ignore_derivatives, has no derivative for the TwicePrecision of
-    # Base.floatrange (EnzymeAD/Enzyme.jl#4016, FinancialCalibrator.jl#41), as in carrmadan.jl. k * du is rounded once.
     du = pi / bma
-    u = ChainRulesCore.@ignore_derivatives adapt_array([k * du for k = 0:N], mode)
-    # the k = 0 term of the cosine series is halved
-    weight = ChainRulesCore.@ignore_derivatives PatternVector(N + 1, InitialValuePattern(Int8(1), Int8(2)))
+    u = cos_frequencies(du, N, mode)
+    weight = cos_series_weights(N)
     drift_minus_a = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T) - a
     # Re[φ(u) exp(-i u a)] for the characteristic function φ of log(S_T / S_0)
     coefficients = @. weight * exp_mod(FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T) + u * drift_minus_a * im) / bma

@@ -198,6 +198,16 @@ function lewis_clenshaw(c_re, c_im, v_0, h, c)
     return exp(c / 2) * (co * S_re - s * S_im)
 end
 
+# The n_half nodes of [0, A] among the N symmetric ones (2j - (N - 1)) A / (N - 1), and their weights (the node 0 counts
+# once): constants for differentiation, in a function marked @non_differentiable and called without a closure (a
+# ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs, #98), as quadrature_grid.
+function lewis_nodes(A, N, n_half, mode)
+    j = (N-n_half):(N-1)
+    return adapt_array(collect(@. (2 * j - (N - 1)) * (A / (N - 1))), mode), PatternVector(n_half, InitialValuePattern(Int8(isodd(N) ? 1 : 2), Int8(2)))
+end
+ChainRulesCore.@non_differentiable quadrature_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable lewis_nodes(::Any, ::Any, ::Any, ::Any)
+
 """
     pricer(mcProcess, underlying, zero_rate, method, payoff)
 
@@ -222,7 +232,8 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     mode = FinancialMonteCarlo.execution_mode(method)
     abstractPayoff = FinancialMonteCarlo.to_mode(abstractPayoff_, mode)
     T = abstractPayoff.T
-    A_grid, N = ChainRulesCore.@ignore_derivatives quadrature_grid(method.grid, method, mcProcess, und, zero_rate, abstractPayoff)
+    # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
+    A_grid, N = quadrature_grid(method.grid, method, mcProcess, und, zero_rate, abstractPayoff)
     S0 = und.S0
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = -FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
@@ -234,10 +245,7 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     # until the truncation at ±A.
     # the N nodes (2j - (N - 1)) A / (N - 1), j = 0, …, N - 1, are symmetric: only the n_half of them in [0, A] are evaluated
     n_half = cld(N, 2)
-    v, weights = ChainRulesCore.@ignore_derivatives begin
-        j = (N-n_half):(N-1)
-        adapt_array(collect(@. (2 * j - (N - 1)) * (A / (N - 1))), mode), PatternVector(n_half, InitialValuePattern(Int8(isodd(N) ? 1 : 2), Int8(2)))
-    end
+    v, weights = lewis_nodes(A, N, n_half, mode)
     # a float one_half: a Rational added to a complex number in a lazy argument slows the vectorised exponent down
     one_half = one(FT) / 2
     char_exp_v = @. FinancialFFT.characteristic_exponent_i(complex(one_half, v), mcProcess, T)

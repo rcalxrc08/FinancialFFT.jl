@@ -7,7 +7,11 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 - The core code calls the scalar hooks of `mods.jl` (`real_mod`, `imag_mod`, `conj_mod`, `exp_mod`, `sincos_mod`, `sqrt_mod`,
   `v_value_mod`, `ignore_derivatives_mod`), `zero_promoted` and `adapt_array` (`src/03_utils/utils.jl`) instead of
   `real`/`imag`/arrays directly; use them when editing numeric kernels.
-- `ChainRulesCore.@ignore_derivatives` is used around non-differentiable setup (pattern vectors, checks) for Zygote.
+- Non-differentiable setup (grids, ranges, pattern vectors, checks) is a named function marked
+  `ChainRulesCore.@non_differentiable` and called without a closure (D-013, #98): a `@ignore_derivatives` block costs
+  Zygote ~2.4 μs (0.7.20) for the closure it traces. The macro remains where it is never traced (the weights inside the
+  pullback of `brfft_mod`) and on Carr-Madan and `FFTDensityInverter`, where it costs under 0.4% of a gradient. What
+  follows holds for the marked functions as it did for the macro.
   ReverseDiff, Mooncake and Enzyme ignore `@ignore_derivatives`: wrap quantities that must stay constants (truncation
   ranges, grid bounds) in `ignore_derivatives_mod` inside the macro (`@ignore_derivatives ignore_derivatives_mod.(…)`),
   or they become tracked and break integer conversions. The hook is `v_value_mod` (dual numbers, Taylor series, tracked

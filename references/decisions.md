@@ -122,3 +122,19 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
 The docs set `canonical` to https://rcalxrc08.github.io/FinancialFFT.jl/, so the versioned and unversioned copies of a page count as one for search
 engines, and `CITATION.cff` gives GitHub and Zenodo the citation metadata; the GitHub description, homepage and topics
 were set at the same time.
+
+## D-013 (2026-12-03, #98) Constants for differentiation in named `@non_differentiable` functions
+
+- **Decision:** the setup of a pricing path that is a constant for differentiation (grids, truncation ranges, nodes and
+  weights, the Clenshaw trim index, the Lagrange stencils, `float_type`, `to_float_type`) is a named function marked
+  `ChainRulesCore.@non_differentiable` and called directly, not a `ChainRulesCore.@ignore_derivatives` block. Its values
+  still come through `v_value_mod`/`ignore_derivatives_mod`, which ForwardDiff, ReverseDiff, Mooncake and Enzyme need
+  (none of them reads the mark, as none read the macro).
+- **Why:** a block builds a closure whose captures Zygote traces, ~2.4 μs each with Zygote 0.7.20 against nothing for a
+  marked function (FinancialMonteCarlo#80, FluxML/Zygote.jl#1753). Zygote gradients of Heston, best of four rounds in
+  fresh processes alternating old and new: Black–Scholes COS option 323 → 267 μs (−17%), COS smile and option, Lewis
+  smile, CosDensity and FFTDensityInverter 2-5% faster, Lewis option −2%, none slower (control: an unchanged
+  Carr-Madan-Lewis smile −2%, the noise).
+- **Consequences:** the rule in `CLAUDE.md` and `autodiff.md`. Carr-Madan and the FFT density keep their blocks (under 0.1%
+  and 0.4% of their gradients). A variable assigned in a block no longer risks a `Core.Box`.
+- **Status:** active
