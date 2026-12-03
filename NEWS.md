@@ -8,6 +8,11 @@
   Lagrange stencils, `float_type`) are named functions marked `@non_differentiable` instead of `@ignore_derivatives`
   blocks, whose closures Zygote traces at ~2.4 μs each: Zygote gradients 2-5% faster, 17% on a Black–Scholes COS price;
   nothing changes for the other back-ends (D-013).
+- Enzyme (D-014): the constant setup of the COS pricer is inactive; `exp_mod` has forward and reverse rules (one `exp`
+  and one `sincos` per node); the Clenshaw loops are `@inbounds`. Gradients as multiples of the price (smiles of 41
+  strikes): Enzyme forward 1.68-3.04 against ForwardDiff 2.17-3.26 on Heston and Variance Gamma by Lewis and COS
+  (before: 1.99-3.60); Enzyme reverse on a Black–Scholes COS price 3.51 → 2.00, on a Lewis price 3.97 → 2.21, on a
+  Variance Gamma COS smile 3.49 → 2.86. Prices 4-7% faster (`@inbounds`).
 
 ### Documentation
 

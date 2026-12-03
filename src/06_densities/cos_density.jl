@@ -43,11 +43,15 @@ struct CosDensity{num_1, num_2, num_3} <: AbstractDensity
     end
 end
 
-# The range of the density and the weights of its series (the k = 0 term halved): constants for differentiation, in
-# functions marked @non_differentiable (#98); the frequencies are cos_frequencies of the COS pricer.
+# The range of the density, its frequencies and the weights of its series (the k = 0 term halved): constants for
+# differentiation, in functions marked @non_differentiable (#98). The frequencies are those of cos_frequencies, in a
+# function of their own: the density stores them next to its active coefficients, so the Enzyme extension cannot mark
+# them inactive (a constant array stored with active data needs runtime activity), as it does for the COS pricer.
 cos_density_range(mcProcess, rT, dT, T) = v_value_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
+cos_density_frequencies(du, N, mode) = FinancialFFT.adapt_array([k * du for k = 0:N], mode)
 cos_series_weights(N) = PatternVector(N + 1, InitialValuePattern(Int8(1), Int8(2)))
 ChainRulesCore.@non_differentiable cos_density_range(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_density_frequencies(::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable cos_series_weights(::Any)
 
 function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosDensityMethod, T)
@@ -59,7 +63,7 @@ function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonte
     a, b = cos_density_range(mcProcess, rT, dT, T)
     bma = b - a
     du = pi / bma
-    u = cos_frequencies(du, N, mode)
+    u = cos_density_frequencies(du, N, mode)
     weight = cos_series_weights(N)
     drift_minus_a = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T) - a
     # Re[φ(u) exp(-i u a)] for the characteristic function φ of log(S_T / S_0)

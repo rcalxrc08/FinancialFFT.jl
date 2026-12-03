@@ -138,3 +138,23 @@ were set at the same time.
 - **Consequences:** the rule in `CLAUDE.md` and `autodiff.md`. Carr-Madan and the FFT density keep their blocks (under 0.1%
   and 0.4% of their gradients). A variable assigned in a block no longer risks a `Core.Box`.
 - **Status:** active
+
+## D-014 (2026-12-03) Enzyme: inactive setup where nothing is stored, a rule for `exp_mod`, `@inbounds` Clenshaw loops
+
+- **Decision:** the Enzyme extension marks inactive the setup functions whose results are not stored next to active data
+  (`cos_strike_range`, `cos_frequencies`, `cos_payoff_coefficients`, `cos_density_range`, `cos_series_weights`,
+  `constant_integration_grid`, `clenshaw_last_index`, the Lagrange stencils, `float_type`, `to_float_type`), not
+  `lewis_nodes` nor `cos_density_frequencies`, whose arrays live in structs with active fields (an
+  `EnzymeRuntimeActivityError` otherwise); it gives `exp_mod` forward and reverse rules with one `exp` and one `sincos`;
+  the Clenshaw loops are `@inbounds`.
+- **Why:** the user's target, Enzyme faster than ForwardDiff in both modes. Measured (gradient time as a multiple of the
+  price, fresh processes, 41-strike smiles, `test` environment): Enzyme forward Heston COS 3.12 → 3.04 (ForwardDiff 3.26),
+  Heston Lewis 3.21 → 2.30 (2.53), VG Lewis 1.99 → 1.68 (2.17), VG COS 2.47 → 2.40 (2.77); reverse BS COS price 3.51 →
+  2.00, BS Lewis price 3.97 → 2.21, VG COS 3.49 → 2.86, Heston COS 3.69 → 3.39. A reverse rule for `clenshaw_exp_sum`
+  built on its ChainRules pullback was slower (Heston COS reverse 3.28 → 3.81) and was dropped.
+- **Consequences:** Enzyme forward beats ForwardDiff on every smile (in FinancialCalibrator it already did: Heston loss
+  gradient 6.8 against 9.1 ms). Reverse mode stays slower than ForwardDiff below about 5 parameters, as a reverse pass
+  costs 2-3 prices against half a price per parameter in forward mode; single options of one parameter stay faster with
+  ForwardDiff (BS COS 1.25 against Enzyme forward 1.34). Next for reverse: the Heston characteristic exponent broadcast
+  (half of its reverse time) and the Clenshaw tape of the smiles.
+- **Status:** active

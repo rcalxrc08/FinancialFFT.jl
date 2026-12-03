@@ -4,7 +4,7 @@ module FinancialFFTEnzymeCoreExt
 # with EnzymeCore and needs no dependency on Enzyme itself.
 using FinancialFFT, FFTW
 using EnzymeCore
-using EnzymeCore: EnzymeRules, Annotation, Const, Duplicated, BatchDuplicated
+using EnzymeCore: EnzymeRules, Annotation, Const, Active, Duplicated, BatchDuplicated
 using Base: IEEEFloat
 
 # Enzyme, like ReverseDiff and Mooncake, ignores ChainRulesCore.@ignore_derivatives. The quantities that the package keeps
@@ -27,6 +27,50 @@ EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_weights), args...) = nothi
 EnzymeRules.inactive(::typeof(FinancialFFT.density_integration_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.fft_density_nodes), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.inside_range), args...) = nothing
+# The constants of the pricers in functions of their own (#98, D-013): inactive, so that Enzyme neither differentiates
+# them nor keeps shadows for the grids, nodes and payoff coefficients they return.
+# lewis_nodes stays active: inactive, its nodes (stored next to the active exponents in LewisMethodResult) need runtime activity
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_strike_range), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_frequencies), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_payoff_coefficients), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_series_weights), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.constant_integration_grid), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.clenshaw_last_index), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencil), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencils), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.float_type), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.to_float_type), args...) = nothing
+
+# exp_mod(z) = exp(Re z) cos(Im z), the integrand of the Lewis options, with one exp and one sincos per node for the value
+# and the derivatives, as ForwardDiff computes them: Enzyme's own rules call exp, cos and sin separately. The derivative
+# is e (cos dRe - sin dIm), and the adjoint of a real cotangent ȳ is ȳ e (cos - i sin) (∂/∂Re + i ∂/∂Im). Zero, with its
+# derivatives, where exp_or_zero is.
+function exp_mod_parts(z)
+    e = FinancialFFT.exp_or_zero(real(z))
+    s, c = sincos(imag(z))
+    return e, s, c
+end
+function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(FinancialFFT.exp_mod)}, ::Type{<:Annotation}, z::Annotation{<:Complex{<:IEEEFloat}})
+    e, s, c = exp_mod_parts(z.val)
+    y = e * c
+    EnzymeRules.needs_shadow(config) || return EnzymeRules.needs_primal(config) ? y : nothing
+    W = Val(EnzymeRules.width(config))
+    dys = z isa Const ? ntuple(_ -> zero(y), W) : map(dz -> e * muladd(c, real(dz), -s * imag(dz)), lanes(config, z.dval))
+    EnzymeRules.needs_primal(config) || return unlanes(config, dys)
+    return EnzymeRules.width(config) == 1 ? Duplicated(y, only(dys)) : BatchDuplicated(y, dys)
+end
+function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.exp_mod)}, ::Type{<:Active}, z::Annotation{<:Complex{<:IEEEFloat}})
+    e, s, c = exp_mod_parts(z.val)
+    return EnzymeRules.AugmentedReturn(EnzymeRules.needs_primal(config) ? e * c : nothing, nothing, (e, s, c))
+end
+function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.exp_mod)}, dret, tape, z::Annotation{<:Complex{<:IEEEFloat}})
+    z isa Active || return (nothing,)
+    e, s, c = tape
+    ȳs = dret isa Active ? (dret.val,) : map(d -> d.val, dret)
+    z̄s = map(ȳ -> complex(ȳ * e * c, -ȳ * e * s), ȳs)
+    return (EnzymeRules.width(config) == 1 ? only(z̄s) : z̄s,)
+end
 
 # Enzyme cannot differentiate through the FFTW plans (foreign calls). Both transforms of the pricers are linear maps y = L x:
 # the tangent is L ẋ, with one plan for the primal and every tangent, and the adjoint adds Lᵀ ȳ to the cotangent of x.

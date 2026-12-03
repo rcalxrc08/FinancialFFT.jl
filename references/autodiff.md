@@ -77,6 +77,17 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   (`chernoff_optimum`, `exponential_moment_bound`, `fft_grid`, `carr_madan_damping`, `carr_madan_weights`,
   `density_integration_grid`), and gives forward and reverse rules (batched) for `fft` and `brfft_mod`. Keep constant
   setup in named functions that it can mark.
+- Mark inactive only a function whose result is not stored next to active data: a constant array kept in a struct with
+  active fields (the nodes of `LewisMethodResult`, the frequencies of `CosDensity`) makes Enzyme throw
+  `EnzymeRuntimeActivityError`. Such a function stays active (`lewis_nodes`, `cos_density_frequencies`); `cos_frequencies`
+  of the COS pricer, which stores nothing, is inactive (D-014).
+- `exp_mod` has forward and reverse rules: one `exp` and one `sincos` per node, as ForwardDiff, where Enzyme's own rules
+  call `exp`, `cos` and `sin` (D-014). The Clenshaw loops are `@inbounds`: Enzyme differentiates every bounds check. A
+  reverse rule for `clenshaw_exp_sum` from its ChainRules pullback was slower than Enzyme's own adjoint of the loop
+  (two coefficient arrays allocated per strike), and was dropped.
+- Enzyme against ForwardDiff (D-014): forward mode wins on smiles, reverse mode loses below about 5 parameters, where a
+  reverse pass (2-3 prices) costs more than the half price per parameter of ForwardDiff; it wins with many inputs
+  (FinancialCalibrator: the gradient of the calibrated parameters in the quotes).
 - Enzyme fails on float ranges even of constants (TwicePrecision bit masks, EnzymeAD/Enzyme.jl#4016): the grids are
   comprehension vectors (`k * dx`, `k / M`, rounded as the ranges were; the COS nodes `k * π / (b - a)` too since
   FinancialCalibrator.jl#41, where `(0:N) * (π / bma)` stopped `calibrate` with Enzyme on Heston with
