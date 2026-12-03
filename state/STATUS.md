@@ -1,7 +1,7 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-03
+the index an agent reads first._ Updated: 2026-12-04
 
 ## Current focus
 
@@ -36,9 +36,9 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Enhancements and technical debt
 
-- #98 `@ignore_derivatives` closures: Lewis, COS, CosDensity converted to `@non_differentiable` functions (D-013, branch `zygote-closures-98`, 2026-12-03), Zygote 2-5% faster; Carr-Madan and FFTDensityInverter kept (under 0.4%).
-- Enzyme against ForwardDiff (D-014, branch `enzyme-perf`, 2026-12-03): forward wins on smiles; reverse improved, still slower below ~5 parameters.
-- #63 Mooncake on the GPU: every method (branch `mooncake-gpu-63`, 2026-12-03, Mooncake 0.5.74): fft rules for CuArrays, stencils as zero-derivative primitives, the FFT density through the vectorised exponent and a vector gather.
+- #98 closed (af1a35a, D-013): Zygote 2-5% faster; Carr-Madan blocks kept (under 0.1%).
+- Enzyme against ForwardDiff (86e5300, D-014): forward wins on smiles and in FinancialCalibrator; reverse improved, still slower below ~5 parameters (next: the Heston exponent broadcast, the Clenshaw tape).
+- #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
