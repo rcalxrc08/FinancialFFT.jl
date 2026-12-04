@@ -6,7 +6,7 @@ _Where the measurements live and how to measure._ (Layer 3 reference; `benchmark
 |:--|:--|
 | BenchmarkTools suite: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN | `benchmark/benchmarks.jl`, Benchmark workflow artifacts |
 | AD: every back-end, every method, Heston tasks (gradient, Jacobian, gradient in the strikes, Hessian) as multiples of a price | `benchmark/ad.jl` → `docs/src/ad.md` "Choosing a back-end" |
-| AD on the GPU (ForwardDiff, Zygote in `CudaMode`) | `benchmark/ad_gpu.jl` (needs CUDA in the environment) |
+| AD on the GPU (ForwardDiff, Zygote, Mooncake, Enzyme in `CudaMode`, Float32 and Float64) | `benchmark/ad_gpu.jl` (needs CUDA in the environment; one process per row, #106) |
 | Hermitian FFT density, FFT planning, ReverseDiff tape | `densities.md`, `fft_utils.md` |
 | Chernoff range vs bisection | `range.md` |
 | Carr-Madan weights, rationals in lazy complex arguments | `methods.md` |
@@ -18,4 +18,4 @@ How to measure:
   `git worktree`) on an idle machine.
 - Zygote: interpolated non-constant arguments, no `$(args)...` splat (FluxML/Zygote.jl#1752, fixed in Zygote 0.7.19:
   still the fair way to time it on older versions).
-- Open: #96 (Float32 Heston COS 2.2x slower than Float64 on the host), #92 (surfaces launch-bound on the GPU).
+- Open: #92 (surfaces launch-bound on the GPU), #106 (`CosDensityMethod` on the GPU: 0.4-0.8 GB per gradient of a smile). On the GPU measure Float32 (the MX150 runs Float64 at 1/32; Float64 timings of the densities vary by up to 10x between runs), each case in a fresh process.

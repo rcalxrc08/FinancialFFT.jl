@@ -29,6 +29,10 @@
 
 ### Documentation
 
+- AD on the GPU (`docs/src/ad.md`, `benchmark/ad_gpu.jl`): every method and back-end in Float32, the precision to use on
+  consumer GPUs; ForwardDiff is the fastest on every method but `CosDensityMethod` (Zygote), Enzyme fails on every
+  method (EnzymeAD/Enzyme.jl#4094). The benchmark runs each row in a process of its own (#106).
+
 - A Theory page, "The Dual Spectral Theorem" (#49): `LewisMethod` with a `TaylorSeries.Taylor1` parameter gives every
   derivative of a price up to order `n`, for any model and parameter (Faà di Bruno on `exp` of the characteristic
   exponent), the frequency space form of the Spectral Theorem of VibratoMonteCarlo.jl, linked both ways. The identities

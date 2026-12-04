@@ -69,58 +69,77 @@ The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``
 
 | Method | price | DualNumbers | HyperDualNumbers | TaylorN | ForwardDiff | ReverseDiff | ReverseDiff, compiled tape | Zygote | Mooncake | Enzyme, forward | Enzyme, reverse |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `LewisMethod(600, 20000)` | 360 μs | 6.1 | 6.6 | 120 | **1.9** | 240 | 39 | 5.6 | 8.7 | 2.3 | 3.7 |
-| `CosMethod(2^12)` | 401 μs | 3.5 | 4.4 | 47 | **1.4** | 110 | 15 | 6.3 | 8.0 | 2.3 | 3.5 |
-| `CarrMadanLewisMethod(600, 16)` | 5.4 ms | 8.0 | 18 | 46 | **4.8** | 310 | 24 | 10 | 14 | 3.3 | 3.2 |
-| `CarrMadanMethod(400, 18)` | 29 ms | 7.7 | 19 | 60 | 3.6 | 290 | 28 | 7.8 | 6.5 | 3.0 | **2.6** |
-| `CosDensityMethod()` | 441 μs | 7.5 | 8.2 | 200 | 3.3 | 870 | 95 | 5.0 | 7.5 | **1.9** | 2.9 |
-| `FFTDensityInverter()` | 752 μs | 5.6 | 9.7 | 120 | **2.7** | 130 | 23 | 4.7 | 7.3 | 2.4 | 2.6 |
+| `LewisMethod(600, 20000)` | 283 μs | 6.2 | 6.4 | 150 | **1.8** | 230 | 36 | 3.8 | 8.1 | 2.5 | 2.2 |
+| `CosMethod(2^12)` | 351 μs | 3.2 | 4.0 | 41 | **1.3** | 47 | 6.0 | 6.2 | 6.9 | **1.3** | 1.8 |
+| `CarrMadanLewisMethod(600, 16)` | 4.8 ms | 6.5 | 13 | 100 | 3.8 | 84 | 13 | 10 | 4.6 | 3.4 | **2.4** |
+| `CarrMadanMethod(400, 18)` | 23 ms | 12 | 18 | 110 | 4.7 | 160 | 18 | 7.1 | 6.0 | 3.3 | **2.3** |
+| `CosDensityMethod()` | 320 μs | 7.5 | 10 | 280 | 5.0 | 1100 | 110 | 7.8 | 9.2 | **2.1** | 2.7 |
+| `FFTDensityInverter()` | 364 μs | 5.7 | 10 | 140 | 3.6 | 130 | 15 | 4.9 | 8.8 | **2.7** | 3.2 |
 
 Heston with `CosMethod(2^10)`, whose inputs are ``(S_0, r, \sigma, \sigma_0, \kappa, \rho, \theta)``, by task (one
-price takes 279 μs, a smile of 101 strikes 714 μs):
+price takes 251 μs, a smile of 101 strikes 502 μs):
 
 | Task | DualNumbers | HyperDualNumbers | TaylorN | ForwardDiff | ReverseDiff | ReverseDiff, compiled tape | Zygote | Mooncake | Enzyme, forward | Enzyme, reverse |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| gradient of a price, 7 inputs | 25 | 52 | 130 | 3.3 | 530 | 79 | 18 | 24 | **3.0** | 3.7 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | 33 | 61 | 1500 | 8.2 | 2700 | 270 | 22 | 25 | 6.6 | **3.5** |
-| Jacobian of a smile, 101 × 7 | 32 |  | 2500 | 9.2 | 33000 |  | 6000 |  | **7.3** | 370 |
-| gradient of the sum of a smile in its 101 strikes | 360 | 490 |  | 49 | 2000 | 210 | 27 | 20 | 150 | **3.4** |
-| Hessian of a price, 7 × 7 |  | 290 | 4200 | 90 | fails¹ |  | **77**² |  |  |  |
+| gradient of a price, 7 inputs | 17 | 22 | 54 | **2.9** | 290 | 42 | 7.6 | 7.2 | **2.9** | 3.5 |
+| gradient of the sum of a smile of 101 strikes, 7 inputs | 15 | 27 | 230 | 3.9 | 1000 | 120 | 4.5 | 9.3 | 7.4 | **3.3** |
+| Jacobian of a smile, 101 × 7 | 15 |  | 290 | **3.7** | 11000 |  | 390 |  | 7.6 | 380 |
+| gradient of the sum of a smile in its 101 strikes | 160 | 220 |  | 32 | 770 | 91 | 4.7 | 8.9 | 120 | **2.3** |
+| Hessian of a price, 7 × 7 |  | 85 | 110 | 32 | fails¹ |  | **23**² |  |  |  |
 
 ¹ `ReverseDiff.hessian` nests ReverseDiff in itself, and ReverseDiff has no arithmetic between nested tracked numbers.
 ² `Zygote.hessian` is forward over reverse: ForwardDiff through the reverse pass of Zygote.
 
-On the GPU (`CudaMode`), where only ForwardDiff and Zygote are supported, the same Heston tasks (a price takes 1.4 ms,
-a smile 1.8 ms, mostly in kernel launches):
+On the GPU (`CudaMode`), in Float32: on consumer GPUs Float64 runs at a fraction of the rate of Float32 (1/32 on the
+MX150), and Float32 gradients agree with the Float64 ones to a relative 1e-6 to 1e-4, enough for a calibration. The
+gradient of the sum of a Heston smile of 101 strikes in its 7 inputs, the shape of a calibration loss, for every
+method (in brackets the relative error against the Float64 gradient on the CPU):
 
-| Task (GPU) | ForwardDiff | Zygote |
+| Method (GPU, Float32) | price | ForwardDiff | Zygote | Mooncake | Enzyme |
+|:--|--:|--:|--:|--:|:--|
+| `LewisMethod(400, 4001)` | 536 μs | **2.2** (3e-6) | 11 (1e-6) | 11 (5e-7) | fails |
+| `CosMethod(2^10)` | 623 μs | **1.5** (4e-6) | 8.9 (2e-6) | 8.9 (6e-6) | fails |
+| `CarrMadanLewisMethod(400, 14)` | 1.4 ms | **3.3** (3e-6) | 6.9 (3e-6) | 8.2 (3e-6) | fails |
+| `CarrMadanMethod(400, 16)` | 1.9 ms | **7.9** (9e-6) | 8.7 (9e-6) | 18 (7e-6) | fails |
+| `CosDensityMethod()` | 4.7 ms | 11 (7e-6) | **7.9** (4e-6) | 18 (7e-6) | fails |
+| `FFTDensityInverter()` | 2.0 ms | **2.9** (8e-5) | 9.2 (7e-5) | 6.6 (7e-5) | fails |
+
+and the Heston tasks with `CosMethod(2^10)` (a price takes 388 μs, a smile 532 μs, mostly in kernel launches):
+
+| Task (GPU, Float32) | ForwardDiff | Zygote |
 |:--|--:|--:|
-| gradient of a price, 7 inputs | **1.4** | 13 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | **1.3** | 7.2 |
-| Jacobian of a smile, 101 × 7 | **1.1** | 580 |
+| gradient of a price, 7 inputs | **1.5** | 11 |
+| gradient of the sum of a smile of 101 strikes, 7 inputs | **1.8** | 11 |
+| Jacobian of a smile, 101 × 7 | **1.8** | 760 |
+
+Each row is measured in a process of its own: `CosDensityMethod` allocates 0.4 GB on the device for a Float32
+gradient of a smile ([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)), and on a small GPU the pressure
+on the memory pool slows what runs after it. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis, COS and the
+Carr–Madan methods, at prices 1.1 to 2 times those in Float32, and timings that vary by up to ten times from run to run
+on the densities.
 
 The tables leave out the first call, which compiles the derivative. In a new session, the first gradient of a
 `CosMethod` price takes, including the compilation of the price itself (4.1 s): DualNumbers 5.0 s, ForwardDiff 5.2 s,
 HyperDualNumbers 6.3 s, ReverseDiff 9.3 s, TaylorN 25 s, Zygote 55 s, Mooncake 116 s (with the preparation of its
-cache, which the tables leave out too), Enzyme 63 s in forward and 65 s in reverse mode. The Enzyme columns were measured
-in a later session, when the price was about 20% faster: their ratios are to the price of that session.
+cache, which the tables leave out too), Enzyme 63 s in forward and 65 s in reverse mode (compilation times measured
+before the CPU tables, which are of 2026-12-04).
 
 Which back-end to use:
 
 - **Greeks, and a gradient in a few parameters** (a calibration loss, the scores of a density): ForwardDiff. It is the
-  fastest in most rows with a few inputs, at 1.4 to 5 prices, and compiles in about the time of the price. Enzyme
-  is as fast or faster on the costlier methods and on smiles (2 to 4 prices in either mode), at the cost of a minute
-  of compilation at the first call, and on the CPU only. Its
-  advantage grows on the GPU, where the dual numbers ride in the kernels of the price: 1.1 to 1.4 prices.
+  fastest or close in every row with a few inputs, at 1.3 to 5 prices, and compiles in about the time of the price.
+  Enzyme is as fast or faster on the costlier methods and on smiles (1.3 to 3.5 prices, reverse mode first on the
+  Carr–Madan methods and on a smile), at the cost of a minute of compilation at the first call, and on the CPU only.
+  On the GPU ForwardDiff is the fastest for every method but `CosDensityMethod` (Zygote there), at 1.5 to 8 prices
+  in Float32, since the dual numbers ride in the kernels of the price; use Float32 there.
 - **A Jacobian with more outputs than inputs** (a smile in the parameters of the model, the step of a
   Levenberg–Marquardt calibration, see [Calibration](calibration.md)): ForwardDiff, which gets every output in one
   pass. A reverse-mode back-end needs one backward pass per strike.
 - **A gradient in many inputs** (every strike of a smile, the points of a curve): Enzyme in reverse mode, whose
-  backward pass costs about 3 to 4 times the function whatever the number of inputs (3.4 smiles for the 101 strikes),
-  then Mooncake or Zygote, about 20 to 30 smiles here; ForwardDiff, which carries the
-  inputs in chunks, already takes twice as long with 101 of them, and falls further behind as they grow. Zygote is the
-  one that also runs on the GPU. Both compile for about a minute or two at the first call, which pays off over many
-  gradients only.
+  backward pass costs about 2 to 4 times the function whatever the number of inputs (2.3 smiles for the 101 strikes),
+  then Zygote (4.7) and Mooncake (8.9); ForwardDiff, which carries the inputs in chunks, takes 32 smiles with 101 of
+  them, and falls further behind as they grow. Zygote and Mooncake also run on the GPU, Enzyme not yet. The three
+  compile for about a minute or two at the first call, which pays off over many gradients only.
 - **Second derivatives:** `ForwardDiff.hessian`, or `Zygote.hessian` (forward over reverse) when the inputs are many.
   For one second derivative only (a gamma, one cross Greek), HyperDualNumbers in one pass of the pair of directions.
 - **One directional derivative** (one Greek, a derivative along a direction): DualNumbers, one pass of a single dual
@@ -131,7 +150,7 @@ Which back-end to use:
   `Taylor1` through `LewisMethod` gives every order of any parameter, and the identities it satisfies:
   [The Dual Spectral Theorem](spectral.md).
 - **ReverseDiff** is the slowest: every operation on a tracked number is recorded on a tape at each call. A compiled
-  tape is 6 to 13 times faster, but it replays the operations recorded at one point, with every quantity that the
+  tape is 6 to 10 times faster, but it replays the operations recorded at one point, with every quantity that the
   package keeps constant for differentiation frozen at that point: the truncation range of COS and of the densities,
   and the grid of the Carr-Madan methods chosen from a tolerance. Reuse a compiled tape only near the point where it
   was recorded.
@@ -145,8 +164,11 @@ Which back-end to use:
   on EnzymeCore that marks the constants of the methods inactive and gives the rules of the FFTs
   ([#62](https://github.com/rcalxrc08/FinancialFFT.jl/issues/62)). Pass the function to differentiate as `Const(f)`,
   with its inputs indexed, not splatted (`x -> f(x...)` makes Enzyme look for a shadow of `f`). On the GPU it does
-  not work yet: reverse mode fails on broadcasts over `CuArray`s
-  ([Enzyme.jl#3451](https://github.com/EnzymeAD/Enzyme.jl/issues/3451)), and forward mode needs runtime activity
-  even with constant arrays ([Enzyme.jl#4017](https://github.com/EnzymeAD/Enzyme.jl/issues/4017)) and has no derivative of the CUDA `sincos` intrinsic of the complex exponential, which
-  every method uses ([Enzyme#2552](https://github.com/EnzymeAD/Enzyme/issues/2552),
+  not work yet: with Enzyme 0.13.221 and CUDA.jl 6.5.1 both modes stop on every method at an assertion of Enzyme
+  (`num_inline_roots == inline_roots_type(arg.typ)`,
+  [Enzyme.jl#4094](https://github.com/EnzymeAD/Enzyme.jl/issues/4094)); behind it, reverse mode fails on broadcasts
+  over `CuArray`s ([Enzyme.jl#3451](https://github.com/EnzymeAD/Enzyme.jl/issues/3451)), and forward mode needed
+  runtime activity even with constant arrays ([Enzyme.jl#4017](https://github.com/EnzymeAD/Enzyme.jl/issues/4017))
+  and had no derivative of the CUDA `sincos` intrinsic of the complex exponential, which every method uses
+  ([Enzyme#2552](https://github.com/EnzymeAD/Enzyme/issues/2552),
   [Enzyme#3307](https://github.com/EnzymeAD/Enzyme/issues/3307)).

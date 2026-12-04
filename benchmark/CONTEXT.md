@@ -10,7 +10,7 @@ The BenchmarkTools suite (Benchmark workflow) and the AD tables of the docs.
 | `run.jl` | one part per process: `julia benchmark/run.jl OUT.json [PACKAGE_DIR]` |
 | `compare.jl` | `julia benchmark/compare.jl HEAD.json [BASE.json]` |
 | `ad.jl` | every back-end, every method, the Heston tasks, as multiples of a price (`docs/src/ad.md`) |
-| `ad_gpu.jl` | ForwardDiff and Zygote in `CudaMode` (needs CUDA in the environment) |
+| `ad_gpu.jl` | ForwardDiff, Zygote, Mooncake (Enzyme with `FFT_AD_ENZYME=1`) in `CudaMode`, every method, Float32 and Float64, one process per row (needs CUDA in the environment) |
 | `references/performance.md` | where the numbers live, how to measure |
 
 ## Process

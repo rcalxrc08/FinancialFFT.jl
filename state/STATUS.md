@@ -42,9 +42,10 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
-- #42
-  complex arrays on the GPU.
-- #49 docs on the Dual Spectral Theorem: page `docs/src/spectral.md` and suite `spectral` on branch `dual-spectral-49` (2026-12-03), not pushed.
+- #42 complex arrays: step 1 merged (aa1b319, binary Lewis 1.8x on the CPU, split form kept on the GPU); next a CPU prototype of the complex Clenshaw for COS, kept only if ForwardDiff and Enzyme get no slower and Float32 stays accurate at N = 2^12.
+- #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
+- #106 `CosDensityMethod` on the GPU allocates 0.4-0.8 GB per gradient of a smile (nodes × strikes × terms): split cos(u(z + k)) into two matrix products. The same split could turn `phased_cos_sum` (COS and Lewis smiles on the GPU) into products with a constant strike matrix.
+- GPU AD study (2026-12-04, `benchmark/ad_gpu.jl`, docs `ad.md`): Float32, ForwardDiff best but on `CosDensityMethod` (Zygote); Enzyme fails on every method (Enzyme.jl#4094).
 
 ## Working notes
 
