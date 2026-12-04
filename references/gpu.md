@@ -10,7 +10,7 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   vector a `PatternVector` cotangent, and ChainRules then computes `dot(Ȳ, B)` with a device `B`: PatternVectors does
   that `dot` with broadcasts (`autodiff.md`).
 - Zygote cannot differentiate broadcasts whose intermediate results are tuples: pass real and imaginary parts as
-  separate arrays (#42 proposes complex arrays now that Zygote handles tuple broadcasts).
+  separate arrays (#42, closed: complex arrays were not faster overall on the CPU, and the GPU kept the split form).
 - ReverseDiff cannot store tracked reals in GPU arrays.
 - Mooncake's CUDA broadcast rules rejected arrays mixing real and complex element types and `mapreduce` other than `+`
   (chalk-lab/Mooncake.jl#1450, fixed upstream): with Mooncake 0.5.72 (2026-11-22, CUDA 6.5.1) Lewis, COS and
