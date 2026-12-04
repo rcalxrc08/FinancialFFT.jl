@@ -12,6 +12,11 @@
 
 ### Performance
 
+- #42 step 1: the binary Lewis integrand in complex form on the CPU: a binary price 1.8 times faster (Black–Scholes,
+  `LewisMethod(600, 20000)`, 371 → 209 μs), every back-end as fast or faster (ForwardDiff 754 → 556 μs, Enzyme forward
+  969 → 490 μs, reverse 1226 → 839 μs, Mooncake 2856 → 2382 μs); the GPU keeps the split form, faster there for Zygote
+  and Mooncake.
+
 - Zygote (#98): the constants of the Lewis, COS and CosDensity paths (grids, ranges, nodes, the Clenshaw trim, the
   Lagrange stencils, `float_type`) are named functions marked `@non_differentiable` instead of `@ignore_derivatives`
   blocks, whose closures Zygote traces at ~2.4 μs each: Zygote gradients 2-5% faster, 17% on a Black–Scholes COS price;

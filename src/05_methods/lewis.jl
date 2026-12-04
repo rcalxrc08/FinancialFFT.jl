@@ -83,6 +83,16 @@ function evaluate_integrand_lewis_v2(v, corr_adj, char_exp_v, ::FinancialMonteCa
     return @. FinancialFFT.exp_mod(corr_h + v * corr_im + char_exp_v) / (1 // 4 + v^2)
 end
 
+# Re[exp(z) / (1/2 + iv)] = Re[exp(z) (1/2 - iv)] / (1/4 + v²), z = (1/2 + iv) c + ψ.
+# On the CPU (nodes in an Array) in complex form (#42): a binary price 1.8 times faster than with split real and
+# imaginary arrays, and every back-end as fast or faster (Black–Scholes, LewisMethod(600, 20000): ForwardDiff 754 → 556 μs,
+# Enzyme forward 969 → 490 μs, reverse 1226 → 839 μs, Mooncake 2856 → 2382 μs). On the device the split form stays: in
+# complex form Zygote and Mooncake were 47-55% slower there (2026-12-04, MX150).
+function evaluate_integrand_lewis_v2(v::Array, corr_adj, char_exp_v, ::FinancialMonteCarlo.BinaryEuropeanOption)
+    corr_h = corr_adj / 2
+    corr_im = corr_adj * im
+    return @. real_mod(exp_or_zero(corr_h + v * corr_im + char_exp_v) * complex(1 // 2, -v)) / (1 // 4 + v^2)
+end
 function evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re1, im1)
     re_term = corr_adj / 2 + re1
     term_im = corr_adj * v + im1
@@ -90,9 +100,6 @@ function evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re1, im1)
     sin_im, cos_im = sincos(term_im)
     return exp_re * (cos_im / 2 + sin_im * v) / (1 // 4 + v^2)
 end
-
-# The real and imaginary parts are passed as separate arrays: Zygote cannot differentiate a GPU broadcast
-# whose intermediate results are tuples.
 function evaluate_integrand_lewis_v2(v, corr_adj, char_exp_v, ::FinancialMonteCarlo.BinaryEuropeanOption)
     re_char_exp, im_char_exp = real_mod.(char_exp_v), imag_mod.(char_exp_v)
     return @. evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re_char_exp, im_char_exp)
