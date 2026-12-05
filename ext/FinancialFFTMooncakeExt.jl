@@ -61,4 +61,7 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivative
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.lagrange_stencils), AbstractArray, Integer}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.density_stencils), AbstractArray, Integer}
 
+# The smile series outside SerialMode through its ChainRules rule (#107), in place of Mooncake's derivative of the broadcast.
+Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.phased_cos_sum), DenseVector{T}, DenseVector{T}, DenseVector{T}, DenseVector{T}} where {T <: IEEEFloat}
+
 end

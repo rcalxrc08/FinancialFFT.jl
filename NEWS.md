@@ -12,6 +12,11 @@
 
 ### Performance
 
+- #107: a ChainRules `rrule` for `phased_cos_sum`, the smile series of Lewis and COS outside `SerialMode`, used by
+  Zygote and by Mooncake (`@from_rrule`). GPU, Float32, Heston smile of 101 strikes, gradient in 7 inputs: Lewis
+  Mooncake 5.7 → 4.8 ms, Zygote 6.1 → 5.9 ms, COS Mooncake 5.5 → 5.2 ms; prices, ForwardDiff and the COS tasks
+  unchanged within noise.
+
 - #42 step 1: the binary Lewis integrand in complex form on the CPU: a binary price 1.8 times faster (Black–Scholes,
   `LewisMethod(600, 20000)`, 371 → 209 μs), every back-end as fast or faster (ForwardDiff 754 → 556 μs, Enzyme forward
   969 → 490 μs, reverse 1226 → 839 μs, Mooncake 2856 → 2382 μs); the GPU keeps the split form, faster there for Zygote

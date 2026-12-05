@@ -97,8 +97,8 @@ method (in brackets the relative error against the Float64 gradient on the CPU):
 
 | Method (GPU, Float32) | price | ForwardDiff | Zygote | Mooncake | Enzyme |
 |:--|--:|--:|--:|--:|:--|
-| `LewisMethod(400, 4001)` | 536 μs | **2.2** (3e-6) | 11 (1e-6) | 11 (5e-7) | fails |
-| `CosMethod(2^10)` | 623 μs | **1.5** (4e-6) | 8.9 (2e-6) | 8.9 (6e-6) | fails |
+| `LewisMethod(400, 4001)` | 536 μs | **2.2** (3e-6) | 11 (1e-6) | 9.5 (4e-7) | fails |
+| `CosMethod(2^10)` | 623 μs | **1.5** (4e-6) | 8.6 (2e-6) | 8.4 (5e-6) | fails |
 | `CarrMadanLewisMethod(400, 14)` | 1.4 ms | **3.3** (3e-6) | 6.9 (3e-6) | 8.2 (3e-6) | fails |
 | `CarrMadanMethod(400, 16)` | 1.9 ms | **7.9** (9e-6) | 8.7 (9e-6) | 18 (7e-6) | fails |
 | `CosDensityMethod()` | 4.7 ms | 11 (7e-6) | **7.9** (4e-6) | 18 (7e-6) | fails |

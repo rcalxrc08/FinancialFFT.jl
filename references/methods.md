@@ -107,7 +107,7 @@ Evaluates the exponent on the nodes `v >= 0` only (the integrand is even: `ψ(1/
 PatternVectors' lazy `dot`, measured 2-10% faster than `sum(weights .* integrand)` on the price and most AD back-ends, none
 slower, 2026-11-30). Outside `SerialMode`, on the GPU, a smile
 is `exp(c_k / 2) Σ_j a_j cos(v_j c_k + b_j)` through `phased_cos_sum`, the kernel of COS: one `cos` per term and strike
-(one strike per column through a lazy `transpose(x)`, not a `reshape`), everything real, `lewis_amplitudes_phases`
+(one strike per column through a lazy `transpose(x)`, not a `reshape`), everything real, with a ChainRules `rrule` (#107) that Mooncake reuses through `@from_rrule`: Zygote no longer differentiates the broadcast with dual numbers of 4 partials (kernel gradient 1.8 → 0.84 ms; a matrix form `A * c` with constant strike matrices was 1.6x slower on the price and was dropped), `lewis_amplitudes_phases`
 (#46), with the nodes `v_j = v_0 + j h` and coefficients from `lewis_coefficients`; smiles return vectors in every mode.
 Below about `eps(S0) ≈ 1.4e-14` its error alternates with `N` on a Float64 rounding floor (one ulp of the integral times
 `√(S0 K) / π`, subtracted from `S0 e^{-dT}`): the convergence figure draws that floor as a dashed line (#40). A Black
