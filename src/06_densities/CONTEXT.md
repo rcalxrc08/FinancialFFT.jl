@@ -19,6 +19,8 @@ The `density` interface, `CosDensity`, `FFTDensity` and the pricer of every dens
 - A density type implements `density_value` (the scalar kernel of `f(y)`) and `density_array` (required, no default,
   #78) without the mask; the interface applies it.
 - A density method with an `M` field prices through `density_integral_price` (Simpson, put, parity).
+  `CosDensity` has its own method: the same Simpson sums in closed form (geometric series in `cos_density_strike_sums`,
+  constants for every back-end), the derivatives in `S0` and `K` through the phase `δ` (#106).
 - The grid of `FFTDensity` stays a constant for AD (`ignore_derivatives_mod`).
 - VibratoMonteCarlo consumes `density` (its FFT density will be removed in favour of this one, Vibrato#37).
 

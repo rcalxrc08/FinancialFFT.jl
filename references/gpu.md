@@ -30,8 +30,8 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   allow (EnzymeAD/Enzyme.jl#3741; Enzyme 0.13.221 lifted the cap, then CUDA 6.5.1 hits EnzymeAD/Enzyme.jl#4094: on
   2026-12-04 both modes stop at its assertion on every method, Float32 and Float64, `benchmark/ad_gpu.jl` with
   `FFT_AD_ENZYME=1`).
-- Best back-end on the GPU (2026-12-04, MX150, Float32, gradient of a smile in 7 inputs): ForwardDiff on every method
-  but `CosDensityMethod` (Zygote), table in `docs/src/ad.md`. Use Float32 on consumer GPUs (Float64 at 1/32).
+- Best back-end on the GPU (2026-12-05, MX150, Float32, gradient of a smile in 7 inputs): ForwardDiff on every method
+  (`CosDensityMethod` too since its closed form, #106), table in `docs/src/ad.md`. Use Float32 on consumer GPUs (Float64 at 1/32).
 - The `gpu` suite runs METHOD_CASES (prices, ForwardDiff, Zygote) in `CudaMode`, with smile strikes as `CuArray`s, and
   compares other models and smiles with the CPU. GPU timings: `benchmark/ad_gpu.jl`. #92: a surface is launch-bound per
   maturity on the GPU.

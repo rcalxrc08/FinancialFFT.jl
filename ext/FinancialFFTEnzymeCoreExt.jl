@@ -36,6 +36,7 @@ EnzymeRules.inactive(::typeof(FinancialFFT.cos_payoff_coefficients), args...) = 
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_series_weights), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.constant_integration_grid), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_strike_sums), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.clenshaw_last_index), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencil), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencils), args...) = nothing

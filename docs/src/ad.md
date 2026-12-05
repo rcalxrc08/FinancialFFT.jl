@@ -73,7 +73,7 @@ The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``
 | `CosMethod(2^12)` | 351 μs | 3.2 | 4.0 | 41 | **1.3** | 47 | 6.0 | 6.2 | 6.9 | **1.3** | 1.8 |
 | `CarrMadanLewisMethod(600, 16)` | 4.8 ms | 6.5 | 13 | 100 | 3.8 | 84 | 13 | 10 | 4.6 | 3.4 | **2.4** |
 | `CarrMadanMethod(400, 18)` | 23 ms | 12 | 18 | 110 | 4.7 | 160 | 18 | 7.1 | 6.0 | 3.3 | **2.3** |
-| `CosDensityMethod()` | 320 μs | 7.5 | 10 | 280 | 5.0 | 1100 | 110 | 7.8 | 9.2 | **2.1** | 2.7 |
+| `CosDensityMethod()` | 89 μs | 3.2 | 3.4 | 9.9 | **1.1** | 14 | 1.3 | 3.0 | 1.7 | 1.6 | 1.7 |
 | `FFTDensityInverter()` | 364 μs | 5.7 | 10 | 140 | 3.6 | 130 | 15 | 4.9 | 8.8 | **2.7** | 3.2 |
 
 Heston with `CosMethod(2^10)`, whose inputs are ``(S_0, r, \sigma, \sigma_0, \kappa, \rho, \theta)``, by task (one
@@ -101,7 +101,7 @@ method (in brackets the relative error against the Float64 gradient on the CPU):
 | `CosMethod(2^10)` | 623 μs | **1.5** (4e-6) | 8.6 (2e-6) | 8.4 (5e-6) | fails |
 | `CarrMadanLewisMethod(400, 14)` | 1.4 ms | **3.3** (3e-6) | 6.9 (3e-6) | 8.2 (3e-6) | fails |
 | `CarrMadanMethod(400, 16)` | 1.9 ms | **7.9** (9e-6) | 8.7 (9e-6) | 18 (7e-6) | fails |
-| `CosDensityMethod()` | 4.7 ms | 11 (7e-6) | **7.9** (4e-6) | 18 (7e-6) | fails |
+| `CosDensityMethod()` | 742 μs | **1.4** (7e-6) | 8.0 (4e-6) | 7.2 (8e-6) | fails |
 | `FFTDensityInverter()` | 2.0 ms | **2.9** (8e-5) | 9.2 (7e-5) | 6.6 (7e-5) | fails |
 
 and the Heston tasks with `CosMethod(2^10)` (a price takes 388 μs, a smile 532 μs, mostly in kernel launches):
@@ -112,11 +112,12 @@ and the Heston tasks with `CosMethod(2^10)` (a price takes 388 μs, a smile 532 
 | gradient of the sum of a smile of 101 strikes, 7 inputs | **1.8** | 11 |
 | Jacobian of a smile, 101 × 7 | **1.8** | 760 |
 
-Each row is measured in a process of its own: `CosDensityMethod` allocates 0.4 GB on the device for a Float32
-gradient of a smile ([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)), and on a small GPU the pressure
-on the memory pool slows what runs after it. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis, COS and the
-Carr–Madan methods, at prices 1.1 to 2 times those in Float32, and timings that vary by up to ten times from run to run
-on the densities.
+Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
+what runs after it. `CosDensityMethod` prices with the Simpson sums in closed form
+([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)): its gradients take about 1 MB on the device, where
+the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis, COS and the
+Carr–Madan methods, at prices 1.1 to 2 times those in Float32 (`CosDensityMethod`: price 1.6 ms, ForwardDiff 1.3,
+Zygote 4.3, Mooncake 3.5 prices).
 
 The tables leave out the first call, which compiles the derivative. In a new session, the first gradient of a
 `CosMethod` price takes, including the compilation of the price itself (4.1 s): DualNumbers 5.0 s, ForwardDiff 5.2 s,
@@ -127,10 +128,10 @@ before the CPU tables, which are of 2026-12-04).
 Which back-end to use:
 
 - **Greeks, and a gradient in a few parameters** (a calibration loss, the scores of a density): ForwardDiff. It is the
-  fastest or close in every row with a few inputs, at 1.3 to 5 prices, and compiles in about the time of the price.
+  fastest or close in every row with a few inputs, at 1.1 to 5 prices, and compiles in about the time of the price.
   Enzyme is as fast or faster on the costlier methods and on smiles (1.3 to 3.5 prices, reverse mode first on the
   Carr–Madan methods and on a smile), at the cost of a minute of compilation at the first call, and on the CPU only.
-  On the GPU ForwardDiff is the fastest for every method but `CosDensityMethod` (Zygote there), at 1.5 to 8 prices
+  On the GPU ForwardDiff is the fastest for every method, at 1.4 to 8 prices
   in Float32, since the dual numbers ride in the kernels of the price; use Float32 there.
 - **A Jacobian with more outputs than inputs** (a smile in the parameters of the model, the step of a
   Levenberg–Marquardt calibration, see [Calibration](calibration.md)): ForwardDiff, which gets every output in one

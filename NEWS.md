@@ -10,7 +10,22 @@
   gathers a smile through a vector. Gradients within 1e-11 of ForwardDiff; the 24 `Broken` entries of the GPU suite are
   tolerances.
 
+### Fixes
+
+- Mooncake gradients of `CosDensityMethod` were 1e-8 off (#106): the range went through `v_value_mod`, the identity
+  for Mooncake on floats, and on the GPU Mooncake differentiated `ignore_derivatives_mod` of an array as the identity.
+  The range goes through `ignore_derivatives_mod`, now a zero-derivative primitive on arrays too: 1e-15.
+- Mooncake gradients of `CosMethod` were up to 2e-8 off (#108, `CosMethod(ε)`; 3e-11 on a smile with fixed `N`): the
+  range came through `v_value_mod` too. Now 1e-12.
+
 ### Performance
+
+- #106: `CosDensityMethod` prices with the Simpson sums of the density times the payoff in closed form (geometric
+  series on the uniform grid of each strike, constants for differentiation), the same quadrature regrouped, prices
+  within 1e-13. GPU (MX150), Heston smile of 101 strikes, Float32: price 4.7 → 0.8 ms, gradient ForwardDiff
+  52 → 1.3 ms, Zygote 40 → 6.8 ms, Mooncake 5.3 s → 6.2 ms, device memory per gradient 438 → 1 MB (Float64: price
+  18 → 1.6 ms, ForwardDiff 648 → 2.1 ms). CPU, Heston: smile price 30 → 8.8 ms, single option 333 → 116 μs, every
+  back-end 3 to 2000 times faster (ForwardDiff smile 135 → 9.2 ms, Enzyme reverse 102 → 14 ms, ReverseDiff 55 s → 28 ms).
 
 - #107: a ChainRules `rrule` for `phased_cos_sum`, the smile series of Lewis and COS outside `SerialMode`, used by
   Zygote and by Mooncake (`@from_rrule`). GPU, Float32, Heston smile of 101 strikes, gradient in 7 inputs: Lewis

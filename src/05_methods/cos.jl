@@ -89,12 +89,14 @@ cos_clenshaw(c_re, c_im, θ) = clenshaw_exp_sum(c_re, c_im, θ, Val(true))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff (constants for
 # differentiation: computed on the values). cos_range_and_terms(method.grid, model, und, zero_rate, payoff).
+# The range is returned through ignore_derivatives_mod, as in cos_strike_range: v_value_mod is the identity on floats,
+# and under Mooncake the range moved with the parameters (gradients up to 2e-8 off, #108).
 function cos_range_and_terms(grid::CosTerms, model, und, zero_rate, opt)
     T = v_value_mod(opt.T)
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
     a, b = compute_chernorff_limits(model, rT, dT, T)
-    return v_value_mod(a), v_value_mod(b), grid.N
+    return ignore_derivatives_mod(a), ignore_derivatives_mod(b), grid.N
 end
 
 # Envelope of the cosine coefficients of the put on y = log(S_T / K) in [a, h] (cos_put_integral, cos_binary_put_integral,
@@ -159,7 +161,7 @@ end
 # The range of y = log(S_T / K) for every strike of a smile, from the range of log(S_T / S0).
 function cos_strike_range(a_S0, b_S0, S0, K)
     K_min, K_max = extrema(K)
-    return v_value_mod(a_S0 + log(S0 / K_max)), v_value_mod(b_S0 + log(S0 / K_min))
+    return ignore_derivatives_mod(a_S0 + log(S0 / K_max)), ignore_derivatives_mod(b_S0 + log(S0 / K_min))
 end
 # The frequencies k π / (b - a), k = 0, …, N. A vector, not a float range: Enzyme has no derivative for the
 # TwicePrecision of Base.floatrange (EnzymeAD/Enzyme.jl#4016, FinancialCalibrator.jl#41), as in carrmadan.jl; k * du is

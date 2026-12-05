@@ -44,9 +44,10 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).
 - #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
-- #106 `CosDensityMethod` on the GPU allocates 0.4-0.8 GB per gradient of a smile (nodes × strikes × terms): split cos(u(z + k)) into two matrix products. For `phased_cos_sum` the matrix form was measured slower on the GPU (#107): prototype #106 on the device first; a fused broadcast plus reduction beats materialised matrices plus gemv on the MX150.
+- #106 closed (2026-12-05): `CosDensityMethod` prices with the Simpson sums in closed form (geometric series, constants for AD): GPU Float32 smile gradient ForwardDiff 52 → 1.3 ms, Mooncake 5.3 s → 6.2 ms, 438 → 1 MB; CPU every back-end 3-2000x faster. Fixed on the way: Mooncake range activity (1e-8 → 1e-15) and the Zygote single-option S0 derivative of the prototype.
+- #108 closed (2026-12-05): the COS range through `ignore_derivatives_mod` (Mooncake gradients 2e-8 → 1e-12).
 - #107 closed (2026-12-05): `rrule` of `phased_cos_sum` (Zygote, Mooncake via `@from_rrule`): Lewis smile gradient on the GPU Mooncake 5.7 → 4.8 ms, Zygote 6.1 → 5.9 ms, COS Mooncake 5.5 → 5.2 ms, rest unchanged within noise.
-- GPU AD study (2026-12-04, `benchmark/ad_gpu.jl`, docs `ad.md`): Float32, ForwardDiff best but on `CosDensityMethod` (Zygote); Enzyme fails on every method (Enzyme.jl#4094).
+- GPU AD study (2026-12-04, `benchmark/ad_gpu.jl`, docs `ad.md`): Float32, ForwardDiff best on every method (`CosDensityMethod` since #106); Enzyme fails on every method (Enzyme.jl#4094).
 
 ## Working notes
 

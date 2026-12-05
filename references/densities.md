@@ -26,6 +26,16 @@ Gives a `CosDensity` on the range of COS: `density_value` is a Clenshaw recurren
 `SerialMode` the recurrence per node (`map`), which `density_values` of a CPU density at an `Array` uses too
 (`CosDensity{<:Array}`: 7-10 times faster than the N×K broadcast at 1000 points, no allocation but the result).
 
+As a pricer (#106, every mode), the Simpson sums of the density times the put payoff are in closed form
+(`cos_density_strike_sums`): the grid of a strike is uniform, `y_ij - a = z_diff_j i / M + δ_j`, with
+`δ_j = log(K_j/S0) - value(log(K_j/S0))` zero in value and carrying the derivatives in `S0` and `K`, so the put is
+`Σ_k c_k Re[e^{i u_k δ_j} S_kj]`, `S_kj = Σ_i p_ij e^{i u_k z_diff_j i/M}`, a sum of Simpson-weighted geometric series
+(two for the vanilla payoff `1 - e^z`, in `expm1` form), a constant for differentiation. The same quadrature regrouped:
+prices within 1e-13 of the node-by-node sum; only the `(N + 1) × K` broadcast with the coefficients is differentiated.
+GPU (MX150), Heston smile of 101 strikes, Float32: price 4.7 → 0.8 ms, gradients ForwardDiff 52 → 1.3 ms, Zygote
+40 → 6.8 ms, Mooncake 5.3 s → 6.2 ms, device memory 438 → 1 MB; CPU 3.5-6x faster prices, every back-end faster (up to
+2000x ReverseDiff). Float32 prices lose a little (vanilla smile 6e-5 against 4e-5 relative to Float64).
+
 ## `FFTDensityInverter(N, M)` (`fft_density.jl`)
 
 - `DensityInverter`, which priced with a density in log-moneyness and needed `xmax`, was removed in its favour.

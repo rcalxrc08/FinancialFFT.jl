@@ -6,7 +6,7 @@
 # 1. Every method: the gradient of the sum of a smile of 101 strikes on the device (the shape of a calibration loss),
 #    with its relative error against the Float64 ForwardDiff gradient on the host.
 # 2. CosMethod(2^10): the gradient of a price, of the sum of a smile, and the Jacobian of the smile.
-# Every row runs in a process of its own: on a small GPU one case can fill the memory pool (CosDensityMethod, #106), and
+# Every row runs in a process of its own: on a small GPU one case can fill the memory pool (CosDensityMethod did, before #106), and
 # the pressure slows the cases measured after it in the same process by up to 10x.
 # ENV["FFT_AD_ENZYME"] = "1" adds the Enzyme columns. On CUDA 6.5.1 with Enzyme 0.13.221 they fail on every method
 # (EnzymeAD/Enzyme.jl#4094).

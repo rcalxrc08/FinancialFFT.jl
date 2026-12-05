@@ -15,8 +15,13 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   ReverseDiff, Mooncake and Enzyme ignore `@ignore_derivatives`: wrap quantities that must stay constants (truncation
   ranges, grid bounds) in `ignore_derivatives_mod` inside the macro (`@ignore_derivatives ignore_derivatives_mod.(…)`),
   or they become tracked and break integer conversions. The hook is `v_value_mod` (dual numbers, Taylor series, tracked
-  reals), a zero-derivative primitive in the Mooncake extension; the macro is still needed for Zygote, and keeps it from
-  tracing the computation.
+  reals), a zero-derivative primitive in the Mooncake extension (on IEEE floats and, since #106, on arrays of them: on
+  the GPU Mooncake differentiated the broadcast of the hook as the identity); the macro is still needed for Zygote, and
+  keeps it from tracing the computation: outside a marked function Zygote differentiates the hook on a scalar as the
+  identity (a single CosDensity option lost the put in its derivative in S0, #106).
+  `v_value_mod` alone is the identity for Mooncake on floats: a constant that must not move under Mooncake goes through
+  `ignore_derivatives_mod` (the ranges of `CosDensity` and `CosMethod`: through `v_value_mod` their Mooncake gradients
+  were 1e-8 and 2e-8 off, #106, #108). `v_value_mod` stays where only the value is read (a test, an integer).
 - A variable assigned both inside a closure of `@ignore_derivatives` and outside it is boxed (`Core.Box`) and hides
   every type after it: give it another name inside (`grid_interpolate`, `density_array` of `FFTDensity`).
 

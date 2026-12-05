@@ -55,6 +55,11 @@ Mooncake.@mooncake_overlay FinancialFFT.sqrt_mod(z::Complex{<:Real}) = sqrt(sqrt
 
 # Mooncake ignores ChainRulesCore.@ignore_derivatives: the quantities that must stay constants go through this hook.
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), IEEEFloat}
+# On an array too: its broadcast of the scalar method is differentiated as the identity on the GPU (#106: the strike
+# offsets of the CosDensityMethod price and the integration grids lost their derivative in S0).
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), AbstractArray{<:IEEEFloat}}
+# The strike sums of the CosDensityMethod price, a constant (#106).
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_density_strike_sums), Any, Any, Any, Any, Any, Any}
 # The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
 # primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU
 # fails in floor(Int, ·) (#63).

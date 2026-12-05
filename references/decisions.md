@@ -158,3 +158,21 @@ were set at the same time.
   ForwardDiff (BS COS 1.25 against Enzyme forward 1.34). Next for reverse: the Heston characteristic exponent broadcast
   (half of its reverse time) and the Clenshaw tape of the smiles.
 - **Status:** active
+
+## D-015 (2026-12-05, #106, #108) Ranges and grids through `ignore_derivatives_mod`; closed-form CosDensity sums
+
+- **Decision:** a range or grid that must stay constant for every back-end goes through `ignore_derivatives_mod`
+  (Mooncake: a zero-derivative primitive on IEEE floats and on arrays of them), not through `v_value_mod` alone, and is
+  computed in a function marked `@non_differentiable` (Zygote: the hook on a scalar outside such a function is the
+  identity). `v_value_mod` stays where only the value is read (a test, an integer conversion). `CosDensityMethod` prices
+  with the Simpson sums of the density times the payoff in closed form (geometric series on the uniform grid of each
+  strike, `cos_density_strike_sums`), in every mode.
+- **Why:** `v_value_mod` is the identity on floats and Mooncake reads no ChainRules mark: the ranges of `CosDensity`
+  and `CosMethod` moved with the parameters, Mooncake gradients 1e-8 and 2e-8 off (now 1e-15 and 1e-12); on the GPU
+  Mooncake differentiated the broadcast of the hook over an array as the identity. The closed form removes the
+  (M + 1) × K × (N + 1) broadcast: GPU Float32 smile gradient ForwardDiff 52 → 1.3 ms, Mooncake 5.3 s → 6.2 ms, memory
+  438 → 1 MB; CPU every back-end 3-2000x faster; prices within 1e-13 of the node-by-node sum.
+- **Consequences:** the rule in `CLAUDE.md` and `autodiff.md`. Float32 prices of `CosDensityMethod` lose a little
+  (vanilla smile 6e-5 against 4e-5 relative to Float64). `density_integral_price` with explicit nodes stays for
+  `FFTDensity`.
+- **Status:** active
