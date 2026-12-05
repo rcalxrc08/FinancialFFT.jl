@@ -128,10 +128,12 @@ function cos_density_strike_sums(u, a, b, log_K_S0_val, M, opt)
     return real.(S), imag.(S)
 end
 ChainRulesCore.@non_differentiable cos_density_strike_sums(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
-# The value of log(K / S0), in a function marked @non_differentiable: Zygote differentiates ignore_derivatives_mod of a
-# scalar as the identity (a single option lost the put in the derivative in S0, #106).
-log_moneyness_value(log_K_S0) = ignore_derivatives_mod(log_K_S0)
-ChainRulesCore.@non_differentiable log_moneyness_value(::Any)
+# The value of log(K / S0), computed again here (one strike per column, as log_K_S0), in a function marked
+# @non_differentiable and inactive for Enzyme: Zygote differentiates ignore_derivatives_mod of a scalar as the identity
+# (a single option lost the put in the derivative in S0, #106), and a function returning its argument let Enzyme on
+# Julia 1.11 take log_K_S0 for its value, so that log_K_S0 - log_K_S0_val had no derivative (a single option again).
+@noinline log_moneyness_value(K, S0) = ignore_derivatives_mod(transpose(@. log(K / S0)))
+ChainRulesCore.@non_differentiable log_moneyness_value(::Any, ::Any)
 
 function density_integral_price(mcProcess, und, r, f::CosDensity, M, opt, mode)
     T = opt.T
@@ -140,7 +142,7 @@ function density_integral_price(mcProcess, und, r, f::CosDensity, M, opt, mode)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     # one strike per column
     log_K_S0 = transpose(@. log(opt.K / S0))
-    log_K_S0_val = log_moneyness_value(log_K_S0)
+    log_K_S0_val = log_moneyness_value(opt.K, S0)
     re_S, im_S = cos_density_strike_sums(v_value_mod.(f.u), f.a, f.b, log_K_S0_val, M, opt)
     uδ = @. f.u * (log_K_S0 - log_K_S0_val)
     put_sum = column_sums(@. f.coefficients * @muladd(cos(uδ) * re_S - sin(uδ) * im_S))

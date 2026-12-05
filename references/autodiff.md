@@ -22,6 +22,10 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `v_value_mod` alone is the identity for Mooncake on floats: a constant that must not move under Mooncake goes through
   `ignore_derivatives_mod` (the ranges of `CosDensity` and `CosMethod`: through `v_value_mod` their Mooncake gradients
   were 1e-8 and 2e-8 off, #106, #108). `v_value_mod` stays where only the value is read (a test, an integer).
+- A constant subtracted from the quantity it is the value of (`x - value(x)`, to carry the derivative of `x` alone):
+  compute the value inside the constant function from the inputs, not by passing `x` in. Enzyme on Julia 1.11 took
+  the result of an inactive function returning its (scalar) argument for the argument itself, so `x - value(x)` had
+  no derivative (`log_moneyness_value` of the `CosDensityMethod` price, single options, #106; CI only).
 - A variable assigned both inside a closure of `@ignore_derivatives` and outside it is boxed (`Core.Box`) and hides
   every type after it: give it another name inside (`grid_interpolate`, `density_array` of `FFTDensity`).
 
