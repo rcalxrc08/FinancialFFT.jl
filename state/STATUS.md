@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-08
 
 ## Current focus
 
+0.10.5 (2026-12-08): compat FinancialMonteCarlo 0.10, 0.11 (0.11.0: jump sizes by inversion, `subordinator_type`); the
+full suite passes against 0.11.0.
+
 Docs (2026-12-08, branch `docs-symbolics`, for review): `models.md` "Characteristic exponents" shows results derived with
 Symbolics from `characteristic_exponent_i` (`docs/formulas.jl`): the martingale correction `ψ(1)` (checked against
 FinancialMonteCarlo's `compute_drift`), skewness and kurtosis and their decay in `T` (TaylorSeries), the moment strip

@@ -5,7 +5,7 @@ abstract: "Fourier option pricing in Julia: FFT, COS, Lewis and Carr–Madan met
 authors:
   - family-names: Scaramuzzino
     given-names: Nicola
-version: "0.10.4"
+version: "0.10.5"
 license: MIT
 repository-code: "https://github.com/rcalxrc08/FinancialFFT.jl"
 url: "https://rcalxrc08.github.io/FinancialFFT.jl/"
