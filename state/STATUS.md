@@ -36,7 +36,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 | Issue | Symptom | Workaround |
 |:--|:--|:--|
 | EnzymeAD/Enzyme.jl#4108 | Enzyme silently wrong on Float32 Heston (complex `sqrt`/`inv`) | use Float64 |
-| #88 | density pricers and Carr-Madan stop at 1e-8 to 1e-10 (Carr-Madan: 40-60 times lower at a fixed `A` with #43) | larger `M` / `A` |
+| #109 (density part of #88, closed) | density pricers stop at 1e-9 to 1e-10 with the default `M` (Simpson); the Carr-Madan floor was lowered 40-60 times in 0.10.2 (#43) | a larger `M` |
 | #99 | Lewis, COS and the other methods sit on a Float64 floor of about `eps(S0)` (the subtraction from `S0 e^{-dT}`) | the convergence figure draws it (#40); control variate open |
 | #81 | test suite 30-38 minutes on CI (~50 locally) | select suites with `test_args` |
 
@@ -47,7 +47,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
-- #64 differentiate the COS range; #109 the density methods from a tolerance; #38 point 1 (`value_model`).
+- #64 differentiate the COS range; #109 the density methods from a tolerance; #110 (point 1 of #38, `value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).
 - #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
 - #106 closed (2026-12-05): `CosDensityMethod` prices with the Simpson sums in closed form (geometric series, constants for AD): GPU Float32 smile gradient ForwardDiff 52 → 1.3 ms, Mooncake 5.3 s → 6.2 ms, 438 → 1 MB; CPU every back-end 3-2000x faster. Fixed on the way: Mooncake range activity (1e-8 → 1e-15) and the Zygote single-option S0 derivative of the prototype.

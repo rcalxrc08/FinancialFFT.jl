@@ -7,7 +7,7 @@ The range `[a, b]` of COS and of the densities from a Chernoff bound, and the ro
 | Load | Why |
 |:--|:--|
 | `extrema_computation_opt.jl` | `compute_chernorff_limits`, `chernoff_optimum`, `chernoff_g`, `TailExponent`, `brent_root`, `BoundedCoordinate`/`UnboundedCoordinate`, `exponential_moment_bound`, `heston_explosion_rate` |
-| `references/range.md` | the bound, the bracket, Brent's coordinates, tolerances, the moment bounds per model, open points of #38 |
+| `references/range.md` | the bound, the bracket, Brent's coordinates, tolerances, the moment bounds per model, the open point of #38 (now #110) |
 | `references/autodiff.md` | the range is a constant for AD (`ignore_derivatives_mod`) |
 
 ## Process
