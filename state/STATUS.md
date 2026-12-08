@@ -1,9 +1,14 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-04
+the index an agent reads first._ Updated: 2026-12-08
 
 ## Current focus
+
+Docs (2026-12-08, branch `docs-symbolics`, for review): `models.md` gains "Characteristic exponents": the
+exponents, `ψ(1)` and the cumulants of the Lévy models generated with Symbolics from `characteristic_exponent_i`
+(`docs/formulas.jl`), checked against the package, TaylorSeries and FinancialMonteCarlo's `compute_drift`; docs compat
+FinancialMonteCarlo 0.10.4 (symbolic parameters need its `&` domain checks).
 
 0.8.0 (2026-11-25, breaking, `NEWS.md`): FinancialMonteCarlo 0.10, the underlying is an argument,
 `pricer(model, underlying, zero_rate, method, payoff)` and `density(model, underlying, zero_rate, method, T)`

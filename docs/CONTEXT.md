@@ -8,6 +8,7 @@ The Documenter site (`DeployPage.yml`).
 |:--|:--|
 | `make.jl` | runs `figures.jl` first, then the pages (Guides and Reference) |
 | `figures.jl` | figures in light and dark SVG, `calibration_data()`, `hero_figure`, the `chernoff` figure, the Float64 floor of the `convergence` figure (#40) |
+| `formulas.jl` | formulas generated with Symbolics from `characteristic_exponent_i` (exponents, `ψ(1)`, cumulants), each checked against the package (TaylorSeries for the cumulants, FinancialMonteCarlo's `compute_drift` for `ψ(1)`) before it is shown |
 | `references/docs_design.md` | the shared design, the calibration example, what must stay in step with the code |
 | `references/public_api.md` | every exported name is documented |
 | `references/workflows.md` | how to build the docs |

@@ -29,3 +29,6 @@ _The site, its figures and the shared design._ (Layer 3 reference.)
 - Markdown tables need `|:--|` columns.
 - `spectral.md` (Theory, #49): the Dual Spectral Theorem, `Taylor1` through `LewisMethod`; its `@example spectral` blocks check the identities of `d`, `r`, `S0` at build time (the same as `test/spectral_test.jl`) and link the VibratoMonteCarlo.jl page `spectral/` by its anchors (`#dual-spectral-theorem`, `#The-general-dual-theorem`, ...): keep them in step when either page changes.
 - The logo and favicon live in `etc/` (drawn by `etc/logo.jl`).
+- Derived formulas are generated with Symbolics at build time (`docs/formulas.jl`, a module `DocumentationFormulas` of
+  its own in `make.jl`, called by `@eval` blocks), from the package's own functions, and each is checked numerically
+  against the package before it is shown (as in VibratoMonteCarlo.jl): no derived formula is typed by hand.
