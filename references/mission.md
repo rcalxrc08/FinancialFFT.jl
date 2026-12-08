@@ -16,7 +16,7 @@ back-end and runnable on the GPU.
   VibratoMonteCarlo and for FinancialCalibrator.
 - Prices and Greeks of any order through DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries, ReverseDiff, Zygote,
   Mooncake and Enzyme (CPU).
-- Parameters from a tolerance (Carr-Madan methods; #48 for Lewis and COS); ranges from a Chernoff bound.
+- Parameters from a tolerance (Carr-Madan methods; #48 for Lewis and COS; #109 for the densities); ranges from a Chernoff bound.
 - Float type of the inputs kept, BigFloat included.
 
 ## Constraints

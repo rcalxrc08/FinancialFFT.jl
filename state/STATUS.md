@@ -19,7 +19,7 @@ table. Docs compat FinancialMonteCarlo 0.10.4 (symbolic parameters need its `&` 
 stops on the gradient and accepts a step within the rounding of the loss that halves the gradient. 0.9.0 (2026-11-26,
 breaking, `NEWS.md`): `LewisMethod(ε)` (#48, Lewis part; `grid` field); VibratoMonteCarlo and FinancialCalibrator
 widen their compat. COS from a tolerance next, together with #101. 0.10.0 (2026-11-26, breaking):
-trapezoidal weights for the Carr-Madan methods (#104), `CosMethod(ε)` (#48, fixes #101). #48 open for the densities. 0.10.1 (2026-11-27): `CosMethod(ε)` under ForwardDiff below the tail floor (found by FinancialCalibrator#10). 0.10.2 (2026-11-30): Carr-Madan methods on a complex-to-real FFT of length 2N, strike step π / A (#43, D-011). 0.10.3: Lewis `dot`. 0.10.4 (2026-12-01): Float32 without subnormals (#96, PR #105, D-012; up to 21x on the CPU, neutral on CUDA).
+trapezoidal weights for the Carr-Madan methods (#104), `CosMethod(ε)` (#48, fixes #101). #48 closed 2026-12-08, the densities continue in #109. 0.10.1 (2026-11-27): `CosMethod(ε)` under ForwardDiff below the tail floor (found by FinancialCalibrator#10). 0.10.2 (2026-11-30): Carr-Madan methods on a complex-to-real FFT of length 2N, strike step π / A (#43, D-011). 0.10.3: Lewis `dot`. 0.10.4 (2026-12-01): Float32 without subnormals (#96, PR #105, D-012; up to 21x on the CPU, neutral on CUDA).
 
 0.7.0 released 2026-11-22 (localregistry, tag `v0.7.0`; #95, #72, #89, #93, #51, #40; breaking #89, #93, `NEWS.md`);
 VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the next release (`NEWS.md`, Unreleased): #74,
@@ -47,7 +47,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
-- #64 differentiate the COS range; #48 Lewis and COS from a tolerance; #38 point 1 (`value_model`).
+- #64 differentiate the COS range; #109 the density methods from a tolerance; #38 point 1 (`value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).
 - #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
 - #106 closed (2026-12-05): `CosDensityMethod` prices with the Simpson sums in closed form (geometric series, constants for AD): GPU Float32 smile gradient ForwardDiff 52 → 1.3 ms, Mooncake 5.3 s → 6.2 ms, 438 → 1 MB; CPU every back-end 3-2000x faster. Fixed on the way: Mooncake range activity (1e-8 → 1e-15) and the Zygote single-option S0 derivative of the prototype.

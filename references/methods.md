@@ -97,7 +97,7 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   (the envelope is looser than the Lewis modulus) on BS and the five `model_cases`, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9},
   vanilla and binary, N = 46-214 at ε = 1e-9; the Kou DAX optimum of #101 gets N = 1456 at T = 1/6 (error 1.5e-10,
   where `CosMethod(512)` errs by 1e-2).
-- Open: #48 for the densities.
+- Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 
 ## Lewis (`lewis.jl`)
 
