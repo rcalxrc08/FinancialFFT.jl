@@ -47,6 +47,10 @@
   83–92. The form of the Heston characteristic function that stays continuous in the maturity, used by the package.
 - L. B. G. Andersen and V. V. Piterbarg, *Moment Explosions in Stochastic Volatility Models*, Finance and Stochastics
   11(1), 29–50, 2007. The time at which the moments of Heston explode, which bounds its truncation range.
+- R. W. Lee, *The Moment Formula for Implied Volatility at Extreme Strikes*, Mathematical Finance 14(3), 469–480,
+  2004. The slopes of the wings of the smile from the moment strip ([Moments and the wings of the smile](@ref)).
+- S. Benaim and P. Friz, *Regular Variation and Smile Asymptotics*, Mathematical Finance 19(1), 1–12, 2009. When the
+  upper limit of Lee's formula is a limit.
 
 ## Tail bounds
 

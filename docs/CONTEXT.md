@@ -8,7 +8,7 @@ The Documenter site (`DeployPage.yml`).
 |:--|:--|
 | `make.jl` | runs `figures.jl` first, then the pages (Guides and Reference) |
 | `figures.jl` | figures in light and dark SVG, `calibration_data()`, `hero_figure`, the `chernoff` figure, the Float64 floor of the `convergence` figure (#40) |
-| `formulas.jl` | formulas generated with Symbolics from `characteristic_exponent_i` (exponents, `ψ(1)`, cumulants), each checked against the package (TaylorSeries for the cumulants, FinancialMonteCarlo's `compute_drift` for `ψ(1)`) before it is shown |
+| `formulas.jl` | results derived with Symbolics from `characteristic_exponent_i`, each checked against the package before it is shown: `ψ(1)` (against FinancialMonteCarlo's `compute_drift`), the variance, skewness and kurtosis coefficients (TaylorSeries), the moment strip (`exponential_moment_bound`) and the table of Lee's wing slopes and Carr-Madan damping caps (`carr_madan_damping`); `ψ` itself only as the column of the process table |
 | `references/docs_design.md` | the shared design, the calibration example, what must stay in step with the code |
 | `references/public_api.md` | every exported name is documented |
 | `references/workflows.md` | how to build the docs |
