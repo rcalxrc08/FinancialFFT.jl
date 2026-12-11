@@ -21,6 +21,10 @@ The Documenter site (`DeployPage.yml`).
   `benchmark/ad.jl` and `benchmark/ad_gpu.jl`.
 - The design files are identical copies across the rcalxrc08 packages: edit them together.
 - `make.jl` sets `canonical = "https://rcalxrc08.github.io/FinancialFFT.jl/"` in `Documenter.HTML`, so search engines index one copy of each page; change it with the deployment.
+- GR is capped at 0.73.27 in `Project.toml`: from 0.73.28 (0.73.29 included), once a process has drawn a few
+  figures, GR draws new colours with its colormap's (purple, grey) instead of the theme's
+  ([sciapp/gr#210](https://github.com/sciapp/gr/issues/210), closed as fixed in 0.73.29, which still does it;
+  checked 2026-12-11). Remove the cap when a GR release draws `docs/figures.jl` in the theme colours.
 
 ## Outputs
 
