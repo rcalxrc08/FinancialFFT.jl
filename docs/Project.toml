@@ -13,8 +13,8 @@ Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
 
-[sources]
-FinancialFFT = {path = ".."}
+[sources.FinancialFFT]
+path = ".."
 
 [compat]
 Documenter = "1"
@@ -22,7 +22,7 @@ FinancialFFT = "0.10"
 FinancialMonteCarlo = "0.10.4, 0.11"
 FinancialToolbox = "0.7, 0.8"
 ForwardDiff = "0.10, 1"
-GR = "0.73 - 0.73.27"
+GR = "0.73 - 0.73.27, 0.73"
 Latexify = "0.16"
 Plots = "1"
 Symbolics = "7"
