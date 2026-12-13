@@ -176,3 +176,27 @@ were set at the same time.
   (vanilla smile 6e-5 against 4e-5 relative to Float64). `density_integral_price` with explicit nodes stays for
   `FFTDensity`.
 - **Status:** active
+
+## D-016 (2026-12-13, #64) The truncation range of `CosMethod` keeps its derivatives
+
+- **Decision:** `CosMethod`, fixed and from a tolerance, differentiates its truncation range. `N`, the tail probability
+  and the optima `s*` of the Chernoff bound of each tail are constants (`cos_bound_and_terms`,
+  `chernoff_optimum_constant`, through `ignore_derivatives_mod`: `@non_differentiable` for Zygote, inactive for Enzyme,
+  zero-derivative primitives for Mooncake). The ends `driftT ± t(s*; θ)` (`chernoff_range`), the frequencies
+  (`cos_term_indices(N, mode) .* du`) and the payoff coefficients follow the parameters on every back-end; the extreme
+  strikes of a smile stay constants. The densities keep a constant range (D-015).
+- **Why:** with a constant range the derivatives are those of a series whose range does not follow the parameters: once
+  the series has not converged they are not the derivatives of the price. FinancialCalibrator.jl#66: Heston calibrated
+  to DAX (5 July 2002, 104 quotes) with `CosMethod(128)` stopped unconverged after 113-123 loss calls, its ForwardDiff
+  gradient 9% off central differences near the optimum; with the range differentiated it matched them to 7e-7 and the
+  calibration converged in 41 loss calls. On a Heston smile with `CosMethod(64)` the gradients of ForwardDiff, Zygote,
+  ReverseDiff, Mooncake and Enzyme (both modes) went from 5e-5 to 1e-8 of central differences (their floor). The
+  derivative at a constant `s*` is exact: `t'(s*) = 0` (envelope theorem), so nothing is differentiated through the
+  search. #64 measured Greeks of order 2-4 up to 1000 times more accurate.
+- **Consequences:** prices unchanged bit for bit. Gradients cost more: the frequencies and the payoff coefficients are
+  no longer constants (2026-12-13, best of four fresh processes: Heston smile of 101 strikes, `CosMethod(256)`,
+  ForwardDiff +10%, Zygote +7%, Mooncake -4%, Enzyme +23% forward and +26% reverse; a Black-Scholes option, ForwardDiff
+  +19%, Zygote +69%, Enzyme reverse +62%). A compiled
+  ReverseDiff tape freezes the optima of the range, not the range. The exception is in `CLAUDE.md` and `autodiff.md`.
+  The `1e-14` floor of the tail, chosen for the derivatives of a constant range, could now be relaxed (to evaluate).
+- **Status:** active; supersedes D-015 for the range of `CosMethod`.

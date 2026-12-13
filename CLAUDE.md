@@ -33,7 +33,8 @@ Rules for every change (details in `references/conventions.md` and `references/a
   a decaying `exp` (of `ψ`, `-γT`, a jump term) through `exp_or_zero`, never subnormal (#96);
   constants for AD in a named function marked `ChainRulesCore.@non_differentiable`, its values through
   `v_value_mod`/`ignore_derivatives_mod`, not a `@ignore_derivatives` block (D-013, #98); a range or grid through
-  `ignore_derivatives_mod` (`v_value_mod` is the identity for Mooncake, D-015).
+  `ignore_derivatives_mod` (`v_value_mod` is the identity for Mooncake, D-015); the exception is the range of `CosMethod`,
+  which keeps its derivatives at constant Chernoff optima (D-016).
 - No element-wise indexing of arrays that may live on the device; pricing paths type stable.
 - Every quadrature names its rule and order; `@muladd` for every `a * b + c`.
 - Invalid arguments throw `DomainError`/`ArgumentError` through `src/01_hooks/checks.jl`, never `@assert` (#89).

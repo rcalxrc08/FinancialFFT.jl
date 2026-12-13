@@ -60,6 +60,10 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivative
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), AbstractArray{<:IEEEFloat}}
 # The strike sums of the CosDensityMethod price, a constant (#106).
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_density_strike_sums), Any, Any, Any, Any, Any, Any}
+# The optimum of a tail of the Chernoff range and the constants of CosMethod (N, the optima and the tail of its range):
+# primitives, so that Mooncake runs the search on the values instead of differentiating it and dropping the result (#64).
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.chernoff_optimum_constant), Any, Any, Any, Any, Any, Any}
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_bound_and_terms), Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.log_moneyness_value), Any, Any}
 # The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
 # primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU

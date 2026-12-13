@@ -26,6 +26,29 @@
     end
 end
 
+# CosMethod differentiates its truncation range (#64, D-016): at a small N, where the series has not converged and the price
+# depends on the range, every back-end gives the derivative of the price as computed (with a constant range they were
+# 5e-5 off central differences here).
+@testset "CosMethod(64), Heston smile: gradients of the price as computed (#64)" begin
+    Ks = collect(60.0:10.0:160.0)
+    smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, Ks, Ks .>= 100.0)
+    w = collect(1.0:length(Ks))
+    # (S0, r, σ, σ₀, κ, ρ, θ)
+    price(x) = sum(w .* pricer(HestonProcess(x[3], x[4], 0.0, x[5], x[6], x[7]), Underlying(x[1], 0.01), ZeroRate(x[2]), CosMethod(64), smile))
+    x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
+    fd = map(eachindex(x0)) do k
+        h = 1e-6 * max(abs(x0[k]), 1e-2)
+        e = zeros(length(x0))
+        e[k] = h
+        (price(x0 + e) - price(x0 - e)) / 2h
+    end
+    relative(g) = maximum(abs.(g - fd)) / maximum(abs.(fd))
+    @test relative(ForwardDiff.gradient(price, x0)) < 1e-6
+    @test relative(ReverseDiff.gradient(price, x0)) < 1e-6
+    @test relative(only(Zygote.gradient(price, x0))) < 1e-6
+    @test relative(mooncake_gradient(price, x0)) < 1e-6
+end
+
 # Zygote through the Clenshaw recurrences of the smiles (SerialMode) goes through their reverse rules (#47): against
 # ForwardDiff, on smiles of several strikes, vanilla and binary, odd and even N.
 @testset "Zygote through the Clenshaw recurrences, $name" for (name, method) in ("LewisMethod" => LewisMethod(600.0, 20000), "LewisMethod, odd N" => LewisMethod(600.0, 20001), "CosMethod" => CosMethod(2^12), "CosDensityMethod" => CosDensityMethod())

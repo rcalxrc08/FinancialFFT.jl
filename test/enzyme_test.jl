@@ -28,6 +28,14 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         reference = ForwardDiff.gradient(x -> g(x...), args)
         test_within(() -> max_abs_diff(collect(only(Enzyme.gradient(mode, Const(price), args))), reference), 1e-7)
     end
+    # CosMethod differentiates its range (#64, D-016): at N = 64 the gradient is that of the price as computed.
+    @testset "CosMethod(64), Heston smile, $mode_name (#64)" for (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
+        Ks = collect(60.0:10.0:160.0)
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, Ks, Ks .>= 100.0)
+        price(x) = sum(pricer(HestonProcess(x[3], x[4], 0.0, x[5], x[6], x[7]), Underlying(x[1], 0.01), ZeroRate(x[2]), CosMethod(64), smile))
+        x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
+        @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
+    end
     # Scores of the densities, at a point and at an array of points, against ForwardDiff.
     y = collect(range(-0.5, 0.5, length = 11))
     @testset "$(nameof(typeof(method))) $task $mode_name" for method in (FFTDensityInverter(), CosDensityMethod()), task in ("f(y)", "density_values"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
