@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.6 (2026-12-13)
+
 ### Features
 
 - `CosMethod(N; tail)`: the tail probability of each side of the truncation range (default `nothing`, the `1e-14` of
@@ -23,7 +25,11 @@
   four fresh processes: Heston smile of 101 strikes, `CosMethod(256)`, ForwardDiff +10%, Zygote +7%, Mooncake -4%, Enzyme
   +23% forward and +26% reverse, about +5% at 1024 terms; a Black-Scholes option, `CosMethod(256)`, ForwardDiff +19%,
   Zygote +69%, Enzyme reverse +62%). The squares of the complex argument of the Black-Scholes and Merton
-  exponents are products (ReverseDiff could not take `Complex{TrackedReal}^2`), the same values.
+  exponents are products (ReverseDiff could not take `Complex{TrackedReal}^2`), the same values. On the GPU (MX150,
+  `CosMethod(1024)`, Heston smile of 101 strikes): the price +8%, one more kernel for the frequencies; ForwardDiff
+  +2-7%, Zygote +25-31%, Mooncake -1-4% (D-016).
+
+## 0.10.5 (2026-12-08) and before, since 0.10.4
 
 ### Features
 
