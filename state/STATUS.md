@@ -33,6 +33,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 | Item | Branch | Issue | Next step |
 |:--|:--|:--|:--|
 | Differentiate the COS range (D-016) | `claude/cos-differentiated-range-64` | #64 | review the PR; the GPU suite not run (no GPU where it was written) |
+| `CosMethod(N; tail)`, `cos_fixed_method` | `claude/cos-tail-option` (on the branch above) | FinancialCalibrator.jl#66, #55 there | review after the PR above |
 
 ## Known issues
 

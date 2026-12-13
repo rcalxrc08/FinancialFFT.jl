@@ -20,6 +20,7 @@
 ```@docs
 LewisMethod
 CosMethod
+FinancialFFT.cos_fixed_method
 CarrMadanLewisMethod
 CarrMadanMethod
 CosDensityMethod

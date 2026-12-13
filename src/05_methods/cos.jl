@@ -1,10 +1,13 @@
 # The number of terms of CosMethod (and the tail probability of its range): given, or chosen at pricing time from a price
 # tolerance (#48).
-struct CosTerms{num_1 <: Integer}
+struct CosTerms{num_1 <: Integer, num_2 <: Union{Nothing, Real}}
     N::num_1
-    function CosTerms(N::num_1) where {num_1 <: Integer}
+    # the tail probability of each side of the range, or nothing for 1e-14 (scaled by the machine epsilon of the type)
+    tail::num_2
+    function CosTerms(N::num_1, tail::num_2 = nothing) where {num_1 <: Integer, num_2 <: Union{Nothing, Real}}
         check_nodes(N)
-        return new{num_1}(N)
+        check_cos_tail(tail)
+        return new{num_1, num_2}(N, tail)
     end
 end
 struct CosTolerance{num <: Real, num_1 <: Integer}
@@ -17,7 +20,7 @@ struct CosTolerance{num <: Real, num_1 <: Integer}
 end
 
 """
-    CosMethod(N; mode = SerialMode())
+    CosMethod(N; tail = nothing, mode = SerialMode())
     CosMethod(ε; N_max = 2^20, mode = SerialMode())
 
 Fourier-cosine expansion method of Fang & Oosterlee (2008). The density of the log-price is expanded on
@@ -35,11 +38,18 @@ come from the characteristic function `φ`:
   estimated by the integral of this product beyond `u_N` (at the parameters of the model, an estimate rather than a
   rigorous bound) and gets `ε / 2`. A wide range (heavy tails, such as Kou with rare up jumps) or a slowly decaying `φ`
   (a short maturity, a small variance) asks for more terms.
-The choice costs about one price; for repeated pricing resolve it once with `FinancialFFT.cos_range_and_terms` and
-pass `CosMethod(N)`. The bounds do not cover the rounding: `ε` must stay above the floor of the formula.
+The choice costs about one price; for repeated pricing resolve it once with `FinancialFFT.cos_fixed_method`, which
+returns the `CosMethod(N; tail)` that prices as the tolerance does at those parameters. The bounds do not cover the
+rounding: `ε` must stay above the floor of the formula.
+
+The range keeps its derivatives (#64): they are those of the price as computed, so a looser `tail` (fewer terms for
+the same series accuracy, at the cost of the truncated mass) still gives the derivatives of the prices it computes.
 
 # Arguments
 - `N`: number of cosine terms (`N > 2`).
+- `tail` (keyword): the tail probability of each side of the truncation range, in `(0, 1)`; `nothing` (default) for
+  `1e-14`, scaled by the machine epsilon of the float type. A looser tail narrows the range, so fewer terms reach the
+  same accuracy of the series; the mass outside the range then bounds the error (about `tail` times the strike).
 - `ε`: the price tolerance, an `AbstractFloat` (`ε > 0`): an integer argument is never read as a tolerance.
 - `N_max` (keyword): the largest number of terms the tolerance may ask for; more throws an `ArgumentError`.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
@@ -52,7 +62,7 @@ struct CosMethod{G <: Union{CosTerms, CosTolerance}, modeType <: FinancialMonteC
     end
 end
 CosMethod(N::Integer, mode::FinancialMonteCarlo.AbstractMode) = CosMethod(CosTerms(N), mode)
-CosMethod(N::Integer; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N), mode)
+CosMethod(N::Integer; tail::Union{Nothing, Real} = nothing, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N, tail), mode)
 CosMethod(ε::AbstractFloat; N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTolerance(ε, N_max), mode)
 export CosMethod
 # The expansion is on the put, whose payoff is bounded. The coefficients of a call grow like exp(b): they lose accuracy
@@ -100,14 +110,20 @@ function cos_range_and_terms(grid, model, und, zero_rate, opt)
     a, b = chernoff_range(model, T, drift, log_tail, s_minus, s_plus)
     return a, b, N
 end
-# The constants of the fixed form: the optima of the range of compute_chernorff_limits (a tail of 1e-14), N as given.
+# The constants of the fixed form: the optima of the range at its tail (1e-14 by default, the range of
+# compute_chernorff_limits), N as given.
 function cos_bound_and_terms(grid::CosTerms, model, und, zero_rate, opt)
     T = v_value_mod(opt.T)
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
-    s_minus, s_plus, log_tail = chernorff_limits_optima(model, rT, dT, T)
-    return s_minus, s_plus, log_tail, grid.N
+    FT = float_type(rT - dT, T)
+    log_tail = cos_log_tail(grid.tail, FT)
+    s_minus, s_plus = chernoff_optima(model, T, log_tail, one(FT), sqrt(eps(FT)))
+    return s_minus, s_plus, ignore_derivatives_mod(log_tail), grid.N
 end
+# The log of the tail probability of the fixed form: that of compute_chernorff_limits by default, or the one given.
+cos_log_tail(::Nothing, FT) = log(scaled_tolerance(FT, 1e-14))
+cos_log_tail(tail, FT) = log(to_float_type(FT, tail))
 
 # Envelope of the cosine coefficients of the put on y = log(S_T / K) in [a, h] (cos_put_integral, cos_binary_put_integral,
 # k >= 1, the factor 2 included), at the frequency u, with L = h - a:
@@ -149,6 +165,12 @@ end
 (m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real_mod(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
 
 function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
+    optima, log_tail, N, _ = cos_tolerance_choice(grid, model, und, zero_rate, opt)
+    return optima..., log_tail, N
+end
+# The choice of CosMethod(ε): the optima of the range, the log of its tail, N, and the tail itself where ε asks for one
+# below the 1e-14 of the fixed form (nothing otherwise).
+function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
@@ -157,14 +179,28 @@ function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     C = (envelope.h - envelope.a) / bma + sum(last(frequency_error_terms(envelope, one(FT))))
     # a constant, as the floor: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
     tail = ignore_derivatives_mod(ε / (8 * P * C))
-    if log(tail) < log_tail
+    below_floor = log(tail) < log_tail
+    if below_floor
         log_tail = log(tail)
         optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
     end
     u_star = ignore_derivatives_mod(truncation_frequency_bound(CosTermModulus(envelope, model, T), P, ε / 2, ε))
     N = max(8, ceil(Int, u_star * bma * invπ))
     N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N terms, more than N_max = $(grid.N_max)"))
-    return optima..., ignore_derivatives_mod(log_tail), N
+    return optima, ignore_derivatives_mod(log_tail), N, below_floor ? tail : nothing
+end
+
+"""
+    FinancialFFT.cos_fixed_method(method::CosMethod, model, und, zero_rate, payoff)
+
+The `CosMethod(N; tail)` that prices `payoff` as `method` does at these parameters: `method` itself for a fixed
+`CosMethod(N; tail)`; for `CosMethod(ε)`, the terms and the tail it chooses there, so that the same prices follow
+without choosing them again at every pricing (FinancialCalibrator.jl#55 chooses them once per maturity).
+"""
+cos_fixed_method(method::CosMethod{<:CosTerms}, model, und, zero_rate, opt) = method
+function cos_fixed_method(method::CosMethod{<:CosTolerance}, model, und, zero_rate, opt)
+    _, _, N, tail = cos_tolerance_choice(method.grid, model, und, zero_rate, opt)
+    return CosMethod(N; tail = tail, mode = method.mode)
 end
 
 # The constants of the COS pricer, each in a function marked @non_differentiable and called without a closure: a
@@ -173,6 +209,7 @@ end
 # The range, the frequencies and the payoff coefficients follow the parameters (#64, D-016); N, the optima of the
 # Chernoff bound, the extreme strikes, the term indices and the flag of the halved first term do not.
 ChainRulesCore.@non_differentiable cos_bound_and_terms(::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable cos_fixed_method(::Any, ::Any, ::Any, ::Any, ::Any)
 # The extreme strikes of a smile (or the strike twice), constants: the range moves with S0, not with the strikes.
 function cos_strike_extrema(K)
     K_min, K_max = extrema(K)

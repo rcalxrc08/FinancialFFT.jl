@@ -98,6 +98,12 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   (the envelope is looser than the Lewis modulus) on BS and the five `model_cases`, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9},
   vanilla and binary, N = 46-214 at ε = 1e-9; the Kou DAX optimum of #101 gets N = 1456 at T = 1/6 (error 1.5e-10,
   where `CosMethod(512)` errs by 1e-2).
+- `CosMethod(N; tail)` (`CosTerms(N, tail)`, `tail = nothing` the `1e-14` floor scaled by the float type,
+  `cos_log_tail`): a looser tail narrows the range of the fixed form, which keeps its derivatives (D-016). Heston
+  smile at 96 terms: 2e-5 → 1e-7 with `tail = 1e-8`; FinancialCalibrator.jl#66, Heston on DAX: at 128 terms the implied
+  volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
+  that prices as `CosMethod(ε)` does at given parameters (`cos_tolerance_choice` also returns the tail it chose below
+  the floor), bit for bit.
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 
 ## Lewis (`lewis.jl`)
