@@ -196,7 +196,10 @@ were set at the same time.
 - **Consequences:** prices unchanged bit for bit. Gradients cost more: the frequencies and the payoff coefficients are
   no longer constants (2026-12-13, best of four fresh processes: Heston smile of 101 strikes, `CosMethod(256)`,
   ForwardDiff +10%, Zygote +7%, Mooncake -4%, Enzyme +23% forward and +26% reverse; a Black-Scholes option, ForwardDiff
-  +19%, Zygote +69%, Enzyme reverse +62%). A compiled
+  +19%, Zygote +69%, Enzyme reverse +62%). On the GPU (2026-12-13, MX150, CUDA.jl 6.6.0, Heston smile of 101 strikes,
+  `CosMethod(1024)` in `CudaMode`, best of two fresh processes, Float64 / Float32): the price +8% / +9%, ForwardDiff
+  +7% / +2%, Zygote +31% / +25%, Mooncake -4% / -1%; the price pays one more kernel for the frequencies
+  (`cos_term_indices(N, mode) .* du`, 52 μs against 31 μs for the uploaded host comprehension). A compiled
   ReverseDiff tape freezes the optima of the range, not the range. The exception is in `CLAUDE.md` and `autodiff.md`.
   The `1e-14` floor of the tail, chosen for the derivatives of a constant range, could now be relaxed (to evaluate).
 - **Status:** active; supersedes D-015 for the range of `CosMethod`.
