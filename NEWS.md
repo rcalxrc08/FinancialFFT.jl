@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Features
+
+- `CosMethod(N; tail)`: the tail probability of each side of the truncation range (default `nothing`, the `1e-14` of
+  before, so prices are unchanged). Since the range keeps its derivatives (#64), a looser tail gives the derivatives of
+  the prices it computes: it narrows the range, so fewer terms reach the same accuracy of the series, the truncated
+  mass bounding the error. Heston smile, 96 terms: largest error 2e-5 with the default tail, 1e-7 with `tail = 1e-8`.
+  `FinancialFFT.cos_fixed_method(CosMethod(ε), model, und, zero_rate, payoff)` returns the `CosMethod(N; tail)` that
+  prices as the tolerance does there, bit for bit (FinancialCalibrator.jl#55 sizes it once per maturity).
+
 ### Changes
 
 - `CosMethod` (fixed and from a tolerance) differentiates its truncation range (#64, D-016): the optima of the Chernoff

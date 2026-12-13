@@ -80,6 +80,43 @@
         @test ε / factor < error < ε
     end
     @test last(FinancialFFT.cos_range_and_terms(CosMethod(256).grid, BlackScholesProcess(0.2), und, zero_rate, EuropeanOption(1.0, 100.0))) == 256
+    # CosMethod(N; tail): the default is the tail of 1e-14; a looser one narrows the range, so that fewer terms reach the
+    # accuracy of the series, the truncated mass bounding the error; the derivatives are those of the computed prices
+    # (the range keeps its derivatives, #64). cos_fixed_method: the fixed form that prices as CosMethod(ε) does.
+    @testset "CosMethod(N; tail)" begin
+        heston = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, Ks, iscall)
+        @test CosMethod(256).grid.tail === nothing
+        @test pricer(heston, und, zero_rate, CosMethod(256; tail = 1e-14), smile) == pricer(heston, und, zero_rate, CosMethod(256), smile)
+        @test_throws DomainError CosMethod(256; tail = 0.0)
+        @test_throws DomainError CosMethod(256; tail = 1.0)
+        reference = pricer(heston, und, zero_rate, CosMethod(2^14), smile)
+        @test maximum(abs.(pricer(heston, und, zero_rate, CosMethod(512; tail = 1e-8), smile) .- reference)) < 1e-8
+        # 96 terms: 2e-5 with the default tail, 1e-7 with 1e-8 (2026-12-13)
+        error_of(method) = maximum(abs.(pricer(heston, und, zero_rate, method, smile) .- reference))
+        @test error_of(CosMethod(96; tail = 1e-8)) < error_of(CosMethod(96)) / 20
+        @test (@inferred pricer(heston, und, zero_rate, CosMethod(64; tail = 1e-8), smile)) isa Vector{Float64}
+        @test pricer(BlackScholesProcess(0.2f0), Underlying(100.0f0, 0.0f0), ZeroRate(0.01f0), CosMethod(128; tail = 1e-6), EuropeanOption(1.0f0, 100.0f0)) isa Float32
+        x0 = [S0, r, 0.3, 0.2, 1.5, -0.7, 0.04]
+        price(x) = sum(pricer(HestonProcess(x[3], x[4], 0.0, x[5], x[6], x[7]), Underlying(x[1], d), ZeroRate(x[2]), CosMethod(64; tail = 1e-8), smile))
+        fd = map(eachindex(x0)) do k
+            h = 1e-6 * max(abs(x0[k]), 1e-2)
+            e = zeros(length(x0))
+            e[k] = h
+            (price(x0 + e) - price(x0 - e)) / 2h
+        end
+        @test maximum(abs.(ForwardDiff.gradient(price, x0) - fd)) < 1e-6 * maximum(abs.(fd))
+        @test maximum(abs.(only(Zygote.gradient(price, x0)) - fd)) < 1e-6 * maximum(abs.(fd))
+        # at the floor of 1e-14 and below it (a tiny ε on a wide smile)
+        @testset "cos_fixed_method, ε = $ε" for (ε, opt) in ((1e-8, smile), (1e-13, FinancialMonteCarlo.EuropeanOptionSmile(0.1, [50.0, 400.0], [false, true])))
+            method = CosMethod(ε)
+            fixed = FinancialFFT.cos_fixed_method(method, heston, und, zero_rate, opt)
+            @test fixed isa CosMethod{<:FinancialFFT.CosTerms}
+            @test (fixed.grid.tail === nothing) == (ε == 1e-8)
+            @test pricer(heston, und, zero_rate, fixed, opt) == pricer(heston, und, zero_rate, method, opt)
+        end
+        @test FinancialFFT.cos_fixed_method(CosMethod(256), heston, und, zero_rate, smile) == CosMethod(256)
+    end
     @test CosMethod(1e-8) isa CosMethod{<:FinancialFFT.CosTolerance}
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError CosMethod(-1e-8)
