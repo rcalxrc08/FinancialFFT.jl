@@ -1,7 +1,9 @@
 # All of the current implemented characteristic exponents are implemented as a real function with a complex input.
-# Squares of the complex argument are products, imv * imv: what literal_pow computes for Complex{Float64}, while for a
-# complex of ReverseDiff's tracked reals Base's ^ promotes the exponent and fails converting it to an integer (the COS
-# frequencies carry derivatives since #64).
+# In the scalar exponents the squares of the complex argument are products, imv * imv: what literal_pow computes for
+# Complex{Float64}, while for a complex of ReverseDiff's tracked reals Base's ^ promotes the exponent and fails converting
+# it to an integer (the COS frequencies carry derivatives since #64). The vectorised ones keep imv^2, a broadcast Zygote
+# differentiates with its own rule (as a product its gradient of a Black-Scholes Lewis option was 1.6 times slower); the
+# ReverseDiff extension evaluates them with the scalar ones.
 #This allows us to compute directly the drift without the use of complex numbers.
 # Namely characteristic_exponent(v)=characteristic_exponent_i(v*im)
 function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess)
@@ -13,7 +15,7 @@ end
 function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess)
     σ = mcProcess.σ
     adj_σ = σ^2 / 2
-    val_ = @. imv * imv * adj_σ
+    val_ = @. imv^2 * adj_σ
     return val_
 end
 
@@ -35,7 +37,7 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.MertonPr
     lam = mcProcess.λ
     adj_σ = σ^2 / 2
     adj_σ₀ = sigma1^2 / 2
-    val = @. adj_σ * (imv * imv) + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
+    val = @. adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
     return val
 end
 
