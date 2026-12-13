@@ -199,32 +199,53 @@ to_s(::UnboundedCoordinate, u) = exp(u)
 # The root in s of residual(s), found in the coordinate u: a function of its own, compiled for each coordinate.
 brent_in_coordinate(c, residual, s_lo, s_hi, r_lo, r_hi, toll) = to_s(c, brent_root(u -> residual(to_s(c, u)), to_u(c, s_lo), to_u(c, s_hi), r_lo, r_hi, toll))
 
+# The optimum s* of one tail (mul = 1 the upper one), a constant for every back-end: chernoff_optimum runs on the values
+# (the exponent through v_value_mod), and ignore_derivatives_mod keeps Mooncake, ReverseDiff and Enzyme from
+# differentiating the search (#64). The end of the range t(s*; θ) then has its exact derivatives in θ: t'(s*) = 0
+# (envelope theorem), so s* moving with θ would add nothing at first order.
+function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
+    s_opt = chernoff_optimum(TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss), s_min, toll)
+    return ignore_derivatives_mod(s_opt)
+end
+ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
+
+# The end of the range on the side mul at the optimum s_opt of its tail, in the number type of the model: t at the s
+# found, not κ'(s), which equals t(s*) at the optimum only and is not a bound elsewhere. mul = 1 is the upper tail: the
+# bound on E[exp(s X)] limits how far X goes above driftT.
+chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT) = @muladd driftT + mul * compute_ts(s_opt, Model, T, log_epss, mul)
+
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
-    s_opt = ChainRulesCore.@ignore_derivatives chernoff_optimum(TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss), s_min, toll)
-    # t at the s found, not κ'(s), which equals t(s*) at the optimum only and is not a bound elsewhere
-    t_opt = compute_ts(s_opt, Model, T, log_epss, mul)
-    # mul = 1 is the upper tail: the bound on E[exp(s X)] limits how far X goes above driftT
-    return driftT + mul * t_opt
+    s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
+    return chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT)
+end
+
+# The optima of the lower and of the upper tail, constants.
+chernoff_optima(Model, T, log_epss, s_min, toll) = (chernoff_optimum_constant(Model, T, log_epss, s_min, toll, -1), chernoff_optimum_constant(Model, T, log_epss, s_min, toll, 1))
+# The range at the optima of chernoff_optima: differentiable in the model, T and the drift, never through the search.
+function chernoff_range(Model, T, drift, log_epss, s_minus, s_plus)
+    driftT = drift - FinancialFFT.characteristic_exponent_i(1, Model, T)
+    return chernoff_extremum(Model, T, log_epss, s_minus, -1, driftT), chernoff_extremum(Model, T, log_epss, s_plus, 1, driftT)
 end
 
 function compute_chernoff_extrema(Model, T, epss, drift, s_min = 1.0, toll = sqrt(eps(Float64)))
     log_epss = log(epss)
-    driftT = drift - FinancialFFT.characteristic_exponent_i(1, Model, T)
-    mul_plus = 1
-    t_opt_plus = compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul_plus, driftT)
-    mul_minus = -1
-    t_opt_neg = compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul_minus, driftT)
-    return t_opt_neg, t_opt_plus
+    s_minus, s_plus = chernoff_optima(Model, T, log_epss, s_min, toll)
+    return chernoff_range(Model, T, drift, log_epss, s_minus, s_plus)
 end
 
 # Truncation range [a, b] of log(S_T / S0), for the COS methods and the FFT density: a tail probability of 1e-14 in
 # Float64 on each side.
 function compute_chernorff_limits(Model::FinancialMonteCarlo.BaseProcess, rT, dT, T)
-    drift = rT - dT
-    FT = float_type(drift, T)
-    # the tail is weighted by the scores in the derivatives: the error of the second one in σ is about 2500 ε (1e-14
-    # in Float64, scaled by the machine epsilon of the other types)
-    epss = scaled_tolerance(FT, 1e-14)
-    s_min = one(FT)
-    compute_chernoff_extrema(Model, T, epss, drift, s_min, sqrt(eps(FT)))
+    s_minus, s_plus, log_epss = chernorff_limits_optima(Model, rT, dT, T)
+    return chernoff_range(Model, T, rT - dT, log_epss, s_minus, s_plus)
+end
+# The optima of the two tails of compute_chernorff_limits and the log of its tail probability, constants: CosMethod
+# differentiates the range at them (#64), the densities keep the whole range constant.
+function chernorff_limits_optima(Model, rT, dT, T)
+    FT = float_type(rT - dT, T)
+    # the tail is weighted by the scores in the derivatives of a constant range: the error of the second one in σ is
+    # about 2500 ε (1e-14 in Float64, scaled by the machine epsilon of the other types)
+    log_epss = log(scaled_tolerance(FT, 1e-14))
+    s_minus, s_plus = chernoff_optima(Model, T, log_epss, one(FT), sqrt(eps(FT)))
+    return s_minus, s_plus, ignore_derivatives_mod(log_epss)
 end

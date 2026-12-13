@@ -1,7 +1,7 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-08
+the index an agent reads first._ Updated: 2026-12-13
 
 ## Current focus
 
@@ -32,7 +32,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 | Item | Branch | Issue | Next step |
 |:--|:--|:--|:--|
-| — | — | — | — |
+| Differentiate the COS range (D-016) | `claude/cos-differentiated-range-64` | #64 | review the PR; the GPU suite not run (no GPU where it was written) |
 
 ## Known issues
 
@@ -50,7 +50,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
   LogNormalMixture exponent and ShiftedProcess.
-- #64 differentiate the COS range; #109 the density methods from a tolerance; #110 (point 1 of #38, `value_model`).
+- #64 differentiate the COS range (PR open, D-016; prompted by FinancialCalibrator.jl#66, Heston with `CosMethod(128)`); #109 the density methods from a tolerance; #110 (point 1 of #38, `value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).
 - #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
 - #106 closed (2026-12-05): `CosDensityMethod` prices with the Simpson sums in closed form (geometric series, constants for AD): GPU Float32 smile gradient ForwardDiff 52 → 1.3 ms, Mooncake 5.3 s → 6.2 ms, 438 → 1 MB; CPU every back-end 3-2000x faster. Fixed on the way: Mooncake range activity (1e-8 → 1e-15) and the Zygote single-option S0 derivative of the prototype.

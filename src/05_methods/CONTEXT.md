@@ -10,7 +10,7 @@ The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters
 | `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_call` |
 | `fft_parameters.jl` | `fft_grid` for `FFTTolerance`: interpolation, truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
 | `lewis.jl` | `LewisMethod`, `QuadratureGrid`, `QuadratureTolerance`, `quadrature_grid`, `LewisMethodResult`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
-| `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `cos_range_and_terms`, `cos_payoff_envelope`, `cos_phased_series`, `cos_clenshaw` (the GPU kernel `phased_cos_sum` is in `src/03_utils/utils.jl`) |
+| `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_payoff_envelope`, `cos_phased_series`, `cos_clenshaw` (the GPU kernel `phased_cos_sum` is in `src/03_utils/utils.jl`) |
 | `references/methods.md` | dispatch, quadratures, each method's design and measurements |
 | `references/fft_utils.md` | interpolation, Clenshaw, payoff conversions |
 | `references/gpu.md` | what runs on the device per back-end |
@@ -21,7 +21,9 @@ The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters
 - Four-argument `pricer` only; `mode` is a keyword of every public constructor and a positional field, so `with_mode`
   rebuilds the method.
 - One `pricer` per method for options and smiles; no vectors of strikes or arrays of options.
-- Grid parameters are constants for every back-end (`@ignore_derivatives` + `ignore_derivatives_mod`).
+- Grid parameters are constants for every back-end (`@ignore_derivatives` + `ignore_derivatives_mod`), except the range
+  of `CosMethod`, which keeps its derivatives at constant Chernoff optima (#64, D-016): its frequencies and payoff
+  coefficients are not constants either.
 - `zygote_mwe.jl` here is untracked and git-excluded, not part of the package.
 
 ## Outputs

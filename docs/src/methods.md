@@ -125,8 +125,10 @@ The tolerance is ``\varepsilon = 10^{-14}`` on each side in Float64, scaled by t
 that small because the error of a price is the mass outside times the payoff (the COS methods expand the put, bounded by
 the strike: the call would need the right tail under the share measure, which this range does not cover), and the
 derivatives weight the tail with the scores, so that the second derivative in ``\sigma`` errs by about
-``2500 \varepsilon``. The range is a constant for differentiation: it is a numerical parameter, and moving it with the
-parameters of the model would add the derivative of the truncation error to the sensitivities.
+``2500 \varepsilon``. `CosMethod` differentiates its range: the optimum ``s^*`` of each tail is a constant and the end
+``t(s^*)`` follows the parameters, which is the exact derivative of the bound since ``t'(s^*) = 0``. With a constant
+range the derivatives would be those of a series whose range does not follow the parameters: once the series has not
+converged, they are not the derivatives of the price (#64). The densities keep a constant range.
 
 ### Finding the minimum
 

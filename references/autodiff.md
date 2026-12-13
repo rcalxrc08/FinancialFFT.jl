@@ -22,6 +22,10 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `v_value_mod` alone is the identity for Mooncake on floats: a constant that must not move under Mooncake goes through
   `ignore_derivatives_mod` (the ranges of `CosDensity` and `CosMethod`: through `v_value_mod` their Mooncake gradients
   were 1e-8 and 2e-8 off, #106, #108). `v_value_mod` stays where only the value is read (a test, an integer).
+- The range of `CosMethod` is not a constant (#64, D-016): the optima `s*` of its Chernoff bound go through
+  `ignore_derivatives_mod` (`chernoff_optimum_constant`, a zero-derivative primitive for Mooncake, inactive for Enzyme,
+  like `cos_bound_and_terms`), and the ends `t(s*; θ)`, the frequencies and the payoff coefficients carry derivatives
+  on every back-end. Its derivatives are those of the price as computed, also where the series has not converged.
 - A constant subtracted from the quantity it is the value of (`x - value(x)`, to carry the derivative of `x` alone):
   compute the value inside the constant function from the inputs, not by passing `x` in. Enzyme on Julia 1.11 took
   the result of an inactive function returning its (scalar) argument for the argument itself, so `x - value(x)` had

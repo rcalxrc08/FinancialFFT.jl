@@ -46,7 +46,8 @@ end
 # The range of the density, its frequencies and the weights of its series (the k = 0 term halved): constants for
 # differentiation, in functions marked @non_differentiable (#98). The frequencies are those of cos_frequencies, in a
 # function of their own: the density stores them next to its active coefficients, so the Enzyme extension cannot mark
-# them inactive (a constant array stored with active data needs runtime activity), as it does for the COS pricer.
+# them inactive (a constant array stored with active data needs runtime activity). Unlike those of the COS pricer, which
+# follow its range (#64), they are constants.
 # The range through ignore_derivatives_mod, not v_value_mod: Mooncake ignores the mark, and only the hook is a
 # zero-derivative primitive for it (with v_value_mod its gradients moved the range, 1e-8 off on the GPU, #106).
 cos_density_range(mcProcess, rT, dT, T) = ignore_derivatives_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))

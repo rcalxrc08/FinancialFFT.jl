@@ -89,7 +89,8 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   terms; the modulus itself 45 μs); the low-variance Heston of #48 gets A = 2278
   (Heston's exponent decays only exponentially in v, slowly with a small variance).
 - `CosMethod(ε; N_max = 2^20)` (#48, #101): `CosTerms(N)` / `CosTolerance(ε, N_max)` in the `grid` field (`cos.jl`),
-  `cos_range_and_terms` resolves the range of log(S_T/S0) and `N` (inactive for Enzyme). Series truncation: the terms are
+  `cos_range_and_terms` resolves the range of log(S_T/S0) and `N`, its constants in `cos_bound_and_terms` (inactive for
+  Enzyme), the range itself differentiated (#64, D-016). Series truncation: the terms are
   below `|φ(u_k)|` times `cos_payoff_envelope` (vanilla `2[min(1, uL)|1/u - e^h u/(1+u²)| + (e^h+e^a)/(1+u²)]`, binary
   `2 min(L, 1/u)`), their tail beyond `u_N` estimated with `truncation_frequency_bound` (scale `K_max e^{-rT}`, or
   `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (8 P C)`, `C` the sum of the
@@ -123,5 +124,6 @@ Scholes control variate would lower it (#99).
   one `sincos` per strike instead of one `cos` per term and strike, 5-9 times faster for smiles of 100-500 strikes, no
   gain on a single option, where the characteristic exponent dominates. Other modes (GPU) keep the N×K broadcast
   `cos(u x + phase)`: the recurrence is sequential in `k` and indexes the coefficients element-wise.
-- The COS nodes are a comprehension `k * π / (b - a)`, not a float range (Enzyme, `autodiff.md`). #96: Float32 Heston is
+- The COS nodes are `cos_term_indices(N, mode) .* du`, integer indices times `π / (b - a)`, not a float range (Enzyme,
+  `autodiff.md`); they follow the range, like the payoff coefficients (#64, D-016). #96: Float32 Heston is
   2.2x slower than Float64 on the host.

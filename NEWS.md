@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changes
+
+- `CosMethod` (fixed and from a tolerance) differentiates its truncation range (#64, D-016): the optima of the Chernoff
+  bound are constants and the ends of the range, the frequencies and the payoff coefficients follow the parameters, on
+  every back-end. The derivatives are those of the price as computed, also where the series has not converged: on a
+  Heston smile with `CosMethod(64)` the gradients of ForwardDiff, Zygote, ReverseDiff, Mooncake and Enzyme went from
+  5e-5 to 1e-8 of central differences, and FinancialCalibrator's Heston calibration on DAX with `CosMethod(128)`
+  converges (FinancialCalibrator.jl#66; it stopped after 113-123 loss calls). Prices are unchanged bit for bit;
+  gradients cost more (PERF_PLACEHOLDER). The squares of the complex argument of the Black-Scholes and Merton
+  exponents are products (ReverseDiff could not take `Complex{TrackedReal}^2`), the same values.
+
 ### Features
 
 - Mooncake on the GPU differentiates every method (#63, Mooncake 0.5.74, CUDA 6.5.1), the Carr-Madan methods and

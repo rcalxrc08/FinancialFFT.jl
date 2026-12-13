@@ -30,13 +30,16 @@ its figure `chernoff` must stay in step with this file.)
   values. A new process with semi-heavy tails needs an `exponential_moment_bound` method.
 - Tolerances: `scaled_tolerance(FT, 1e-14)`, `sqrt(eps(FT))` on the optimal `s` (also for the aliasing bound of
   `fft_parameters.jl`).
-- The range is for `log(S_T / S0)`: on `y = log(S_T / K)` it moves by `log(S0 / K)`, a constant for AD, and a smile uses
-  the union of the ranges of its strikes (the `extrema` of the strikes inside `@ignore_derivatives`).
+- The range is for `log(S_T / S0)`: on `y = log(S_T / K)` it moves by `log(S0 / K)`, and a smile uses the union of the
+  ranges of its strikes (`cos_strike_extrema`, the extreme strikes as constants: the range moves with S0, not with K).
+- Derivatives: `chernoff_optima` returns the optima `s*` as constants (`chernoff_optimum_constant`), `chernoff_range` the
+  ends `driftT ± t(s*)` in the number type of the model. `CosMethod` keeps their derivatives (#64, D-016: exact, since
+  `t'(s*) = 0`); the densities strip them (`ignore_derivatives_mod`).
 - The search (`chernoff_optimum`) takes the exponent as a callable (`TailExponent(model, T, mul)` here) with
   `complex_step` and `exponential_moment_bound` methods, so other bounds reuse it (`AliasingExponent` of
   `fft_parameters.jl`).
 - Still open from #38, now #110 (point 1, design to be approved): the search runs in the number type of the model (duals,
   TaylorN), whose derivative components are discarded; the proposal is one generic `value_model` rebuilding a process
-  from the `v_value_mod` of its fields with `ConstructionBase.constructorof`, not a helper per model. #64: differentiate
-  the range for COS (Greeks of order 2-4 up to 1000 times more accurate).
+  from the `v_value_mod` of its fields with `ConstructionBase.constructorof`, not a helper per model. #64 (done,
+  D-016): the range of COS differentiated.
 - The `oftype` in this file is on a constant path (FluxML/Zygote.jl#1751 does not bite).

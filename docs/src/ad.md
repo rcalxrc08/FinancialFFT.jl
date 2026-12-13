@@ -152,7 +152,7 @@ Which back-end to use:
   [The Dual Spectral Theorem](spectral.md).
 - **ReverseDiff** is the slowest: every operation on a tracked number is recorded on a tape at each call. A compiled
   tape is 6 to 10 times faster, but it replays the operations recorded at one point, with every quantity that the
-  package keeps constant for differentiation frozen at that point: the truncation range of COS and of the densities,
+  package keeps constant for differentiation frozen at that point: the optima of the COS range, the range of the densities,
   and the grid of the Carr-Madan methods chosen from a tolerance. Reuse a compiled tape only near the point where it
   was recorded.
 

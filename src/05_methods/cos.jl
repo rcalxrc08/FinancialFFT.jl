@@ -87,16 +87,26 @@ cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.AbstractMode) 
 # Re Σ_k (c_re_k + i c_im_k) exp(i k θ) = Σ_k c_re_k cos(k θ) - c_im_k sin(k θ).
 cos_clenshaw(c_re, c_im, θ) = clenshaw_exp_sum(c_re, c_im, θ, Val(true))
 
-# The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff (constants for
-# differentiation: computed on the values). cos_range_and_terms(method.grid, model, und, zero_rate, payoff).
-# The range is returned through ignore_derivatives_mod, as in cos_strike_range: v_value_mod is the identity on floats,
-# and under Mooncake the range moved with the parameters (gradients up to 2e-8 off, #108).
-function cos_range_and_terms(grid::CosTerms, model, und, zero_rate, opt)
+# The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
+# cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of
+# its Chernoff bound are constants for differentiation (cos_bound_and_terms, on the values); the range is the bound at
+# those optima, with its derivatives (#64, D-016). With a constant range the derivatives were those of a series whose
+# range does not follow the parameters: once it has not converged, they are not the derivatives of the price
+# (FinancialCalibrator.jl#66: a Heston calibration with CosMethod(128) stopped, its gradient 9% off near the optimum).
+function cos_range_and_terms(grid, model, und, zero_rate, opt)
+    s_minus, s_plus, log_tail, N = cos_bound_and_terms(grid, model, und, zero_rate, opt)
+    T = opt.T
+    drift = FinancialMonteCarlo.integral(zero_rate.r, T) - FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
+    a, b = chernoff_range(model, T, drift, log_tail, s_minus, s_plus)
+    return a, b, N
+end
+# The constants of the fixed form: the optima of the range of compute_chernorff_limits (a tail of 1e-14), N as given.
+function cos_bound_and_terms(grid::CosTerms, model, und, zero_rate, opt)
     T = v_value_mod(opt.T)
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
-    a, b = compute_chernorff_limits(model, rT, dT, T)
-    return ignore_derivatives_mod(a), ignore_derivatives_mod(b), grid.N
+    s_minus, s_plus, log_tail = chernorff_limits_optima(model, rT, dT, T)
+    return s_minus, s_plus, log_tail, grid.N
 end
 
 # Envelope of the cosine coefficients of the put on y = log(S_T / K) in [a, h] (cos_put_integral, cos_binary_put_integral,
@@ -122,11 +132,12 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 # - the series: the smallest u* whose tail integral is below ε / 2, and N = ceil(u* (b - a) / π).
 # The range of log(S_T / S0) for a tail probability, its union on y = log(S_T / K) over the strikes, and the envelope of
 # the payoff coefficients on it.
-function cos_range_on_strikes(model, T, tail, drift, S0, K_min, K_max, opt)
-    FT = typeof(tail)
-    lims = compute_chernoff_extrema(model, T, tail, drift, one(FT), sqrt(eps(FT)))
+function cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
+    FT = typeof(log_tail)
+    optima = chernoff_optima(model, T, log_tail, one(FT), sqrt(eps(FT)))
+    lims = chernoff_range(model, T, drift, log_tail, optima...)
     a, b = lims[1] + log(S0 / K_max), lims[2] + log(S0 / K_min)
-    return lims, b - a, cos_payoff_envelope(opt, a, max(a, min(zero(FT), b)))
+    return optima, b - a, cos_payoff_envelope(opt, a, max(a, min(zero(FT), b)))
 end
 # |term| of the series at the frequency u, up to 1 / (b - a): a callable, not a closure over a reassigned envelope (a
 # boxed variable makes the pricer not inferred)
@@ -137,45 +148,54 @@ struct CosTermModulus{E, M, TT}
 end
 (m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real_mod(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
 
-function cos_range_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
+function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
-    floor_tail = scaled_tolerance(FT, 1e-14)
-    lims, bma, envelope = cos_range_on_strikes(model, T, floor_tail, drift, S0, K_min, K_max, opt)
+    log_tail = log(scaled_tolerance(FT, 1e-14))
+    optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
     C = (envelope.h - envelope.a) / bma + sum(last(frequency_error_terms(envelope, one(FT))))
     # a constant, as the floor: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
     tail = ignore_derivatives_mod(ε / (8 * P * C))
-    if tail < floor_tail
-        lims, bma, envelope = cos_range_on_strikes(model, T, tail, drift, S0, K_min, K_max, opt)
+    if log(tail) < log_tail
+        log_tail = log(tail)
+        optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
     end
     u_star = ignore_derivatives_mod(truncation_frequency_bound(CosTermModulus(envelope, model, T), P, ε / 2, ε))
     N = max(8, ceil(Int, u_star * bma * invπ))
     N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N terms, more than N_max = $(grid.N_max)"))
-    return ignore_derivatives_mod(lims[1]), ignore_derivatives_mod(lims[2]), N
+    return optima..., ignore_derivatives_mod(log_tail), N
 end
 
 # The constants of the COS pricer, each in a function marked @non_differentiable and called without a closure: a
 # ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs (0.7.20) for the closure it traces (#98). ForwardDiff,
 # ReverseDiff, Mooncake and Enzyme do not read the mark: the values come through v_value_mod and ignore_derivatives_mod.
+# The range, the frequencies and the payoff coefficients follow the parameters (#64, D-016); N, the optima of the
+# Chernoff bound, the extreme strikes, the term indices and the flag of the halved first term do not.
+ChainRulesCore.@non_differentiable cos_bound_and_terms(::Any, ::Any, ::Any, ::Any, ::Any)
+# The extreme strikes of a smile (or the strike twice), constants: the range moves with S0, not with the strikes.
+function cos_strike_extrema(K)
+    K_min, K_max = extrema(K)
+    return ignore_derivatives_mod(K_min), ignore_derivatives_mod(K_max)
+end
+ChainRulesCore.@non_differentiable cos_strike_extrema(::Any)
 # The range of y = log(S_T / K) for every strike of a smile, from the range of log(S_T / S0).
 function cos_strike_range(a_S0, b_S0, S0, K)
-    K_min, K_max = extrema(K)
-    return ignore_derivatives_mod(a_S0 + log(S0 / K_max)), ignore_derivatives_mod(b_S0 + log(S0 / K_min))
+    K_min, K_max = cos_strike_extrema(K)
+    return a_S0 + log(S0 / K_max), b_S0 + log(S0 / K_min)
 end
-# The frequencies k π / (b - a), k = 0, …, N. A vector, not a float range: Enzyme has no derivative for the
-# TwicePrecision of Base.floatrange (EnzymeAD/Enzyme.jl#4016, FinancialCalibrator.jl#41), as in carrmadan.jl; k * du is
-# rounded once. Shared with CosDensityMethod.
-cos_frequencies(du, N, mode) = FinancialFFT.adapt_array([k * du for k = 0:N], mode)
+# The indices k = 0, …, N of the terms, on the device of the mode: integers, so that the frequencies k π / (b - a) are a
+# vector, not a float range (Enzyme has no derivative for the TwicePrecision of Base.floatrange, EnzymeAD/Enzyme.jl#4016,
+# FinancialCalibrator.jl#41), each rounded once.
+cos_term_indices(N, mode) = FinancialFFT.adapt_array(collect(0:N), mode)
+ChainRulesCore.@non_differentiable cos_term_indices(::Any, ::Any)
+# The frequencies k π / (b - a), k = 0, …, N, from du = π / (b - a).
+cos_frequencies(du, N, mode) = cos_term_indices(N, mode) .* du
+# The flag of the first term, halved, of the payoff coefficients.
+cos_first_term_flags(n) = PatternVector(n, InitialValuePattern(true, false))
+ChainRulesCore.@non_differentiable cos_first_term_flags(::Any)
 # The cosine coefficients of the put payoff on [a, min(0, b)], the first one halved.
-function cos_payoff_coefficients(opt, u, a, b)
-    adj = PatternVector(length(u), InitialValuePattern(true, false))
-    return cos_payoff_integral(opt).(u, adj, a, max(a, min(0, b)))
-end
-ChainRulesCore.@non_differentiable cos_range_and_terms(::Any, ::Any, ::Any, ::Any, ::Any)
-ChainRulesCore.@non_differentiable cos_strike_range(::Any, ::Any, ::Any, ::Any)
-ChainRulesCore.@non_differentiable cos_frequencies(::Any, ::Any, ::Any)
-ChainRulesCore.@non_differentiable cos_payoff_coefficients(::Any, ::Any, ::Any, ::Any)
+cos_payoff_coefficients(opt, u, a, b) = cos_payoff_integral(opt).(u, cos_first_term_flags(length(u)), a, max(a, min(0, b)))
 
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosMethod, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
@@ -187,7 +207,7 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     K = opt.K
     # The limits are for log(S_T / S0): on y = log(S_T / K) they move with the strike, and the range covers all of them.
     # Sharing it among the strikes shares the payoff coefficients: only the phase below depends on the strike.
-    # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
+    # The range keeps its derivatives (#64); its constants come from functions marked @non_differentiable (#98).
     a_S0, b_S0, N = cos_range_and_terms(method.grid, mcProcess, und, r, opt)
     a, b = cos_strike_range(a_S0, b_S0, S0, K)
     bma = b - a

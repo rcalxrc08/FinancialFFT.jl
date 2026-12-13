@@ -98,3 +98,18 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
         @test FinancialFFT.exponential_moment_bound(perfect_correlation, -1, 0.5) == Inf
     end
 end
+
+# The range at constant optima (chernoff_optima, then chernoff_range) is differentiable, and its derivative is that of the
+# bound minimised again at every parameter, since t'(s*) = 0: what CosMethod differentiates (#64, D-016).
+@testset "derivative of the range at constant optima, $name" for (name, model_of) in ("Black Scholes" => (σ -> BlackScholesProcess(σ)), "Heston" => (σ -> HestonProcess(σ, 0.2, 0.0, 1.5, -0.7, 0.04)), "NIG" => (σ -> NormalInverseGaussianProcess(σ, -0.1, 0.2)))
+    T, epss, drift, σ = 0.5, 1e-12, 0.01, 0.3
+    function width(x)
+        a, b = FinancialFFT.compute_chernoff_extrema(model_of(x[1]), T, epss, drift)
+        return b - a
+    end
+    h = 1e-6
+    fd = (width([σ + h]) - width([σ - h])) / 2h
+    @test abs(only(ForwardDiff.gradient(width, [σ])) - fd) < 1e-6 * abs(fd)
+    @test abs(only(only(Zygote.gradient(width, [σ]))) - fd) < 1e-6 * abs(fd)
+    @test abs(only(mooncake_gradient(width, [σ])) - fd) < 1e-6 * abs(fd)
+end

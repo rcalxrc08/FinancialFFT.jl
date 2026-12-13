@@ -14,14 +14,16 @@ using Base: IEEEFloat
 EnzymeRules.inactive(::typeof(FinancialFFT.v_value_mod), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.ignore_derivatives_mod), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum), args...) = nothing
-# The truncation range of the COS methods and of the densities as a whole: on Julia 1.11 Enzyme inlines the hooks
+# The truncation range of the densities as a whole (CosMethod differentiates its range, #64): on Julia 1.11 Enzyme inlines the hooks
 # broadcast over the tuple of its ends and differentiates them, which moves the grid of FFTDensityInverter and gives
 # wrong scores without an error.
 EnzymeRules.inactive(::typeof(FinancialFFT.compute_chernorff_limits), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.exponential_moment_bound), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.fft_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.quadrature_grid), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_range_and_terms), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_constant), args...) = nothing
+# CosMethod: N and the optima of its range; the range itself, the frequencies and the payoff coefficients are active (#64)
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_bound_and_terms), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_damping), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_weights), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.density_integration_grid), args...) = nothing
@@ -30,9 +32,9 @@ EnzymeRules.inactive(::typeof(FinancialFFT.inside_range), args...) = nothing
 # The constants of the pricers in functions of their own (#98, D-013): inactive, so that Enzyme neither differentiates
 # them nor keeps shadows for the grids, nodes and payoff coefficients they return.
 # lewis_nodes stays active: inactive, its nodes (stored next to the active exponents in LewisMethodResult) need runtime activity
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_strike_range), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_frequencies), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_payoff_coefficients), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_strike_extrema), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_term_indices), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.cos_first_term_flags), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_series_weights), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.constant_integration_grid), args...) = nothing
