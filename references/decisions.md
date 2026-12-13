@@ -194,7 +194,9 @@ were set at the same time.
   derivative at a constant `s*` is exact: `t'(s*) = 0` (envelope theorem), so nothing is differentiated through the
   search. #64 measured Greeks of order 2-4 up to 1000 times more accurate.
 - **Consequences:** prices unchanged bit for bit. Gradients cost more: the frequencies and the payoff coefficients are
-  no longer constants (#64: up to twice a ForwardDiff gradient on Black-Scholes, +17% on a Heston smile). A compiled
+  no longer constants (2026-12-13, best of four fresh processes: Heston smile of 101 strikes, `CosMethod(256)`,
+  ForwardDiff +10%, Zygote +7%, Mooncake -4%, Enzyme +23% forward and +26% reverse; a Black-Scholes option, ForwardDiff
+  +19%, Zygote +69%, Enzyme reverse +62%). A compiled
   ReverseDiff tape freezes the optima of the range, not the range. The exception is in `CLAUDE.md` and `autodiff.md`.
   The `1e-14` floor of the tail, chosen for the derivatives of a constant range, could now be relaxed (to evaluate).
 - **Status:** active; supersedes D-015 for the range of `CosMethod`.

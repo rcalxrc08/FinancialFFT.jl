@@ -10,7 +10,10 @@
   Heston smile with `CosMethod(64)` the gradients of ForwardDiff, Zygote, ReverseDiff, Mooncake and Enzyme went from
   5e-5 to 1e-8 of central differences, and FinancialCalibrator's Heston calibration on DAX with `CosMethod(128)`
   converges (FinancialCalibrator.jl#66; it stopped after 113-123 loss calls). Prices are unchanged bit for bit;
-  gradients cost more (PERF_PLACEHOLDER). The squares of the complex argument of the Black-Scholes and Merton
+  gradients cost more, since the frequencies and the payoff coefficients are no longer constants (best of
+  four fresh processes: Heston smile of 101 strikes, `CosMethod(256)`, ForwardDiff +10%, Zygote +7%, Mooncake -4%, Enzyme
+  +23% forward and +26% reverse, about +5% at 1024 terms; a Black-Scholes option, `CosMethod(256)`, ForwardDiff +19%,
+  Zygote +69%, Enzyme reverse +62%). The squares of the complex argument of the Black-Scholes and Merton
   exponents are products (ReverseDiff could not take `Complex{TrackedReal}^2`), the same values.
 
 ### Features
