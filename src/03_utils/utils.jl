@@ -156,16 +156,20 @@ end
 # - coefficients: c̄_re_k + i c̄_im_k = (ā + i b̄) e^{-ikθ};
 # - θ: θ̄ = ā Re S' + b̄ Im S', S' = Σ_k i k c_k e^{ikθ}, so Re S' = -Σ_k k (c_re_k sin kθ + c_im_k cos kθ) and
 #   Im S' = Σ_k k (c_re_k cos kθ - c_im_k sin kθ): plain sums, without the cancellation of the recurrence near θ = 0.
-# cos kθ and sin kθ come by rotation, refreshed with an exact sincos every 32 terms. Only Zygote uses these rules: the
-# other back-ends differentiate the loops in linear time.
+# cos kθ and sin kθ come by rotation, refreshed with an exact sincos every 32 terms. Zygote uses these rules, Mooncake
+# the kernels below through rules of its own that add into its tangents (#111: deriving the recurrence, it pushed every
+# term of every strike on its stacks; through @from_rrule, an array per strike); the other back-ends differentiate the
+# loops in linear time.
 clenshaw_cotangent(x) = ChainRulesCore.unthunk(x)
 clenshaw_cotangent(::ChainRulesCore.AbstractZero) = false
 # Real throughout: @muladd fuses the cotangents, the derivative sums (written d = d ± k * (…), which the macro fuses, unlike
 # -= and +=) and the rotation, which can only reduce its drift between the refreshes (#72).
-@muladd function clenshaw_exp_sum_pullback(c_re, c_im, θ, ā, b̄)
+# The kernels write the cotangents of the coefficients into c̄_re, c̄_im (c̄), or add them there with Val(true), and return θ̄.
+@inline clenshaw_store!(::Val{false}, c̄, i, x) = (@inbounds c̄[i] = x; nothing)
+@inline clenshaw_store!(::Val{true}, c̄, i, x) = (@inbounds c̄[i] += x; nothing)
+@muladd function clenshaw_exp_sum_pullback!(c̄_re, c̄_im, c_re, c_im, θ, ā, b̄, add::Val)
     n = length(c_re)
     T = float(promote_type(typeof(θ), eltype(c_re), typeof(ā)))
-    c̄_re, c̄_im = similar(c_re, T), similar(c_im, T)
     s_1, c_1 = sincos(θ)
     co, si = one(T), zero(T)
     d_re = d_im = zero(T)
@@ -174,13 +178,19 @@ clenshaw_cotangent(::ChainRulesCore.AbstractZero) = false
             si, co = sincos(k * θ)
         end
         a_k, b_k = c_re[i], c_im[i]
-        c̄_re[i] = ā * co + b̄ * si
-        c̄_im[i] = b̄ * co - ā * si
+        clenshaw_store!(add, c̄_re, i, ā * co + b̄ * si)
+        clenshaw_store!(add, c̄_im, i, b̄ * co - ā * si)
         d_re = d_re - k * (a_k * si + b_k * co)
         d_im = d_im + k * (a_k * co - b_k * si)
         co, si = co * c_1 - si * s_1, si * c_1 + co * s_1
     end
-    return c̄_re, c̄_im, ā * d_re + b̄ * d_im
+    return ā * d_re + b̄ * d_im
+end
+function clenshaw_exp_sum_pullback(c_re, c_im, θ, ā, b̄)
+    T = float(promote_type(typeof(θ), eltype(c_re), typeof(ā)))
+    c̄_re, c̄_im = similar(c_re, T), similar(c_im, T)
+    θ̄ = clenshaw_exp_sum_pullback!(c̄_re, c̄_im, c_re, c_im, θ, ā, b̄, Val(false))
+    return c̄_re, c̄_im, θ̄
 end
 function ChainRulesCore.rrule(::typeof(clenshaw_exp_sum), c_re, c_im, θ, only::Val{only_real}) where {only_real}
     y = clenshaw_exp_sum(c_re, c_im, θ, only)
@@ -197,10 +207,9 @@ function ChainRulesCore.rrule(::typeof(clenshaw_exp_sum), c_re, c_im, θ)
 end
 # The real series of clenshaw_cos_sum, Re Σ c_k exp(i k θ) with real c_k (#74): the pullback of the complex one with
 # c_im = 0 and b̄ = 0, without the terms that vanish there: c̄_k = ā cos kθ and θ̄ = -ā Σ k c_k sin kθ.
-@muladd function clenshaw_cos_sum_pullback(coefficients, θ, ā)
+@muladd function clenshaw_cos_sum_pullback!(c̄, coefficients, θ, ā, add::Val)
     n = length(coefficients)
     T = float(promote_type(typeof(θ), eltype(coefficients), typeof(ā)))
-    c̄ = similar(coefficients, T)
     s_1, c_1 = sincos(θ)
     co, si = one(T), zero(T)
     d = zero(T)
@@ -208,11 +217,16 @@ end
         if k % 32 == 0
             si, co = sincos(k * θ)
         end
-        c̄[i] = ā * co
+        clenshaw_store!(add, c̄, i, ā * co)
         d = d - k * (coefficients[i] * si)
         co, si = co * c_1 - si * s_1, si * c_1 + co * s_1
     end
-    return c̄, ā * d
+    return ā * d
+end
+function clenshaw_cos_sum_pullback(coefficients, θ, ā)
+    c̄ = similar(coefficients, float(promote_type(typeof(θ), eltype(coefficients), typeof(ā))))
+    θ̄ = clenshaw_cos_sum_pullback!(c̄, coefficients, θ, ā, Val(false))
+    return c̄, θ̄
 end
 function ChainRulesCore.rrule(::typeof(clenshaw_cos_sum), coefficients, θ)
     y = clenshaw_cos_sum(coefficients, θ)

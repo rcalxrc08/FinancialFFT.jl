@@ -54,7 +54,9 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 - Both have ChainRules `rrule`s (#47): Zygote differentiated the element reads of their loops with a dense cotangent
   per read, O(N²) per call (26 s and 26 GiB for a COS smile of 101 strikes); the rules make one pass over `k`, with
   `cos kθ`, `sin kθ` by rotation refreshed every 32 terms, giving the coefficient cotangents `(ā + i b̄) e^{-ikθ}` and θ̄
-  from the plain sums of `S' = Σ i k c_k e^{ikθ}` (no second recurrence). Only Zygote uses them. The pullback is real
+  from the plain sums of `S' = Σ i k c_k e^{ikθ}` (no second recurrence). Zygote uses them; Mooncake runs their kernels
+  (`clenshaw_exp_sum_pullback!`, `clenshaw_cos_sum_pullback!`, which add into its tangents with `Val(true)`) in rules of its
+  own (#111). The pullback is real
   and fully `@muladd` (#72; `d = d - k * (…)`, since the macro does not fuse `-=`): measured 2026-11-22 (Julia 1.13.4,
   Windows laptop, old and new in one process) 14-26% faster on real series, 0-14% on complex ones, n = 257 and 2048.
   The `@muladd` of the Lewis binary coefficients measured 3% slower at n = 2048 and was not kept. The real series of

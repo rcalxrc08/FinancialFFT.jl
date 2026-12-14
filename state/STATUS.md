@@ -36,7 +36,9 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
-None on a branch: `master` is released (0.10.6).
+| Item | Branch | Issue | Next step |
+|:--|:--|:--|:--|
+| Mooncake reverse rules of the CPU Clenshaw sums | `issue-111-mooncake-clenshaw` | #111 (item 1) | review the PR; item 2 (allocations of the pricers) measured, not started |
 
 ## Known issues
 

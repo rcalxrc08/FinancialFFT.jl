@@ -1,7 +1,7 @@
 module FinancialFFTMooncakeExt
 
 using FinancialFFT, Mooncake, FFTW
-using Mooncake: CoDual, Dual, NoRData, DefaultCtx, ForwardMode, ReverseMode, primal, tangent
+using Mooncake: CoDual, Dual, NoRData, DefaultCtx, ForwardMode, ReverseMode, primal, tangent, zero_fcodual
 using Base: IEEEFloat
 
 # Mooncake cannot differentiate through the FFTW plan (a foreigncall), so fft is a primitive.
@@ -73,5 +73,28 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.density_stencils)
 
 # The smile series outside SerialMode through its ChainRules rule (#107), in place of Mooncake's derivative of the broadcast.
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.phased_cos_sum), DenseVector{T}, DenseVector{T}, DenseVector{T}, DenseVector{T}} where {T <: IEEEFloat}
+# The Clenshaw sums of the CPU (COS and Lewis smiles, the CosDensityMethod density) in reverse mode (#111): derived by
+# Mooncake, the recurrence pushed every term of every strike on its stacks; these rules run the O(N) pullback of the
+# ChainRules rule, adding into the tangents of the coefficients (through @from_rrule, an array of N per strike).
+# Vector only: the GPU does not run them. Forward mode keeps Mooncake's derivative of the loops.
+Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_exp_sum), Vector{T}, Vector{T}, T, Val{V}} where {T <: IEEEFloat, V}
+function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_exp_sum)}, c_re::CoDual{Vector{T}}, c_im::CoDual{Vector{T}}, θ::CoDual{T}, only::CoDual{Val{V}}) where {T <: IEEEFloat, V}
+    y = FinancialFFT.clenshaw_exp_sum(primal(c_re), primal(c_im), primal(θ), primal(only))
+    function clenshaw_exp_sum_pullback!!(ȳ)
+        ā, b̄ = V ? (ȳ, zero(T)) : ȳ
+        θ̄ = FinancialFFT.clenshaw_exp_sum_pullback!(tangent(c_re), tangent(c_im), primal(c_re), primal(c_im), primal(θ), ā, b̄, Val(true))
+        return NoRData(), NoRData(), NoRData(), θ̄, NoRData()
+    end
+    return zero_fcodual(y), clenshaw_exp_sum_pullback!!
+end
+Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_cos_sum), Vector{T}, T} where {T <: IEEEFloat}
+function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_cos_sum)}, coefficients::CoDual{Vector{T}}, θ::CoDual{T}) where {T <: IEEEFloat}
+    y = FinancialFFT.clenshaw_cos_sum(primal(coefficients), primal(θ))
+    function clenshaw_cos_sum_pullback!!(ȳ)
+        θ̄ = FinancialFFT.clenshaw_cos_sum_pullback!(tangent(coefficients), primal(coefficients), primal(θ), ȳ, Val(true))
+        return NoRData(), NoRData(), θ̄
+    end
+    return zero_fcodual(y), clenshaw_cos_sum_pullback!!
+end
 
 end

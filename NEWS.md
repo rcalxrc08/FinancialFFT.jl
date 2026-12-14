@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Performance
+
+- Mooncake (reverse mode, CPU): the Clenshaw sums of the COS and Lewis smiles and of `CosDensity` are primitives whose
+  rules add into the tangents (#111), instead of Mooncake's derivative of the recurrence, which recorded every term of
+  every strike. Gradient of a 101-strike smile: VG Lewis 11.0 → 3.0 ms, Heston `CosMethod(1024)` 5.1 → 2.6 ms, Heston
+  `CosMethod(1e-6)` 1.31 → 1.00 ms; the same gradients.
+
 ## 0.10.6 (2026-12-13)
 
 ### Features

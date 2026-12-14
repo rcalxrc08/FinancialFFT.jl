@@ -61,3 +61,16 @@ end
         @test max_abs_diff(only(Zygote.gradient(price, params)), ForwardDiff.gradient(price, params)) < 1e-9
     end
 end
+
+# Mooncake's reverse rules of the Clenshaw sums (#111), which add into the tangents of the coefficients, against finite
+# differences: both forms of the recurrence (the plain one at θ = 0.7, Reinsch's near 0 and near π). Float64 only: near
+# θ = 0 the finite differences of Float32 are too noisy (there the Float32 rule matches the Float64 derivative to 4e-6).
+import Random
+@testset "Mooncake rules of the Clenshaw sums (#111), θ = $θ" for θ in (0.7, 0.05, 3.1)
+    rng = Random.Xoshiro(1)
+    c_re, c_im = randn(rng, 40), randn(rng, 40)
+    for only_real in (Val(true), Val(false))
+        Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_exp_sum, c_re, c_im, θ, only_real; is_primitive = true, mode = Mooncake.ReverseMode)
+    end
+    Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_cos_sum, c_re, θ; is_primitive = true, mode = Mooncake.ReverseMode)
+end

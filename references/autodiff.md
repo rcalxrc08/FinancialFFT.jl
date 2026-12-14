@@ -64,6 +64,16 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 - It cannot differentiate the complex `sqrt` of Base (it bitcasts): use `sqrt_mod`, overlaid in the extension for
   `Complex{<:Real}`, not only IEEE floats, since Mooncake over ForwardDiff (FinancialCalibrator's nested implicit
   derivatives) meets `Complex{<:Dual}` there (FinancialCalibrator.jl#41, released in 0.6.3).
+- The Clenshaw sums of the CPU (`clenshaw_exp_sum`, `clenshaw_cos_sum` on `Vector`s) are reverse-mode primitives
+  (#111): their `rrule!!` runs the O(N) kernels of the ChainRules pullbacks (`clenshaw_exp_sum_pullback!`,
+  `clenshaw_cos_sum_pullback!`), adding into the tangents of the coefficients. Derived by Mooncake, the recurrence
+  pushed every term of every strike on its stacks; through `@from_rrule`, the pullback allocated two arrays of N per
+  strike. Gradient of the sum of a 101-strike smile, 2026-12-14 (Julia 1.13.4, Mooncake 0.5.74, laptop, best of two
+  fresh processes): VG `LewisMethod(100.0, 4001)` 11.0 → 3.0 ms (3.4 ms through `@from_rrule`, 6x the bytes),
+  Heston `CosMethod(1024)` 5.1 → 2.6 ms, Heston `CosMethod(1e-6)` 1.31 → 1.00 ms; same bytes as before, gradients
+  as close to ForwardDiff (5e-15 to 8e-15). FinancialCalibrator's DAX loss (99 quotes, its `bench.jl`, best of two):
+  gradient VG 18.5 → 11.5 ms, Heston 21.7 → 18.4 ms; Jacobian of `vol_errors` VG 2.23 → 1.36 s, Heston 2.33 →
+  2.05 s. Forward mode keeps Mooncake's derivative of the loops.
 
 ## Zygote
 
