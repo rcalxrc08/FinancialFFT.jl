@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.7 (2026-12-14)
+
 ### Performance
 
 - Mooncake (reverse mode, CPU): the Clenshaw sums of the COS and Lewis smiles and of `CosDensity` are primitives whose

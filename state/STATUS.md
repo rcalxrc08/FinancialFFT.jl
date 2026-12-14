@@ -36,9 +36,9 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
-| Item | Branch | Issue | Next step |
-|:--|:--|:--|:--|
-| Mooncake reverse rules of the CPU Clenshaw sums | `issue-111-mooncake-clenshaw` | #111 (item 1) | review the PR; item 2 (allocations of the pricers) measured, not started |
+None on a branch: `master` is released (0.10.7: Mooncake reverse rules of the CPU Clenshaw sums, #111 item 1, PR #117).
+#111 item 2 (allocations of the pricers) measured, not started: GC 6-10% of a loss, half of the Heston bytes in the
+vectorised exponent (numbers in the issue).
 
 ## Known issues
 
