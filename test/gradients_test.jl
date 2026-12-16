@@ -80,13 +80,14 @@ end
     c_re, c_im = randn(rng, 40), randn(rng, 40)
     Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_exp_sums, c_re, c_im, [0.7, 0.05, 3.1, 1.2, 0.02, 2.0], φ; is_primitive = true, mode = Mooncake.ReverseMode)
 end
-# Float64: the same sums as one strike at a time, bit for bit, whatever the mix of forms and the number of strikes.
+# The same sums as one strike at a time, whatever the mix of forms and the number of strikes: bit for bit on Julia 1.13
+# locally, within rounding on the 1.11 CI (the compiler fuses the muladds of the lanes differently).
 @testset "clenshaw_exp_sums against one strike at a time (#118)" begin
     rng = Random.Xoshiro(2)
     c_re, c_im = randn(rng, 300) .* exp.(-(0:299) ./ 60), randn(rng, 300) .* exp.(-(0:299) ./ 60)
     θ = vcat(range(0.0, 0.05, length = 7), range(0.4, 2.7, length = 9), [3.1, 3.13, 0.2, 3.0, 0.01])
     S = map(t -> FinancialFFT.clenshaw_exp_sum(c_re, c_im, t), θ)
-    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, nothing) == first.(S)
+    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, nothing) ≈ first.(S) rtol = 1e-13
     φ = collect(range(-1.0, 1.0, length = length(θ)))
-    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, φ) == map((p, s) -> ((sn, co) = sincos(p); co * s[1] - sn * s[2]), φ, S)
+    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, φ) ≈ map((p, s) -> ((sn, co) = sincos(p); co * s[1] - sn * s[2]), φ, S) rtol = 1e-13
 end
