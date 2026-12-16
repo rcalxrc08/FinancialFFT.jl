@@ -74,3 +74,19 @@ import Random
     end
     Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_cos_sum, c_re, θ; is_primitive = true, mode = Mooncake.ReverseMode)
 end
+# The sums of a whole smile, four strikes per loop (#118): both forms in one smile, with and without the phases.
+@testset "Mooncake rule of clenshaw_exp_sums (#118), φ = $(typeof(φ))" for φ in ([0.3, -1.1, 0.5, 2.0, 0.0, 1.0], nothing)
+    rng = Random.Xoshiro(1)
+    c_re, c_im = randn(rng, 40), randn(rng, 40)
+    Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_exp_sums, c_re, c_im, [0.7, 0.05, 3.1, 1.2, 0.02, 2.0], φ; is_primitive = true, mode = Mooncake.ReverseMode)
+end
+# Float64: the same sums as one strike at a time, bit for bit, whatever the mix of forms and the number of strikes.
+@testset "clenshaw_exp_sums against one strike at a time (#118)" begin
+    rng = Random.Xoshiro(2)
+    c_re, c_im = randn(rng, 300) .* exp.(-(0:299) ./ 60), randn(rng, 300) .* exp.(-(0:299) ./ 60)
+    θ = vcat(range(0.0, 0.05, length = 7), range(0.4, 2.7, length = 9), [3.1, 3.13, 0.2, 3.0, 0.01])
+    S = map(t -> FinancialFFT.clenshaw_exp_sum(c_re, c_im, t), θ)
+    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, nothing) == first.(S)
+    φ = collect(range(-1.0, 1.0, length = length(θ)))
+    @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, φ) == map((p, s) -> ((sn, co) = sincos(p); co * s[1] - sn * s[2]), φ, S)
+end

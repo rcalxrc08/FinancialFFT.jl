@@ -90,12 +90,10 @@ function cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.Seria
     c_im = @. coefficient * first(sin_cos)
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     θ = x .* (last(u) / (length(u) - 1))
-    return map(θ_j -> cos_clenshaw(c_re_sum, c_im_sum, θ_j), θ)
+    # the strikes four at a time (#118)
+    return clenshaw_exp_sums(c_re_sum, c_im_sum, θ, nothing)
 end
 cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.AbstractMode) = phased_cos_sum(coefficient, phase, u, x)
-
-# Re Σ_k (c_re_k + i c_im_k) exp(i k θ) = Σ_k c_re_k cos(k θ) - c_im_k sin(k θ).
-cos_clenshaw(c_re, c_im, θ) = clenshaw_exp_sum(c_re, c_im, θ, Val(true))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
 # cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of

@@ -196,13 +196,9 @@ function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj,
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     v_0 = first(v)
     h = (last(v) - v_0) / (length(v) - 1)
-    total_sum_lewis = map(c -> lewis_clenshaw(c_re_sum, c_im_sum, v_0, h, c), corr_adj)
+    # Re[exp(i v_0 c) S(h c)] at every strike, the strikes four at a time (#118)
+    total_sum_lewis = exp.(corr_adj ./ 2) .* clenshaw_exp_sums(c_re_sum, c_im_sum, h .* corr_adj, v_0 .* corr_adj)
     return convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, abstractPayoff)
-end
-function lewis_clenshaw(c_re, c_im, v_0, h, c)
-    S_re, S_im = clenshaw_exp_sum(c_re, c_im, h * c)
-    s, co = sincos_mod(v_0 * c)
-    return exp(c / 2) * (co * S_re - s * S_im)
 end
 
 # The n_half nodes of [0, A] among the N symmetric ones (2j - (N - 1)) A / (N - 1), and their weights (the node 0 counts

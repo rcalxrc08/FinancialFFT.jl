@@ -126,7 +126,7 @@ Scholes control variate would lower it (#99).
   phases of the characteristic function, so a strike costs only the series, against 3.5-4.5 times as much with a range
   per strike; a smile that is wide with respect to the standard deviation needs a larger `N`.
 - The series (`cos_phased_series`) folds the strike-independent phases into complex coefficients once and, in
-  `SerialMode`, sums them per strike with a Clenshaw recurrence (`cos_clenshaw`, evaluated with `map` for ReverseDiff):
+  `SerialMode`, sums them per strike with a Clenshaw recurrence (`clenshaw_exp_sums`, four strikes per loop, #118):
   one `sincos` per strike instead of one `cos` per term and strike, 5-9 times faster for smiles of 100-500 strikes, no
   gain on a single option, where the characteristic exponent dominates. Other modes (GPU) keep the N×K broadcast
   `cos(u x + phase)`: the recurrence is sequential in `k` and indexes the coefficients element-wise.

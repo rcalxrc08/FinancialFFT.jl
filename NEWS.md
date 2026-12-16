@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Performance
+
+- CPU smiles (COS, Lewis): the Clenshaw sums run four strikes per loop over the coefficients (#118, D-017), the same
+  prices in Float64. Loss of 9 maturities × 12 strikes: VG Lewis 25% faster, Heston Lewis 26%, VG Cos 9%, Heston
+  Cos 6%; Mooncake gradients of the Lewis losses 8-16% faster.
+
 ## 0.10.7 (2026-12-14)
 
 ### Performance
