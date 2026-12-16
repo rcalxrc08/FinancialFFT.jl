@@ -36,8 +36,9 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
-#118 merged (PR #119, 1ec3f3e, unreleased): Clenshaw sums of CPU smiles four strikes per loop (D-017). #111 (branch
-`issue-111-allocations`, PR): fewer arrays per price (D-018). Next: #120, the lane count per CPU (Preferences.jl).
+#118 merged (PR #119, 1ec3f3e) and #111 merged (PR #121, 68ff8af), unreleased: Clenshaw sums of CPU smiles four strikes
+per loop (D-017), fewer arrays per price (D-018). #120 (branch `issue-120-lanes`, PR #122): 4 lanes fixed after measuring
+three CPUs (D-019).
 None on a branch: `master` is released (0.10.7: Mooncake reverse rules of the CPU Clenshaw sums, #111 item 1, PR #117).
 #111 item 2 (allocations of the pricers) measured, not started: GC 6-10% of a loss, half of the Heston bytes in the
 vectorised exponent (numbers in the issue).

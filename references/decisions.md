@@ -231,4 +231,23 @@ were set at the same time.
   0.84 / 1.01, Enzyme reverse 1.05 / 1.10. Prices bit-identical (126 cases).
 - **Consequences:** `charexp.md`; a fused kernel under Zygote is 10-13 times slower (generic broadcast of complex
   numbers): keep the steps for it.
+
+## D-019 (2026-12-16, #120) Four Clenshaw lanes on every CPU, not configurable
+
+- **Decision:** the lane code is generic (`Val(L)`), the count a constant: `clenshaw_lanes(::Type) = 4`. No CPU
+  detection, no preference.
+- **Why:** measured at 1, 2, 4, 8 and 16 lanes (`benchmark/lanes.jl`, the Lanes workflow), losses of 9 maturities ×
+  12 strikes, Float64 and Float32, on Skylake (AVX2, the laptop), Granite Rapids (AVX-512, `ubuntu-latest`) and
+  Neoverse N2 (Arm, `ubuntu-24.04-arm`): 4 lanes fastest on every price case but one (Heston Cos Float32 on Granite
+  Rapids, flat within 1%). The limit is the FMA latency times the FMAs in flight, not the SIMD width: the register width
+  rule (bytes ÷ sizeof(T), HostCPUFeatures) chose 8 lanes on AVX-512 (Heston Lewis 1.87 against 1.53 ms) and 2 on Arm
+  (6% slower). Rejected with it: a Preferences.jl setting (user's choice: nothing to configure).
+- **Why 4:** each step of a strike's recurrence waits for the FMA of the previous one (latency about 4 cycles), while
+  the CPU starts 2 FMAs per cycle: 4 × 2 = 8 independent chains keep it busy. A complex series has 2 chains per strike
+  (real and imaginary parts), so 8 / 2 = 4 strikes. The three CPUs share that latency and port count, whatever their
+  SIMD width or the element type; more lanes run out of registers and push more strikes into the remainder. The
+  general rule (L ≈ 8 / chains per input) and the recipe to apply it elsewhere are in
+  `~/.julia/dev/kaimon-workflow/PERFORMANCE_APPROACHES.md` (outside the repository); a real series has one chain per
+  input, so `CosDensity` (#123) should want about 8.
+- **Consequences:** re-measure with the Lanes workflow on a new CPU family before changing the constant.
 - **Status:** active

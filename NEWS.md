@@ -6,6 +6,8 @@
   the quadrature weights in the Lewis coefficients, Heston's exponent as one fused broadcast (Zygote keeps the steps).
   Prices unchanged; Heston Lewis loss 23% faster, VG Lewis 6%; Heston gradients: Mooncake 16-35%, ForwardDiff and
   Enzyme forward 8-15% faster, Enzyme reverse 5-10% slower. Requires PatternVectors 0.1.14.
+- The lane code of the Clenshaw sums is generic; the count stays 4, the fastest on Skylake, Granite Rapids and Neoverse
+  N2 in Float64 and Float32 (#120, D-019). `benchmark/lanes.jl` and the `Lanes` workflow measure it on x64 and Arm.
 
 ### Performance
 

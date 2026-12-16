@@ -89,5 +89,8 @@ end
     S = map(t -> FinancialFFT.clenshaw_exp_sum(c_re, c_im, t), θ)
     @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, nothing) ≈ first.(S) rtol = 1e-13
     φ = collect(range(-1.0, 1.0, length = length(θ)))
+    for L in (1, 2, 8, 16)
+        @test all(FinancialFFT.clenshaw_exp_sums_parts(c_re, c_im, θ, Val(L)) .≈ FinancialFFT.clenshaw_exp_sums_parts(c_re, c_im, θ, Val(4)))
+    end
     @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, φ) ≈ map((p, s) -> ((sn, co) = sincos(p); co * s[1] - sn * s[2]), φ, S) rtol = 1e-13
 end

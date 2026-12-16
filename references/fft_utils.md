@@ -46,7 +46,8 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   `density_array` in `SerialMode`).
 - A smile sums every strike through `clenshaw_exp_sums(c_re, c_im, θ, φ)` (#118, D-017): Re[exp(i φ_j) S(θ_j)], `φ`
   `nothing` for COS. One strike's recurrence is bound by the latency of its dependent FMAs, so on vectors of IEEE floats
-  four strikes run in one loop over the coefficients (NTuple lanes), when they share the form (plain or Reinsch's);
+  four strikes (`clenshaw_lanes`, fixed at 4 on every CPU measured, D-019) run in one loop over the coefficients
+  (NTuple lanes), when they share the form (plain or Reinsch's);
   the others, and other number types, one at a time with `clenshaw_exp_sum`. Float64 sums bit-identical on Julia 1.13, within rounding on
   1.11 (the lanes' muladds fused differently), Float32 within
   a few ulps. Reverse rules (ChainRules, Mooncake) reuse the per-strike pullback kernel, adding into the cotangents.
