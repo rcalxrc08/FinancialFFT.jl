@@ -217,3 +217,16 @@ were set at the same time.
 - **Consequences:** `fft_utils.md`; other number types (dual numbers, Taylor series, ReverseDiff) keep one strike at a
   time; `CosDensity` (real coefficients, `clenshaw_cos_sum`) is not batched yet.
 - **Status:** active
+
+## D-019 (2026-12-16, #120) Four Clenshaw lanes on every CPU, not configurable
+
+- **Decision:** the lane code is generic (`Val(L)`), the count a constant: `clenshaw_lanes(::Type) = 4`. No CPU
+  detection, no preference.
+- **Why:** measured at 1, 2, 4, 8 and 16 lanes (`benchmark/lanes.jl`, the Lanes workflow), losses of 9 maturities ×
+  12 strikes, Float64 and Float32, on Skylake (AVX2, the laptop), Granite Rapids (AVX-512, `ubuntu-latest`) and
+  Neoverse N2 (Arm, `ubuntu-24.04-arm`): 4 lanes fastest on every price case but one (Heston Cos Float32 on Granite
+  Rapids, flat within 1%). The limit is the FMA latency times the FMAs in flight, not the SIMD width: the register width
+  rule (bytes ÷ sizeof(T), HostCPUFeatures) chose 8 lanes on AVX-512 (Heston Lewis 1.87 against 1.53 ms) and 2 on Arm
+  (6% slower). Rejected with it: a Preferences.jl setting (user's choice: nothing to configure).
+- **Consequences:** re-measure with the Lanes workflow on a new CPU family before changing the constant.
+- **Status:** active

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The lane code of the Clenshaw sums is generic; the count stays 4, the fastest on Skylake, Granite Rapids and Neoverse
+  N2 in Float64 and Float32 (#120, D-019). `benchmark/lanes.jl` and the `Lanes` workflow measure it on x64 and Arm.
+
 ### Performance
 
 - CPU smiles (COS, Lewis): the Clenshaw sums run four strikes per loop over the coefficients (#118, D-017), the same

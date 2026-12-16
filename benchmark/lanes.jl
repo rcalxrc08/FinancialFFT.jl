@@ -4,7 +4,7 @@
 using FinancialFFT, FinancialMonteCarlo, BenchmarkTools, ForwardDiff, Mooncake, Printf
 const arg = get(ARGS, 1, "default")
 arg == "default" || @eval FinancialFFT clenshaw_lanes(::Type{T}) where {T} = $(parse(Int, arg))
-println("CPU | ", Sys.CPU_NAME, " | ", Sys.ARCH, " | register bytes ", FinancialFFT.clenshaw_simd_bytes(), " | lanes Float64 ", FinancialFFT.clenshaw_lanes(Float64), ", Float32 ", FinancialFFT.clenshaw_lanes(Float32))
+println("CPU | ", Sys.CPU_NAME, " | ", Sys.ARCH, " | lanes ", FinancialFFT.clenshaw_lanes(Float64))
 function smiles(FT)
     Ks = collect(range(FT(7000), FT(13000), length = 12))
     return [FinancialMonteCarlo.EuropeanOptionSmile(FT(T), Ks, Ks .>= 10000) for T in (0.07, 0.15, 0.32, 0.57, 0.82, 1.07, 1.57, 2.32, 3.32)]

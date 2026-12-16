@@ -1,10 +1,13 @@
 name: Lanes
 # The lane count of the Clenshaw sums of CPU smiles on other CPUs (#120): benchmark/lanes.jl at 1, 2, 4, 8 and 16 lanes
-# and at the count detected on the runner, one process each. Run by hand, or on a pull request labelled `lanes`.
+# and at the default, one process each. Run by hand, or on a pull request labelled `lanes`.
 on:
   workflow_dispatch:
   pull_request:
     types: [labeled, synchronize]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

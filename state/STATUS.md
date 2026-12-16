@@ -36,6 +36,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
+#120 (branch `issue-120-lanes`, PR #122): 4 lanes fixed after measuring three CPUs (D-019).
 #118 (branch `issue-118-interleaved-clenshaw`, PR): Clenshaw sums of CPU smiles four strikes per loop (D-017).
 None on a branch: `master` is released (0.10.7: Mooncake reverse rules of the CPU Clenshaw sums, #111 item 1, PR #117).
 #111 item 2 (allocations of the pricers) measured, not started: GC 6-10% of a loss, half of the Heston bytes in the

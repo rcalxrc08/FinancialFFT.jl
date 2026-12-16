@@ -43,21 +43,11 @@ function clenshaw_exp_sums_parts(c_re::Vector{T}, c_im::Vector{T}, θ::Vector{T}
     end
     return S_re, S_im
 end
-# The number of lanes for the element type T: the width of the SIMD registers in bytes over sizeof(T) (AVX2: 4 in Float64,
-# 8 in Float32; AVX-512 and 128-bit NEON/SVE accordingly), from the preference `clenshaw_simd_bytes` when set, otherwise
-# from the CPU running the code (HostCPUFeatures.register_size, a compile-time constant re-detected when the CPU changes),
-# clamped to 1-16. Set it with Preferences.set_preferences!(FinancialFFT, "clenshaw_simd_bytes" => 64); it is read at
-# compile time, so FinancialFFT recompiles after a change.
-const CLENSHAW_SIMD_BYTES = Preferences.@load_preference("clenshaw_simd_bytes", nothing)
-clenshaw_simd_bytes() = isnothing(CLENSHAW_SIMD_BYTES) ? Int(HostCPUFeatures.register_size()) : CLENSHAW_SIMD_BYTES
-clenshaw_lanes(::Type{T}) where {T} = clamp(clenshaw_simd_bytes() ÷ sizeof(T), 1, 16)
-# At load: a preference that puts the Float64 or Float32 lanes outside 1-16 is logged once (the count is clamped).
-function check_clenshaw_simd_bytes()
-    isnothing(CLENSHAW_SIMD_BYTES) && return nothing
-    b = CLENSHAW_SIMD_BYTES
-    (b ÷ 8 < 1 || b ÷ 4 > 16) && @info "FinancialFFT: clenshaw_simd_bytes = $b gives Float64/Float32 lanes outside 1-16; they are clamped (#120)."
-    return nothing
-end
+# The number of lanes: 4 for every type and CPU (#120, D-019). Measured at 1, 2, 4, 8 and 16 lanes on Skylake (AVX2),
+# Granite Rapids (AVX-512) and Neoverse N2 (Arm), Float64 and Float32: 4 was the fastest everywhere. The limit is the FMA
+# latency times the FMAs in flight, not the SIMD width: the register width rule (bytes ÷ sizeof(T)) chose 8 lanes on
+# AVX-512 (Heston Lewis loss 22% slower) and 2 on Arm (6% slower). benchmark/lanes.jl and the Lanes workflow re-measure.
+clenshaw_lanes(::Type) = 4
 # The constants of clenshaw_exp_sum for one lane: the form, sin θ, cos θ, σ and g of Reinsch's form.
 @inline function clenshaw_lane_setup(θ)
     s_h, c_h = sincos_mod(θ / 2)

@@ -4,7 +4,6 @@ using FFTW, PatternVectors, MuladdMacro, ChainRulesCore, FinancialMonteCarlo, Ad
 import FinancialMonteCarlo: BinaryEuropeanOptionSmile, EuropeanOptionSmile
 using IrrationalConstants: twoπ, invπ
 using LinearAlgebra: dot
-import HostCPUFeatures, Preferences
 include("01_hooks/abstracts.jl")
 include("01_hooks/mods.jl")
 include("01_hooks/checks.jl")
@@ -13,7 +12,6 @@ include("03_utils/types.jl")
 include("03_utils/fft.jl")
 include("03_utils/clenshaw.jl")
 include("03_utils/clenshaw_smile.jl")
-__init__() = check_clenshaw_simd_bytes()
 include("03_utils/phased_cos_sum.jl")
 include("03_utils/interpolation.jl")
 include("03_utils/payoffs.jl")
