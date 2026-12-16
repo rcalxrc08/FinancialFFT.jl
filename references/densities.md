@@ -46,7 +46,7 @@ GPU (MX150), Heston smile of 101 strikes, Float32: price 4.7 → 0.8 ms, gradien
   scores).
 - The FFT input is Hermitian (#44): the exponent is evaluated on the frequencies `k = 0, …, 2^(N-1)` only, on a constant
   grid `u_im = -i u_k` (the minus sign, since `brfft` has the `+i` sign), with the phase `(drift - corr - a) u_im`
-  (anchoring the grid at `a` replaces the signs `(-1)^k`), and transformed by `brfft_mod` (`src/03_utils/utils.jl`).
+  (anchoring the grid at `a` replaces the signs `(-1)^k`), and transformed by `brfft_mod` (`src/03_utils/fft.jl`).
   The Nyquist node enters through its real part. Negative values (ripples of slow-decaying cases, VG at short
   maturities) are floored at `eps`, no longer reflected by `abs`.
 - Measured on Merton against the full transform (N = 14, 18): density and price 40-47% faster, every CPU back-end

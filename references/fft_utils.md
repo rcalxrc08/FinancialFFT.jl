@@ -1,6 +1,6 @@
 # Stage 03: shared utilities
 
-_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/utils.jl`)._
+_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/`: `types.jl`, `fft.jl`, `clenshaw.jl`, `clenshaw_smile.jl`, `phased_cos_sum.jl`, `interpolation.jl`, `payoffs.jl`)._
 (Layer 3 reference.)
 
 ## `brfft_mod` and the FFT plans
