@@ -212,7 +212,8 @@ were set at the same time.
 - **Why:** the recurrence of one strike is a chain of dependent FMAs, bound by latency: four lanes cost about one.
   9-maturity × 12-strike loss, minima of two fresh processes each against 0.10.7: prices VG Lewis 2.59 → 1.95 ms,
   VG Cos 1.51 → 1.38, Heston Lewis 4.85 → 3.58, Heston Cos 2.43 → 2.29; Mooncake gradients VG Lewis 10.3 → 9.4 ms,
-  Heston Lewis 32.5 → 27.2 ms, Cos unchanged. Float64 sums bit-identical.
+  Heston Lewis 32.5 → 27.2 ms, Cos unchanged. Float64 sums bit-identical on Julia
+  1.13 (local), within rounding on the 1.11 CI (the muladds of the lanes are fused differently).
 - **Consequences:** `fft_utils.md`; other number types (dual numbers, Taylor series, ReverseDiff) keep one strike at a
   time; `CosDensity` (real coefficients, `clenshaw_cos_sum`) is not batched yet.
 - **Status:** active

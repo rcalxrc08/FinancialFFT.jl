@@ -1,7 +1,8 @@
 # The series of a CPU smile at every strike j: Re[exp(i φ_j) Σ_k (c_re_k + i c_im_k) exp(i k θ_j)] (#118), φ = nothing for
 # no rotation (COS). The recurrence of one strike is a chain of dependent FMAs, bound by their latency; four strikes in
 # one loop over the coefficients (independent recurrences, NTuple lanes) cost about what one does: a VG Lewis loss 25%
-# faster, Heston 18%. The lanes run the same operations as clenshaw_exp_sum, so the sums are bit-identical; four strikes
+# faster, Heston 18%. The lanes run the same operations as clenshaw_exp_sum, so the sums agree to rounding (bit-identical
+# on Julia 1.13); four strikes
 # share a loop when they share its form (plain or Reinsch's), otherwise they run one at a time, as do the last n mod 4.
 # Vectors of IEEE floats only (the primal of every reverse back-end); other number types run one strike at a time.
 # Zygote and Mooncake use the reverse rules below, the per-strike pullback kernel adding into the cotangents.
