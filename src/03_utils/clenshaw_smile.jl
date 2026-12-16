@@ -25,7 +25,9 @@ function clenshaw_exp_sums_parts(c_re::Vector{T}, c_im::Vector{T}, θ::Vector{T}
     n = length(θ)
     j = 1
     @inbounds while L > 1 && j + L - 1 <= n
-        lanes = ntuple(l -> clenshaw_lane_setup(θ[j+l-1]), Val(L))
+        # a binding of its own: a closure over j, which the loop reassigns, would box it (allocations, dynamic types)
+        j0 = j
+        lanes = ntuple(l -> clenshaw_lane_setup(θ[j0+l-1]), Val(L))
         plain = map(first, lanes)
         if all(plain)
             clenshaw_store_lanes!(S_re, S_im, j, clenshaw_plain_lanes(c_re, c_im, lanes))
