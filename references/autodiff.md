@@ -5,7 +5,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 ## Hooks (`src/01_hooks/mods.jl`)
 
 - The core code calls the scalar hooks of `mods.jl` (`real_mod`, `imag_mod`, `conj_mod`, `exp_mod`, `sincos_mod`, `sqrt_mod`,
-  `v_value_mod`, `ignore_derivatives_mod`), `zero_promoted` and `adapt_array` (`src/03_utils/utils.jl`) instead of
+  `v_value_mod`, `ignore_derivatives_mod`), `zero_promoted` and `adapt_array` (`src/03_utils/types.jl`) instead of
   `real`/`imag`/arrays directly; use them when editing numeric kernels.
 - Non-differentiable setup (grids, ranges, pattern vectors, checks) is a named function marked
   `ChainRulesCore.@non_differentiable` and called without a closure (D-013, #98): a `@ignore_derivatives` block costs

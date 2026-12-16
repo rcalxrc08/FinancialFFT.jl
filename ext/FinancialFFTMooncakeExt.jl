@@ -87,6 +87,19 @@ function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_exp_sum)}, c_re:
     end
     return zero_fcodual(y), clenshaw_exp_sum_pullback!!
 end
+# The sums of a whole smile, strikes four at a time (#118): the same kernel per strike, adding into the tangents.
+Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_exp_sums), Vector{T}, Vector{T}, Vector{T}, P} where {T <: IEEEFloat, P <: Union{Nothing, Vector{T}}}
+function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_exp_sums)}, c_re::CoDual{Vector{T}}, c_im::CoDual{Vector{T}}, θ::CoDual{Vector{T}}, φ::CoDual{P}) where {T <: IEEEFloat, P <: Union{Nothing, Vector{T}}}
+    S_re, S_im = FinancialFFT.clenshaw_exp_sums_parts(primal(c_re), primal(c_im), primal(θ))
+    y = FinancialFFT.clenshaw_rotate(S_re, S_im, primal(φ))
+    ȳ = zero(y)
+    φ̄ = P === Nothing ? nothing : tangent(φ)
+    function clenshaw_exp_sums_pullback!!(::NoRData)
+        FinancialFFT.clenshaw_exp_sums_pullback!(tangent(c_re), tangent(c_im), tangent(θ), φ̄, primal(c_re), primal(c_im), primal(θ), primal(φ), S_re, S_im, ȳ)
+        return NoRData(), NoRData(), NoRData(), NoRData(), NoRData()
+    end
+    return CoDual(y, ȳ), clenshaw_exp_sums_pullback!!
+end
 Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_cos_sum), Vector{T}, T} where {T <: IEEEFloat}
 function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_cos_sum)}, coefficients::CoDual{Vector{T}}, θ::CoDual{T}) where {T <: IEEEFloat}
     y = FinancialFFT.clenshaw_cos_sum(primal(coefficients), primal(θ))

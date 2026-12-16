@@ -1,6 +1,6 @@
 # Stage 03: shared utilities
 
-_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/utils.jl`)._
+_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/`: `types.jl`, `fft.jl`, `clenshaw.jl`, `clenshaw_smile.jl`, `phased_cos_sum.jl`, `interpolation.jl`, `payoffs.jl`)._
 (Layer 3 reference.)
 
 ## `brfft_mod` and the FFT plans
@@ -44,6 +44,12 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 - `clenshaw_exp_sum` (complex coefficients as real/imaginary arrays, `Val(true)` for the real part only) and
   `clenshaw_cos_sum` (real coefficients) are shared by COS, Lewis smiles and `CosDensity` (its `density_value`, and its
   `density_array` in `SerialMode`).
+- A smile sums every strike through `clenshaw_exp_sums(c_re, c_im, θ, φ)` (#118, D-017): Re[exp(i φ_j) S(θ_j)], `φ`
+  `nothing` for COS. One strike's recurrence is bound by the latency of its dependent FMAs, so on vectors of IEEE floats
+  four strikes run in one loop over the coefficients (NTuple lanes), when they share the form (plain or Reinsch's);
+  the others, and other number types, one at a time with `clenshaw_exp_sum`. Float64 sums bit-identical on Julia 1.13, within rounding on
+  1.11 (the lanes' muladds fused differently), Float32 within
+  a few ulps. Reverse rules (ChainRules, Mooncake) reuse the per-strike pullback kernel, adding into the cotangents.
 - The CPU callers (COS, Lewis smiles, `CosDensity`) start the recurrence at the last coefficient above `floatmin / eps`
   (`clenshaw_trim`, copies, once per series: views made the recurrence up to 30% slower in Float64; #96): the rest is zero after `exp_or_zero`. The threshold uses `floatmin`
   and `eps` of the type: `eps(v)` of a small value is subnormal, and dividing by it made the scan itself the slowest part

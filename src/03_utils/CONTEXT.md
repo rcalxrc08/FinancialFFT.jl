@@ -6,7 +6,13 @@ Grids and float types, the FFT functions, Clenshaw sums, interpolation at the st
 
 | Load | Why |
 |:--|:--|
-| `utils.jl` | `adapt_array`, `zero_promoted`, `float_type`, `to_float_type`, `brfft_mod`, `brfft_adjoint`, `plan_fft_mod!`/`fft_mod!`, `InPlaceFFTPlan`, `clenshaw_trim`, `clenshaw_exp_sum`, `clenshaw_cos_sum` and their `rrule`s (`clenshaw_cos_sum_pullback` for the real series; the kernels `clenshaw_exp_sum_pullback!`, `clenshaw_cos_sum_pullback!` write or add the cotangents in place, the latter for Mooncake's rules, #111), `phased_cos_sum` and its `rrule` (#107, Zygote and Mooncake through `@from_rrule`; `cotangent_like` moves a lazy cotangent to the device), `grid_interpolate`, `lagrange_quintic`, `call_to_put`, `put_to_option` |
+| `types.jl` | `adapt_array`, `float_type`, `zero_promoted`, `to_float_type`, `scaled_tolerance` |
+| `fft.jl` | `brfft_mod`, `brfft_adjoint` and its `rrule`, `plan_fft_mod!`/`fft_mod!`, `InPlaceFFTPlan`, `mul_mod!` |
+| `clenshaw.jl` | `clenshaw_trim`, `clenshaw_exp_sum`, `clenshaw_cos_sum` and their `rrule`s (`clenshaw_cos_sum_pullback` for the real series; the kernels `clenshaw_exp_sum_pullback!`, `clenshaw_cos_sum_pullback!` write or add the cotangents in place, the latter for Mooncake's rules, #111) |
+| `clenshaw_smile.jl` | `clenshaw_exp_sums`: the sums of a whole CPU smile, four strikes per loop (#118, D-017), and its `rrule` |
+| `phased_cos_sum.jl` | `phased_cos_sum` and its `rrule` (#107, Zygote and Mooncake through `@from_rrule`; `cotangent_like` moves a lazy cotangent to the device), `column_sums` |
+| `interpolation.jl` | `grid_interpolate`, `lagrange_quintic`, the stencils |
+| `payoffs.jl` | `VanillaPayoff` and the other payoff unions, `call_to_put`, `put_to_option`, `adjust_price_adimensional` |
 | `references/fft_utils.md` | the FFT plans per back-end, float types and FFTA, Clenshaw and Reinsch, interpolation, payoff conversions |
 | `references/autodiff.md` | which back-end overloads `brfft_mod` and `fft` |
 | `references/gpu.md` | device arrays, no element-wise indexing |
