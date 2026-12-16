@@ -6,7 +6,7 @@ The characteristic exponent of every supported FinancialMonteCarlo process.
 
 | Load | Why |
 |:--|:--|
-| `charexp.jl` | `characteristic_exponent_i(imv, process[, T])`, `characteristic_exponent_vi`, the `Base.broadcasted` overload, its `rrule` |
+| `charexp.jl` | `characteristic_exponent_i(imv, process[, T])`, `characteristic_exponent_vi` (Lévy: `T` inside the broadcast; Heston: one broadcast of `heston_exponent`, `characteristic_exponent_vi_steps` for Zygote's rule, #111), the `Base.broadcasted` overload, its `rrule` |
 | `references/charexp.md` | the imaginary-argument convention, the broadcast loop, Lévy vs Heston, open issues |
 | `references/range.md` | a new process with semi-heavy tails also needs `exponential_moment_bound` |
 | `references/autodiff.md` | `sqrt_mod`, hooks |

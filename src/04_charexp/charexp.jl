@@ -12,10 +12,10 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.BlackScho
     val_ = imv * imv * adj_σ
     return val_
 end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess)
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess, T = true)
     σ = mcProcess.σ
     adj_σ = σ^2 / 2
-    val_ = @. imv^2 * adj_σ
+    val_ = @. (imv^2 * adj_σ) * T
     return val_
 end
 
@@ -30,14 +30,14 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.MertonPro
     return val
 end
 
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.MertonProcess)
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.MertonProcess, T = true)
     σ = mcProcess.σ
     sigma1 = mcProcess.σ_jump
     mu1 = mcProcess.μ_jump
     lam = mcProcess.λ
     adj_σ = σ^2 / 2
     adj_σ₀ = sigma1^2 / 2
-    val = @. adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
+    val = @. (adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)) * T
     return val
 end
 
@@ -54,7 +54,7 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.KouProces
     return val_
 end
 
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProcess)
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProcess, T = true)
     σ = mcProcess.σ
     lamp = mcProcess.λ₊
     lamm = mcProcess.λ₋
@@ -63,7 +63,7 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProce
 
     adj_σ = σ^2 / 2
     one_minus_p = 1 - p
-    val_ = @. imv * (adj_σ * imv + λ * (p / (lamp - imv) - one_minus_p / (lamm + imv)))
+    val_ = @. (imv * (adj_σ * imv + λ * (p / (lamp - imv) - one_minus_p / (lamm + imv)))) * T
     return val_
 end
 
@@ -77,13 +77,13 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceG
 
     return val_
 end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess)
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess, T = true)
     σ = mcProcess.σ
     θ = mcProcess.θ
     κ = mcProcess.κ
     adj_σ = σ^2 * κ / 2
     adj_θ = θ * κ
-    val_ = @. -inv(κ) * log(1 - imv * (imv * adj_σ + adj_θ))
+    val_ = @. (-inv(κ) * log(1 - imv * (imv * adj_σ + adj_θ))) * T
 
     return val_
 end
@@ -98,39 +98,43 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.NormalInv
 
     return val_
 end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.NormalInverseGaussianProcess)
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.NormalInverseGaussianProcess, T = true)
     σ = mcProcess.σ
     θ = mcProcess.θ
     κ = mcProcess.κ
     adj_σ = σ^2 * κ
     adj_θ = 2 * θ * κ
-    val_ = @. (1 - sqrt(1 - imv * (imv * adj_σ + adj_θ))) / κ
+    val_ = @. ((1 - sqrt(1 - imv * (imv * adj_σ + adj_θ))) / κ) * T
 
     return val_
 end
 
 # Log of E[exp(imv * X_T)], where X_T is the driftless log price. It is linear in T for a Lévy process, which only needs the
-# methods above; a process that is not Lévy defines these ones instead.
+# methods above; a process that is not Lévy defines these ones instead. The vectorised exponents above multiply by T
+# inside their broadcast (the default `true` is exact): `.* T` after it made a second complex array per call (#111); the
+# fallback below serves a Lévy process without that argument.
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
 characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
 
 # Formulation of Albrecher et al. ("The little Heston trap"), where the principal branches of sqrt and log are continuous.
 # It is even in γ, and exp(-γ * T) does not overflow.
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T)
+# The constants of the Heston exponent: κ + λ, ρσ, σ², κθ / σ², v0.
+function heston_constants(mcProcess::FinancialMonteCarlo.HestonProcess)
     σ = mcProcess.σ
     σ² = σ^2
-    v0 = mcProcess.σ₀^2
-    κ_s = mcProcess.κ + mcProcess.λ
-    adj_κθ = mcProcess.κ * mcProcess.θ / σ²
-    ρσ = mcProcess.ρ * σ
+    return mcProcess.κ + mcProcess.λ, mcProcess.ρ * σ, σ², mcProcess.κ * mcProcess.θ / σ², mcProcess.σ₀^2
+end
+# The exponent at one argument. @inline: broadcast as one kernel it is as fast as six broadcasts of its steps, and a
+# sixth of the memory; not inlined it was 5% slower (#111).
+@inline function heston_exponent(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
     β = κ_s - ρσ * imv
     α = imv * (imv - 1)
     γ = sqrt_mod(β * β - σ² * α)
     exp_γT = exp_or_zero(-γ * T)
     den = γ + β + (γ - β) * exp_γT
-    val_ = adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
-    return val_
+    return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
 end
+characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent(imv, heston_constants(mcProcess)..., T)
 # γ is imaginary for a large real imv, the exponent is still real as long as E[exp(imv * X_T)] is finite.
 function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.HestonProcess, T)
     val_ = real_mod(characteristic_exponent_i(complex(imv), mcProcess, T))
@@ -138,7 +142,11 @@ function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.Hes
     isone(imv) && return zero(val_)
     return val_
 end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T)
+# One fused broadcast of the scalar kernel (#111): the forward modes and Mooncake 5-17% faster on Heston smiles, a sixth
+# of the memory; Enzyme reverse 2-10% slower. Zygote differentiates a broadcast of a kernel on complex numbers 10-13 times
+# slower than its rules for the steps, so its rule below keeps the six broadcasts of characteristic_exponent_vi_steps.
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent.(imv, heston_constants(mcProcess)..., T)
+function characteristic_exponent_vi_steps(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T)
     σ = mcProcess.σ
     σ² = σ^2
     v0 = mcProcess.σ₀^2
@@ -161,6 +169,10 @@ function Base.broadcasted(::S, ::typeof(characteristic_exponent_i), v::V, mcProc
     return characteristic_exponent_vi(v, mcProcess[], T[])
 end
 using ChainRulesCore: rrule_via_ad
+function ChainRulesCore.rrule(config::RuleConfig{>:HasReverseMode}, ::typeof(characteristic_exponent_vi), v, model::FinancialMonteCarlo.HestonProcess, T)
+    res, pb = ChainRulesCore.rrule_via_ad(config, characteristic_exponent_vi_steps, v, model, T)
+    return res, ȳ -> (NoTangent(), Base.tail(pb(ȳ))...)
+end
 # The pullback of the vectorised exponent is taken in the forward pass, together with its value: the exponent is
 # evaluated once per gradient (issue #77), at the cost of keeping its intermediates until the backward pass.
 function ChainRulesCore.rrule(config::RuleConfig{>:HasReverseMode}, ::typeof(Base.broadcasted), ::typeof(characteristic_exponent_i), v, model, T)
