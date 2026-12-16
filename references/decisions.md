@@ -228,5 +228,12 @@ were set at the same time.
   Rapids, flat within 1%). The limit is the FMA latency times the FMAs in flight, not the SIMD width: the register width
   rule (bytes ÷ sizeof(T), HostCPUFeatures) chose 8 lanes on AVX-512 (Heston Lewis 1.87 against 1.53 ms) and 2 on Arm
   (6% slower). Rejected with it: a Preferences.jl setting (user's choice: nothing to configure).
+- **Why 4:** each step of a strike's recurrence waits for the FMA of the previous one (latency about 4 cycles), while
+  the CPU starts 2 FMAs per cycle: 4 × 2 = 8 independent chains keep it busy. A complex series has 2 chains per strike
+  (real and imaginary parts), so 8 / 2 = 4 strikes. The three CPUs share that latency and port count, whatever their
+  SIMD width or the element type; more lanes run out of registers and push more strikes into the remainder. The
+  general rule (L ≈ 8 / chains per input) and the recipe to apply it elsewhere are in
+  `~/.julia/dev/kaimon-workflow/PERFORMANCE_APPROACHES.md` (outside the repository); a real series has one chain per
+  input, so `CosDensity` (#123) should want about 8.
 - **Consequences:** re-measure with the Lanes workflow on a new CPU family before changing the constant.
 - **Status:** active
