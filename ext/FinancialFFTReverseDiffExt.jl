@@ -11,8 +11,8 @@ end
 # The vectorised exponents of Black-Scholes and Merton square their complex argument with ^, which fails on a complex of
 # tracked reals (Base promotes the exponent to a tracked real and cannot convert it back to an integer): reached since the
 # COS frequencies carry derivatives (#64). Under ReverseDiff they map the scalar exponents, whose squares are products.
-FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted{<:ReverseDiff.TrackedStyle}, mcProcess::FinancialMonteCarlo.BlackScholesProcess) = map(z -> FinancialFFT.characteristic_exponent_i(z, mcProcess), Base.materialize(imv))
-FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted{<:ReverseDiff.TrackedStyle}, mcProcess::FinancialMonteCarlo.MertonProcess) = map(z -> FinancialFFT.characteristic_exponent_i(z, mcProcess), Base.materialize(imv))
+FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted{<:ReverseDiff.TrackedStyle}, mcProcess::FinancialMonteCarlo.BlackScholesProcess, T = true) = map(z -> FinancialFFT.characteristic_exponent_i(z, mcProcess) * T, Base.materialize(imv))
+FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted{<:ReverseDiff.TrackedStyle}, mcProcess::FinancialMonteCarlo.MertonProcess, T = true) = map(z -> FinancialFFT.characteristic_exponent_i(z, mcProcess) * T, Base.materialize(imv))
 
 # ReverseDiff tracks real numbers only, so the input of the fft is a vector of complex numbers with tracked parts,
 # that FFTW cannot plan. The fft is recorded as a single instruction of the tape, on the real and imaginary parts;
