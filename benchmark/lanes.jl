@@ -4,7 +4,8 @@
 using FinancialFFT, FinancialMonteCarlo, BenchmarkTools, ForwardDiff, Mooncake, Printf
 const arg = get(ARGS, 1, "default")
 arg == "default" || @eval FinancialFFT clenshaw_lanes(::Type{T}) where {T} = $(parse(Int, arg))
-println("CPU | ", Sys.CPU_NAME, " | ", Sys.ARCH, " | lanes ", FinancialFFT.clenshaw_lanes(Float64))
+arg == "default" || @eval FinancialFFT clenshaw_cos_lanes(::Type{T}) where {T} = $(parse(Int, arg))
+println("CPU | ", Sys.CPU_NAME, " | ", Sys.ARCH, " | lanes ", FinancialFFT.clenshaw_lanes(Float64), ", density lanes ", FinancialFFT.clenshaw_cos_lanes(Float64))
 function smiles(FT)
     Ks = collect(range(FT(7000), FT(13000), length = 12))
     return [FinancialMonteCarlo.EuropeanOptionSmile(FT(T), Ks, Ks .>= 10000) for T in (0.07, 0.15, 0.32, 0.57, 0.82, 1.07, 1.57, 2.32, 3.32)]
@@ -17,6 +18,12 @@ for FT in (Float64, Float32)
         t = @belapsed loss($model, $und, $method, $sms) seconds = 3
         @printf("LANES | %s | %s %s %s price | %.3f ms\n", arg, name, mn, FT, 1e3 * t)
     end
+end
+# CosDensity at many points (#123): the real series, one chain per point
+for FT in (Float64, Float32), n in (101, 1001)
+    dens = density(HestonProcess(FT(0.3), FT(0.2), FT(0), FT(1.5), FT(-0.7), FT(0.04)), Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), CosDensityMethod(), FT(1))
+    y = collect(range(FT(-1), FT(1), length = n))
+    @printf("LANES | %s | CosDensity %d points %s | %.4f ms\n", arg, n, FT, 1e3 * (@belapsed FinancialFFT.density_values($dens, $y) seconds = 2))
 end
 sms = smiles(Float64)
 f = x -> loss(HestonProcess(x[1], x[2], 0.0, x[3], x[4], x[5]), Underlying(10000.0, 0.01), LewisMethod(100.0, 4001), sms)

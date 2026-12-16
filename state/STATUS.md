@@ -36,6 +36,7 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
+#123 (branch `issue-123-density-lanes`, on top of #122): CosDensity at many points, eight points per loop (D-020).
 #120 (branch `issue-120-lanes`, PR #122): 4 lanes fixed after measuring three CPUs (D-019).
 #118 (branch `issue-118-interleaved-clenshaw`, PR): Clenshaw sums of CPU smiles four strikes per loop (D-017).
 None on a branch: `master` is released (0.10.7: Mooncake reverse rules of the CPU Clenshaw sums, #111 item 1, PR #117).

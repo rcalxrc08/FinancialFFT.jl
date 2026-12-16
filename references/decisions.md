@@ -237,3 +237,17 @@ were set at the same time.
   input, so `CosDensity` (#123) should want about 8.
 - **Consequences:** re-measure with the Lanes workflow on a new CPU family before changing the constant.
 - **Status:** active
+
+## D-020 (2026-12-16, #123) CosDensity at many points: eight points per loop
+
+- **Decision:** `density_array` of a `CosDensity` at an `Array` (CPU) runs `clenshaw_cos_sums`, the real series at
+  every point, `clenshaw_cos_lanes` = 8 points per loop over the coefficients when they share the form; ChainRules and
+  Mooncake rules on the batch from the per-point kernel `clenshaw_cos_sum_pullback!`.
+- **Why:** a real series has one chain of FMAs per point, so the rule of D-019 (FMA latency × FMAs per cycle ≈ 8
+  chains) gives 8 lanes, not 4. Heston density (129 terms after trimming), `density_values`, fresh processes against
+  #122: 101 points 32.1 → 16.3 μs (Float64), 37.4 → 16.9 μs (Float32); 1001 points 303 → 108 μs, 355 → 110 μs. Lane
+  counts in a prototype: 101 points 4 lanes 18.0, 8 lanes 19.9, 16 lanes 26.0 μs; 1001 points 143, 108, 108 μs: 8 is
+  within 10% of the best at 101 points and the best at 1001 (user's choice: one constant). Values within rounding of
+  the per-point recurrence (rtol 1e-13).
+- **Consequences:** `densities.md`; the Lanes workflow measures the density cases too (`benchmark/lanes.jl`).
+- **Status:** active

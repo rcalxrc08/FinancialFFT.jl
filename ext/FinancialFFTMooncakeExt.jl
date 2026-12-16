@@ -100,6 +100,17 @@ function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_exp_sums)}, c_re
     end
     return CoDual(y, ȳ), clenshaw_exp_sums_pullback!!
 end
+# The real series at many points (CosDensity, #123): the per-point kernel, adding into the tangents.
+Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_cos_sums), Vector{T}, Vector{T}} where {T <: IEEEFloat}
+function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_cos_sums)}, c::CoDual{Vector{T}}, θ::CoDual{Vector{T}}) where {T <: IEEEFloat}
+    y = FinancialFFT.clenshaw_cos_sums(primal(c), primal(θ))
+    ȳ = zero(y)
+    function clenshaw_cos_sums_pullback!!(::NoRData)
+        FinancialFFT.clenshaw_cos_sums_pullback!(tangent(c), tangent(θ), primal(c), primal(θ), ȳ)
+        return NoRData(), NoRData(), NoRData()
+    end
+    return CoDual(y, ȳ), clenshaw_cos_sums_pullback!!
+end
 Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.clenshaw_cos_sum), Vector{T}, T} where {T <: IEEEFloat}
 function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_cos_sum)}, coefficients::CoDual{Vector{T}}, θ::CoDual{T}) where {T <: IEEEFloat}
     y = FinancialFFT.clenshaw_cos_sum(primal(coefficients), primal(θ))

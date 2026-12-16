@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `density_values` of a `CosDensity` on the CPU: the points eight at a time in the Clenshaw sums (#123, D-020), 2x faster
+  at 101 points and 3x at 1001 (Heston density).
+
 - The lane code of the Clenshaw sums is generic; the count stays 4, the fastest on Skylake, Granite Rapids and Neoverse
   N2 in Float64 and Float32 (#120, D-019). `benchmark/lanes.jl` and the `Lanes` workflow measure it on x64 and Arm.
 

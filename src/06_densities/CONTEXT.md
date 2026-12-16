@@ -8,7 +8,7 @@ The `density` interface, `CosDensity`, `FFTDensity` and the pricer of every dens
 |:--|:--|
 | `density.jl` | `density`, `AbstractDensity`, `density_values` |
 | `utils_density.jl` | `mask_outside_range`, `density_integral_price`, `density_integration_grid` |
-| `cos_density.jl` | `CosDensityMethod`, `CosDensity`, `density_value`/`density_array` |
+| `cos_density.jl` | `CosDensityMethod`, `CosDensity`, `density_value`/`density_array`, `density_array_points` (the points eight at a time, #123) |
 | `fft_density.jl` | `FFTDensityInverter`, `FFTDensity`, `fft_density_values`, `lagrange_cubic` |
 | `references/densities.md` | the interface, the two density types, the Hermitian FFT and its measurements |
 | `references/range.md` | the range the densities live on |
