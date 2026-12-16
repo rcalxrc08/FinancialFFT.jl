@@ -173,13 +173,14 @@ lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr, ::Financ
 
 # Coefficients C_j of the integrand, Re[exp((1/2 + i v_j) c) C_j] for c = log(S0 / K) + …, as real and imaginary parts:
 # exp(ψ_j) / (1/4 + v_j²) for vanilla options, exp(ψ_j) / (1/2 + i v_j) for binary ones.
-function lewis_coefficients(v, char_exp_v, ::VanillaPayoff)
-    w = @. exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
+# The quadrature weights (1 or 2, so the products are exact) folded in: two arrays less per maturity (#111).
+function lewis_coefficients(v, char_exp_v, weights, ::VanillaPayoff)
+    w = @. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
     sin_cos = @. sincos_mod(imag_mod(char_exp_v))
     return (@. w * last(sin_cos)), (@. w * first(sin_cos))
 end
-function lewis_coefficients(v, char_exp_v, ::BinaryPayoff)
-    w = @. exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
+function lewis_coefficients(v, char_exp_v, weights, ::BinaryPayoff)
+    w = @. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
     sin_cos = @. sincos_mod(imag_mod(char_exp_v))
     return (@. w * (last(sin_cos) / 2 + v * first(sin_cos))), (@. w * (first(sin_cos) / 2 - v * last(sin_cos)))
 end
@@ -190,9 +191,7 @@ end
 function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr, ::FinancialMonteCarlo.SerialMode)
     corr_adj = @. log(S0 / abstractPayoff.K) + rT_corr + dT
     v = char_exp_v_r.v_im_adj
-    c_re_unweighted, c_im_unweighted = lewis_coefficients(v, char_exp_v_r.char_exp_v, abstractPayoff)
-    c_re = c_re_unweighted .* char_exp_v_r.weights
-    c_im = c_im_unweighted .* char_exp_v_r.weights
+    c_re, c_im = lewis_coefficients(v, char_exp_v_r.char_exp_v, char_exp_v_r.weights, abstractPayoff)
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     v_0 = first(v)
     h = (last(v) - v_0) / (length(v) - 1)
@@ -206,7 +205,8 @@ end
 # ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs, #98), as quadrature_grid.
 function lewis_nodes(A, N, n_half, mode)
     j = (N-n_half):(N-1)
-    return adapt_array(collect(@. (2 * j - (N - 1)) * (A / (N - 1))), mode), PatternVector(n_half, InitialValuePattern(Int8(isodd(N) ? 1 : 2), Int8(2)))
+    # a comprehension: collect of the broadcast copied an array it had already built (#111)
+    return adapt_array([(2 * j_ - (N - 1)) * (A / (N - 1)) for j_ in j], mode), PatternVector(n_half, InitialValuePattern(Int8(isodd(N) ? 1 : 2), Int8(2)))
 end
 ChainRulesCore.@non_differentiable quadrature_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable lewis_nodes(::Any, ::Any, ::Any, ::Any)

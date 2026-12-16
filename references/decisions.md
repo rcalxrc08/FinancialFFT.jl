@@ -217,3 +217,18 @@ were set at the same time.
 - **Consequences:** `fft_utils.md`; other number types (dual numbers, Taylor series, ReverseDiff) keep one strike at a
   time; `CosDensity` (real coefficients, `clenshaw_cos_sum`) is not batched yet.
 - **Status:** active
+
+## D-018 (2026-12-16, #111) Fewer arrays per price: T in the Lévy broadcasts, one node copy, weights in the Lewis coefficients, a fused Heston exponent
+
+- **Decision:** the Lévy `characteristic_exponent_vi` multiply by `T` inside their broadcast; `lewis_nodes` is a
+  comprehension (one array); `lewis_coefficients` takes the quadrature weights (1 or 2: exact); Heston's vectorised
+  exponent is one broadcast of the `@inline` kernel `heston_exponent`, except under Zygote (ChainRules rule to
+  `characteristic_exponent_vi_steps`). PatternVectors 0.1.14 (a Rational in a mixed broadcast built once,
+  PatternVectors.jl#31) is required.
+- **Why:** GC was 6-10% of a loss. 9-maturity × 12-strike losses, minima of two fresh processes each against the merge
+  of #119: prices Heston Lewis 4.34 → 3.36 ms, VG Lewis 1.93 → 1.81, Heston Cos 2.30 → 2.19, VG Cos 1.40 → 1.37;
+  Heston gradients (Lewis / Cos) ForwardDiff 0.91 / 0.92, Mooncake 0.65 / 0.84, Enzyme forward 0.85 / 0.90, Zygote
+  0.84 / 1.01, Enzyme reverse 1.05 / 1.10. Prices bit-identical (126 cases).
+- **Consequences:** `charexp.md`; a fused kernel under Zygote is 10-13 times slower (generic broadcast of complex
+  numbers): keep the steps for it.
+- **Status:** active

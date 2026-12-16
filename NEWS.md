@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fewer arrays per price (#111, D-018): the maturity inside the Lévy exponent broadcasts, one copy of the Lewis nodes,
+  the quadrature weights in the Lewis coefficients, Heston's exponent as one fused broadcast (Zygote keeps the steps).
+  Prices unchanged; Heston Lewis loss 23% faster, VG Lewis 6%; Heston gradients: Mooncake 16-35%, ForwardDiff and
+  Enzyme forward 8-15% faster, Enzyme reverse 5-10% slower. Requires PatternVectors 0.1.14.
+
 ### Performance
 
 - CPU smiles (COS, Lewis): the Clenshaw sums run four strikes per loop over the coefficients (#118, D-017), the same
