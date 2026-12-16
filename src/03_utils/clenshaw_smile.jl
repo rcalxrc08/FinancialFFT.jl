@@ -1,6 +1,6 @@
 # The series of a CPU smile at every strike j: Re[exp(i φ_j) Σ_k (c_re_k + i c_im_k) exp(i k θ_j)] (#118), φ = nothing for
 # no rotation (COS). The recurrence of one strike is a chain of dependent FMAs, bound by their latency; four strikes in
-# one loop over the coefficients (independent recurrences, NTuple lanes) cost about what one does: a VG Lewis loss 25%
+# one loop over the coefficients (independent recurrences, NTuple lanes; how many: clenshaw_lanes, #120) cost about what one does: a VG Lewis loss 25%
 # faster, Heston 18%. The lanes run the same operations as clenshaw_exp_sum, so the sums agree to rounding (bit-identical
 # on Julia 1.13); four strikes
 # share a loop when they share its form (plain or Reinsch's), otherwise they run one at a time, as do the last n mod 4.
@@ -17,27 +17,46 @@ function clenshaw_exp_sums_parts(c_re, c_im, θ)
     return first.(S), last.(S)
 end
 function clenshaw_exp_sums_parts(c_re::Vector{T}, c_im::Vector{T}, θ::Vector{T}) where {T <: Base.IEEEFloat}
+    return clenshaw_exp_sums_parts(c_re, c_im, θ, Val(clenshaw_lanes(T)))
+end
+# The strikes L at a time (#120): L independent recurrences per loop over the coefficients.
+function clenshaw_exp_sums_parts(c_re::Vector{T}, c_im::Vector{T}, θ::Vector{T}, ::Val{L}) where {T <: Base.IEEEFloat, L}
     S_re, S_im = similar(θ), similar(θ)
     n = length(θ)
     j = 1
-    @inbounds while j + 3 <= n
-        lanes = map(clenshaw_lane_setup, (θ[j], θ[j+1], θ[j+2], θ[j+3]))
+    @inbounds while L > 1 && j + L - 1 <= n
+        lanes = ntuple(l -> clenshaw_lane_setup(θ[j+l-1]), Val(L))
         plain = map(first, lanes)
         if all(plain)
             clenshaw_store_lanes!(S_re, S_im, j, clenshaw_plain_lanes(c_re, c_im, lanes))
         elseif !any(plain)
             clenshaw_store_lanes!(S_re, S_im, j, clenshaw_reinsch_lanes(c_re, c_im, lanes))
         else
-            for l = j:(j+3)
+            for l = j:(j+L-1)
                 S_re[l], S_im[l] = clenshaw_exp_sum(c_re, c_im, θ[l])
             end
         end
-        j += 4
+        j += L
     end
     @inbounds for l = j:n
         S_re[l], S_im[l] = clenshaw_exp_sum(c_re, c_im, θ[l])
     end
     return S_re, S_im
+end
+# The number of lanes for the element type T: the width of the SIMD registers in bytes over sizeof(T) (AVX2: 4 in Float64,
+# 8 in Float32; AVX-512 and 128-bit NEON/SVE accordingly), from the preference `clenshaw_simd_bytes` when set, otherwise
+# from the CPU running the code (HostCPUFeatures.register_size, a compile-time constant re-detected when the CPU changes),
+# clamped to 1-16. Set it with Preferences.set_preferences!(FinancialFFT, "clenshaw_simd_bytes" => 64); it is read at
+# compile time, so FinancialFFT recompiles after a change.
+const CLENSHAW_SIMD_BYTES = Preferences.@load_preference("clenshaw_simd_bytes", nothing)
+clenshaw_simd_bytes() = isnothing(CLENSHAW_SIMD_BYTES) ? Int(HostCPUFeatures.register_size()) : CLENSHAW_SIMD_BYTES
+clenshaw_lanes(::Type{T}) where {T} = clamp(clenshaw_simd_bytes() ÷ sizeof(T), 1, 16)
+# At load: a preference that puts the Float64 or Float32 lanes outside 1-16 is logged once (the count is clamped).
+function check_clenshaw_simd_bytes()
+    isnothing(CLENSHAW_SIMD_BYTES) && return nothing
+    b = CLENSHAW_SIMD_BYTES
+    (b ÷ 8 < 1 || b ÷ 4 > 16) && @info "FinancialFFT: clenshaw_simd_bytes = $b gives Float64/Float32 lanes outside 1-16; they are clamped (#120)."
+    return nothing
 end
 # The constants of clenshaw_exp_sum for one lane: the form, sin θ, cos θ, σ and g of Reinsch's form.
 @inline function clenshaw_lane_setup(θ)
@@ -47,15 +66,15 @@ end
     return abs(c) <= 19 // 20, 2 * s_h * c_h, c, ifelse(near_zero, 1, -1), ifelse(near_zero, 2 * s_h^2, -2 * c_h^2)
 end
 @inline function clenshaw_store_lanes!(S_re, S_im, j, (r, i))
-    @inbounds for l = 1:4
+    @inbounds for l in eachindex(r)
         S_re[j+l-1], S_im[j+l-1] = r[l], i[l]
     end
     return nothing
 end
-function clenshaw_plain_lanes(c_re::Vector{T}, c_im, lanes) where {T}
+function clenshaw_plain_lanes(c_re::Vector{T}, c_im, lanes::NTuple{L}) where {T, L}
     s, c = map(x -> x[2], lanes), map(x -> x[3], lanes)
     t = map(x -> 2 * x, c)
-    z = ntuple(_ -> zero(T), Val(4))
+    z = ntuple(_ -> zero(T), Val(L))
     b_1r = b_2r = b_1i = b_2i = z
     @inbounds for k = lastindex(c_re):-1:(firstindex(c_re)+1)
         cr, ci = c_re[k], c_im[k]
@@ -66,10 +85,10 @@ function clenshaw_plain_lanes(c_re::Vector{T}, c_im, lanes) where {T}
     S_i = map((c_, b1i, b2i, s_, b1r) -> @muladd(first(c_im) + c_ * b1i - b2i + s_ * b1r), c, b_1i, b_2i, s, b_1r)
     return S_r, S_i
 end
-function clenshaw_reinsch_lanes(c_re::Vector{T}, c_im, lanes) where {T}
+function clenshaw_reinsch_lanes(c_re::Vector{T}, c_im, lanes::NTuple{L}) where {T, L}
     s, σ, g = map(x -> x[2], lanes), map(x -> x[4], lanes), map(x -> x[5], lanes)
     γ = map(x -> -2 * x, g)
-    z = ntuple(_ -> zero(T), Val(4))
+    z = ntuple(_ -> zero(T), Val(L))
     b_r = d_r = b_i = d_i = z
     @inbounds for k = lastindex(c_re):-1:(firstindex(c_re)+1)
         cr, ci = c_re[k], c_im[k]

@@ -1,0 +1,35 @@
+name: Lanes
+# The lane count of the Clenshaw sums of CPU smiles on other CPUs (#120): benchmark/lanes.jl at 1, 2, 4, 8 and 16 lanes
+# and at the count detected on the runner, one process each. Run by hand, or on a pull request labelled `lanes`.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+permissions:
+  contents: read
+jobs:
+  lanes:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'lanes')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12'
+      - uses: julia-actions/cache@v3
+      - run: julia -e '
+            import Pkg; Pkg.Registry.add(Pkg.RegistrySpec(url = "https://github.com/rcalxrc08/LocalRegistry.git"));
+            Pkg.Registry.add("General");'
+      - run: julia --project=benchmark -e 'import Pkg; Pkg.instantiate(); Pkg.precompile()'
+      - run: |
+          for l in default 1 2 4 8 16; do julia --project=benchmark --heap-size-hint=4G benchmark/lanes.jl $l | tee -a lanes.txt; done
+          echo '```' >> $GITHUB_STEP_SUMMARY; grep -h "^CPU\|^LANES" lanes.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lanes-${{ matrix.os }}
+          path: lanes.txt
