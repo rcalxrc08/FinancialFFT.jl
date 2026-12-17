@@ -80,6 +80,18 @@ end
     c_re, c_im = randn(rng, 40), randn(rng, 40)
     Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_exp_sums, c_re, c_im, [0.7, 0.05, 3.1, 1.2, 0.02, 2.0], φ; is_primitive = true, mode = Mooncake.ReverseMode)
 end
+# CosDensity at many points (#123): the batched real series against one point at a time, and its Mooncake rule.
+@testset "clenshaw_cos_sums (#123)" begin
+    rng = Random.Xoshiro(3)
+    c = randn(rng, 129) .* exp.(-(0:128) ./ 40)
+    θ = vcat(range(0.0, 0.05, length = 9), range(0.4, 2.7, length = 17), [3.1, 3.13, 0.2, 3.0, 0.01])
+    @test FinancialFFT.clenshaw_cos_sums(c, θ) ≈ map(t -> FinancialFFT.clenshaw_cos_sum(c, t), θ) rtol = 1e-13
+    Mooncake.TestUtils.test_rule(rng, FinancialFFT.clenshaw_cos_sums, c[1:40], collect(range(0.02, 3.12, length = 19)); is_primitive = true, mode = Mooncake.ReverseMode)
+    # Zygote through its ChainRules rule, against ForwardDiff (one point at a time on dual numbers).
+    loss = x -> sum(abs2, FinancialFFT.clenshaw_cos_sums(x[1:129], x[130:end]))
+    x0 = vcat(c, θ)
+    @test only(Zygote.gradient(loss, x0)) ≈ ForwardDiff.gradient(loss, x0) rtol = 1e-12
+end
 # The same sums as one strike at a time, whatever the mix of forms and the number of strikes: bit for bit on Julia 1.13
 # locally, within rounding on the 1.11 CI (the compiler fuses the muladds of the lanes differently).
 @testset "clenshaw_exp_sums against one strike at a time (#118)" begin

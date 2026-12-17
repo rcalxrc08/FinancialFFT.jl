@@ -93,6 +93,13 @@ function density_array(f::CosDensity, y::AbstractArray, ::FinancialMonteCarlo.Se
     f_sum = clenshaw_trim(f)
     return map(y_j -> density_value(f_sum, y_j), y)
 end
+density_array(f::CosDensity, y::Array, ::FinancialMonteCarlo.SerialMode) = density_array_points(f, y)
+# The angles of density_value at every point, then the series at all of them, the points eight at a time (#123).
+function density_array_points(f, y)
+    f_sum = clenshaw_trim(f)
+    θ = @. (y - f_sum.a) * (pi / (f_sum.b - f_sum.a))
+    return reshape(clenshaw_cos_sums(f_sum.coefficients, vec(θ)), size(y))
+end
 # The price of CosDensityMethod (#106): the Simpson sums of the density times the put payoff, in closed form.
 # The grid of a strike is uniform, y_ij - a = z_diff_j i / M + δ_j, where δ_j = log(K_j / S0) - value(log(K_j / S0)) is
 # zero in value and carries the derivatives in S0 and K. The put of strike j is then
@@ -157,4 +164,4 @@ end
 # A broadcast with the density as an argument (a Ref, by Base.broadcastable of AbstractDensity), not map: map allocates
 # with similar(y), and Enzyme cannot tell that the values stored there, active when the density is, are allowed in an
 # array derived from constant points.
-density_array(f::CosDensity{<:Array}, y::Array) = density_value.(clenshaw_trim(f), y)
+density_array(f::CosDensity{<:Array}, y::Array) = density_array_points(f, y)

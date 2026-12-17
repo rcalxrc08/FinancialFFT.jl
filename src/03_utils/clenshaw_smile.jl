@@ -120,3 +120,88 @@ function ChainRulesCore.rrule(::typeof(clenshaw_exp_sums), c_re, c_im, θ, φ)
     end
     return y, clenshaw_exp_sums_back
 end
+
+# The real series Σ_k c_k cos(k θ_j) at many points (CosDensity, #123), the points L at a time as above. A real series has
+# one chain of FMAs per point (a complex one two), so L = 8: FMA latency × FMAs per cycle ≈ 8 chains (D-020). Vectors of
+# IEEE floats only; other number types one point at a time.
+clenshaw_cos_sums(coefficients, θ) = map(θ_j -> clenshaw_cos_sum(coefficients, θ_j), θ)
+clenshaw_cos_lanes(::Type) = 8
+clenshaw_cos_sums(c::Vector{T}, θ::Vector{T}) where {T <: Base.IEEEFloat} = clenshaw_cos_sums(c, θ, Val(clenshaw_cos_lanes(T)))
+function clenshaw_cos_sums(c::Vector{T}, θ::Vector{T}, ::Val{L}) where {T <: Base.IEEEFloat, L}
+    out = similar(θ)
+    j = clenshaw_cos_blocks!(out, c, θ, 1, Val(L))
+    # the points left over, four at a time before one at a time (101 points: 12 × 8 + 4 + 1)
+    if L > 4
+        j = clenshaw_cos_blocks!(out, c, θ, j, Val(4))
+    end
+    @inbounds for l = j:lastindex(θ)
+        out[l] = clenshaw_cos_sum(c, θ[l])
+    end
+    return out
+end
+# The points from j on, L at a time while L of them are left; returns the first point not written.
+function clenshaw_cos_blocks!(out, c, θ, j, ::Val{L}) where {L}
+    n = lastindex(θ)
+    @inbounds while L > 1 && j + L - 1 <= n
+        # a binding of its own: a closure over j, which the loop reassigns, would box it
+        j0 = j
+        lanes = ntuple(l -> clenshaw_lane_setup(θ[j0+l-1]), Val(L))
+        plain = map(first, lanes)
+        if all(plain)
+            r = clenshaw_cos_plain_lanes(c, lanes)
+            for l = 1:L
+                out[j0+l-1] = r[l]
+            end
+        elseif !any(plain)
+            r = clenshaw_cos_reinsch_lanes(c, lanes)
+            for l = 1:L
+                out[j0+l-1] = r[l]
+            end
+        else
+            for l = j0:(j0+L-1)
+                out[l] = clenshaw_cos_sum(c, θ[l])
+            end
+        end
+        j += L
+    end
+    return j
+end
+function clenshaw_cos_plain_lanes(c::Vector{T}, lanes::NTuple{L}) where {T, L}
+    cc = map(x -> x[3], lanes)
+    t = map(x -> 2 * x, cc)
+    b_1 = b_2 = ntuple(_ -> zero(T), Val(L))
+    @inbounds for k = lastindex(c):-1:(firstindex(c)+1)
+        c_k = c[k]
+        b_1, b_2 = map((t_, b1, b2) -> @muladd(t_ * b1 + (c_k - b2)), t, b_1, b_2), b_1
+    end
+    return map((c_, b1, b2) -> @muladd(first(c) + c_ * b1 - b2), cc, b_1, b_2)
+end
+function clenshaw_cos_reinsch_lanes(c::Vector{T}, lanes::NTuple{L}) where {T, L}
+    σ, g = map(x -> x[4], lanes), map(x -> x[5], lanes)
+    γ = map(x -> -2 * x, g)
+    b = d = ntuple(_ -> zero(T), Val(L))
+    @inbounds for k = lastindex(c):-1:(firstindex(c)+1)
+        c_k = c[k]
+        d = map((γ_, b_, σ_, d_) -> @muladd(c_k + γ_ * b_ + σ_ * d_), γ, b, σ, d)
+        b = map((d_, σ_, b_) -> @muladd(d_ + σ_ * b_), d, σ, b)
+    end
+    return map((γ_, b_, σ_, d_, g_) -> @muladd(first(c) + γ_ * b_ + σ_ * d_ + g_ * b_), γ, b, σ, d, g)
+end
+# Reverse rules: the per-point kernel clenshaw_cos_sum_pullback!, adding into the cotangent of the coefficients.
+function clenshaw_cos_sums_pullback!(c̄, θ̄, c, θ, ȳ)
+    for j in eachindex(θ)
+        θ̄[j] += clenshaw_cos_sum_pullback!(c̄, c, θ[j], ȳ[j], Val(true))
+    end
+    return nothing
+end
+function ChainRulesCore.rrule(::typeof(clenshaw_cos_sums), c, θ)
+    y = clenshaw_cos_sums(c, θ)
+    function clenshaw_cos_sums_back(ȳ_)
+        ȳ = ChainRulesCore.unthunk(ȳ_)
+        T = float(promote_type(eltype(c), eltype(θ), eltype(ȳ)))
+        c̄, θ̄ = zeros(T, length(c)), zeros(T, length(θ))
+        clenshaw_cos_sums_pullback!(c̄, θ̄, c, θ, ȳ)
+        return ChainRulesCore.NoTangent(), c̄, θ̄
+    end
+    return y, clenshaw_cos_sums_back
+end
