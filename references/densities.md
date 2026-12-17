@@ -25,7 +25,7 @@ Gives a `CosDensity` on the range of COS: `density_value` is a Clenshaw recurren
 `density_array` broadcasts and a reduction only, with the coefficients as broadcast arguments (GPU), and in
 `SerialMode` the recurrence at the nodes, which `density_values` of a CPU density at an `Array` uses too
 (`CosDensity{<:Array}`: 7-10 times faster than the N×K broadcast at 1000 points). At an `Array` of IEEE floats the points
-run eight at a time through `clenshaw_cos_sums` (`density_array_points`, #123, D-020): Heston density 2x faster at
+run eight at a time (the ones left over four at a time) through `clenshaw_cos_sums` (`density_array_points`, #123, D-020): Heston density 2x faster at
 101 points, 3x at 1001; other number types one point at a time (`map`).
 
 As a pricer (#106, every mode), the Simpson sums of the density times the put payoff are in closed form

@@ -129,8 +129,19 @@ clenshaw_cos_lanes(::Type) = 8
 clenshaw_cos_sums(c::Vector{T}, θ::Vector{T}) where {T <: Base.IEEEFloat} = clenshaw_cos_sums(c, θ, Val(clenshaw_cos_lanes(T)))
 function clenshaw_cos_sums(c::Vector{T}, θ::Vector{T}, ::Val{L}) where {T <: Base.IEEEFloat, L}
     out = similar(θ)
-    n = length(θ)
-    j = 1
+    j = clenshaw_cos_blocks!(out, c, θ, 1, Val(L))
+    # the points left over, four at a time before one at a time (101 points: 12 × 8 + 4 + 1)
+    if L > 4
+        j = clenshaw_cos_blocks!(out, c, θ, j, Val(4))
+    end
+    @inbounds for l = j:lastindex(θ)
+        out[l] = clenshaw_cos_sum(c, θ[l])
+    end
+    return out
+end
+# The points from j on, L at a time while L of them are left; returns the first point not written.
+function clenshaw_cos_blocks!(out, c, θ, j, ::Val{L}) where {L}
+    n = lastindex(θ)
     @inbounds while L > 1 && j + L - 1 <= n
         # a binding of its own: a closure over j, which the loop reassigns, would box it
         j0 = j
@@ -153,10 +164,7 @@ function clenshaw_cos_sums(c::Vector{T}, θ::Vector{T}, ::Val{L}) where {T <: Ba
         end
         j += L
     end
-    @inbounds for l = j:n
-        out[l] = clenshaw_cos_sum(c, θ[l])
-    end
-    return out
+    return j
 end
 function clenshaw_cos_plain_lanes(c::Vector{T}, lanes::NTuple{L}) where {T, L}
     cc = map(x -> x[3], lanes)

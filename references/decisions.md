@@ -266,6 +266,8 @@ were set at the same time.
   (`ubuntu-latest`): 101 points 1 lane 15.1/18.0, 4 lanes 6.3/7.6, 8 lanes 7.5/8.0, 16 lanes 7.8/8.0; 1001 points
   146/177, 58.5/66.4, 44.3/44.7, 41.3/38.7. Neoverse N2 (`ubuntu-24.04-arm`): 101 points 19.0/21.5, 11.2/11.4,
   11.6/11.4, 12.2/11.3; 1001 points 187/211, 109/104, 89.7/85.6, 91.8/73.0. 8 lanes: 1.3-1.5x over 4 at 1001 points,
-  within 0-19% of 4 at 101 points (101 = 12 × 8 + 5 left one at a time).
+  within 0-19% of 4 at 101 points (101 = 12 × 8 + 5 left one at a time). So the points left over go four at a time
+  before one at a time (user's choice, 8 → 4 → 1): laptop, fresh processes alternated, 101 points 14.5 → 12.9 μs
+  (Float64), 15.1 → 13.5 μs (Float32); 1001 points unchanged (92 μs, 98 μs).
 - **Consequences:** `densities.md`; the Lanes workflow measures the density cases too (`benchmark/lanes.jl`).
 - **Status:** active
