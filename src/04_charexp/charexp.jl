@@ -73,9 +73,8 @@ end
 # same functions, defined in the ForwardDiff extension (stubs here).
 model_parameters(m::FinancialMonteCarlo.HestonProcess) = (m.σ, m.σ₀, m.λ, m.κ, m.ρ, m.θ)
 model_parameters(m::FinancialMonteCarlo.VarianceGammaProcess) = (m.σ, m.θ, m.κ)
-function exponent_dual_forward end
-function exponent_dual_pullback end
-function exponent_node_cotangent end
+function exponent_param_cotangents end
+function exponent_node_cotangents end
 
 function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess)
     σ = mcProcess.σ

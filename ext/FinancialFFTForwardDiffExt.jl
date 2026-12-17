@@ -41,51 +41,63 @@ function brfft_mod(x::AbstractArray{Complex{ForwardDiff.Dual{Tg, T, N}}}, n::Int
     return to_dual.(ntuple(k -> selectdim(Y, ndims(Y), k), Val(N + 1))...)
 end
 
-# Mixed-mode reverse rules of the vectorised exponents (#125, prototype): the scalar kernel is broadcast once on dual
-# numbers with one partial per field of the model, one for T and one for the node (the exponent is holomorphic in it,
-# so the partial along the real axis is ψ'); the pullback reduces them, p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j), and
-# v̄_j = conj(ψ'_j) ȳ_j. Nothing is taped per node but the duals themselves: N + 1 = P + 3 numbers per complex part.
+# Mixed-mode reverse rules of the vectorised exponents (#125): the forward pass is the plain exponent; the pullback
+# evaluates the scalar kernel again on dual numbers, one partial per field of the model and one for T, inside a lazy
+# reduction p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j): no array of duals is kept between the passes or built in the pullback.
+# The cotangent of the nodes, v̄_j = conj(ψ'_j) ȳ_j (the exponent is holomorphic in the node, so ψ' is its derivative
+# along the real axis), is a separate lazy broadcast on duals with one partial, materialized only where it is used.
 struct ExponentTag end
 @inline function exponent_seed(::Type{D}, x, ::Val{k}) where {D <: ForwardDiff.Dual, k}
     FT = ForwardDiff.valtype(D)
     N = ForwardDiff.npartials(D)
     return D(x, ForwardDiff.Partials(ntuple(j -> FT(j == k), Val(N))))
 end
-@inline function exponent_node_seed(::Type{D}, z) where {D <: ForwardDiff.Dual}
-    N = ForwardDiff.npartials(D)
-    return complex(exponent_seed(D, real(z), Val(N)), D(imag(z)))
-end
-@inline dual_value(d::Complex{<:ForwardDiff.Dual}) = complex(ForwardDiff.value(real(d)), ForwardDiff.value(imag(d)))
 # Σ_j real(conj(ȳ_j) ψ_j) as a dual: its partials are the cotangents of the parameters and T.
 @inline @muladd exponent_contribution(d, ȳ) = real(ȳ) * real(d) + imag(ȳ) * imag(d)
-@inline function FinancialFFT.exponent_node_cotangent(d::Complex{<:ForwardDiff.Dual{Tg, FT, N}}, ȳ) where {Tg, FT, N}
-    return conj(complex(ForwardDiff.partials(real(d), N), ForwardDiff.partials(imag(d), N))) * ȳ
+# The kernel at node z with the dual constants: an isbits callable, captured by the lazy broadcasts (CPU and GPU)
+struct ExponentContribution{K, C, D}
+    kernel::K
+    constants::C
+    dT::D
 end
-function FinancialFFT.exponent_dual_forward(imv::AbstractArray, model::M, T::FT) where {M, FT <: IEEEFloat}
+@inline (e::ExponentContribution)(z, ȳ) = exponent_contribution(e.kernel(z, e.constants..., e.dT), ȳ)
+struct NodeCotangent{K, C, T}
+    kernel::K
+    constants::C
+    T::T
+end
+@inline function (e::NodeCotangent)(z, ȳ)
+    FT = typeof(e.T)
+    D = ForwardDiff.Dual{ExponentTag, FT, 1}
+    d = e.kernel(complex(D(real(z), ForwardDiff.Partials((one(FT),))), D(imag(z))), e.constants..., e.T)
+    return conj(complex(ForwardDiff.partials(real(d), 1), ForwardDiff.partials(imag(d), 1))) * ȳ
+end
+# The cotangents of the fields (a tuple) and of T: one fused reduction over the nodes.
+function FinancialFFT.exponent_param_cotangents(imv::AbstractArray, model::M, T::FT, ȳ) where {M, FT <: IEEEFloat}
     params = FinancialFFT.model_parameters(model)
     P = length(params)
-    D = ForwardDiff.Dual{ExponentTag, FT, P + 2}
+    D = ForwardDiff.Dual{ExponentTag, FT, P + 1}
     dparams = ntuple(k -> exponent_seed(D, FT(params[k]), Val(k)), Val(P))
     dT = exponent_seed(D, T, Val(P + 1))
-    constants = FinancialFFT.exponent_constants(M, dparams...)
-    Dψ = FinancialFFT.exponent_kernel(M).(exponent_node_seed.(D, imv), constants..., dT)
-    return dual_value.(Dψ), Dψ
-end
-# The cotangents of the fields (a tuple) and of T.
-function FinancialFFT.exponent_dual_pullback(Dψ::AbstractArray{<:Complex{<:ForwardDiff.Dual{Tg, FT, N}}}, ȳ) where {Tg, FT, N}
-    total = sum(Broadcast.instantiate(Broadcast.broadcasted(exponent_contribution, Dψ, ȳ)))
+    term = ExponentContribution(FinancialFFT.exponent_kernel(M), FinancialFFT.exponent_constants(M, dparams...), dT)
+    total = sum(Broadcast.instantiate(Broadcast.broadcasted(term, imv, ȳ)))
     p̄ = ForwardDiff.partials(total).values
-    return ntuple(k -> p̄[k], Val(N - 2)), p̄[N-1]
+    return ntuple(k -> p̄[k], Val(P)), p̄[P+1]
+end
+# The cotangent of the nodes, lazy (a Broadcasted): materialize it, or add it in place into a tangent.
+function FinancialFFT.exponent_node_cotangents(imv::AbstractArray, model::M, T::FT, ȳ) where {M, FT <: IEEEFloat}
+    constants = FinancialFFT.exponent_constants(M, map(FT, FinancialFFT.model_parameters(model))...)
+    return Broadcast.broadcasted(NodeCotangent(FinancialFFT.exponent_kernel(M), constants, T), imv, ȳ)
 end
 for M in (FinancialMonteCarlo.HestonProcess{FT, FT, FT, FT, FT, FT, FT} where {FT}, FinancialMonteCarlo.VarianceGammaProcess{FT, FT, FT, FT} where {FT})
     @eval function ChainRulesCore.rrule(::RuleConfig{>:HasReverseMode}, ::typeof(FinancialFFT.characteristic_exponent_vi), v::AbstractArray{<:Union{FT, Complex{FT}}}, model::$(M){FT}, T::FT) where {FT <: IEEEFloat}
-        y, Dψ = FinancialFFT.exponent_dual_forward(v, model, T)
+        y = FinancialFFT.characteristic_exponent_vi(v, model, T)
         project_v = ProjectTo(v)
         function characteristic_exponent_vi_dual_pullback(ȳ_)
             ȳ = unthunk(ȳ_)
             ȳ isa AbstractZero && return NoTangent(), ZeroTangent(), ZeroTangent(), ZeroTangent()
-            p̄, T̄ = FinancialFFT.exponent_dual_pullback(Dψ, ȳ)
-            v̄ = @thunk project_v(FinancialFFT.exponent_node_cotangent.(Dψ, ȳ))
+            p̄, T̄ = FinancialFFT.exponent_param_cotangents(v, model, T, ȳ)
+            v̄ = @thunk project_v(Base.materialize(FinancialFFT.exponent_node_cotangents(v, model, T, ȳ)))
             model̄ = Tangent{typeof(model)}(; NamedTuple{fieldnames(typeof(model))}(p̄)...)
             return NoTangent(), v̄, model̄, T̄
         end

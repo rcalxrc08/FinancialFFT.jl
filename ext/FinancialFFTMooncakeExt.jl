@@ -121,24 +121,26 @@ function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.clenshaw_cos_sum)}, coeff
     return zero_fcodual(y), clenshaw_cos_sum_pullback!!
 end
 
-# The vectorised exponents of Heston and VG in reverse mode (#125, prototype): one broadcast of the scalar kernel on
-# ForwardDiff duals, one partial per field, T and the node (FinancialFFT.exponent_dual_forward, defined by the ForwardDiff
-# extension, which must be loaded), and a reduction for the pullback. A lazy argument is materialized first (the
+# The vectorised exponents of Heston and VG in reverse mode (#125, prototype): the forward pass is the plain exponent; the pullback
+# a fused reduction of the kernel on ForwardDiff duals (FinancialFFT.exponent_param_cotangents, defined by the ForwardDiff
+# extension, which must be loaded) and an in-place fused broadcast for the nodes: nothing is kept between the passes. A lazy argument is materialized first (the
 # overlay is seen by Mooncake only), so that the primitive sees an array.
 const DualRuleModel{T} = Union{FinancialMonteCarlo.HestonProcess{T, T, T, T, T, T, T}, FinancialMonteCarlo.VarianceGammaProcess{T, T, T, T}}
 Mooncake.@mooncake_overlay FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted, model::FinancialMonteCarlo.HestonProcess, T) = FinancialFFT.characteristic_exponent_vi(Base.materialize(imv), model, T)
 Mooncake.@mooncake_overlay FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted, model::FinancialMonteCarlo.VarianceGammaProcess, T) = FinancialFFT.characteristic_exponent_vi(Base.materialize(imv), model, T)
 Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.characteristic_exponent_vi), Vector{V}, M, T} where {T <: IEEEFloat, V <: Union{T, Complex{T}}, M <: DualRuleModel{T}}
 function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.characteristic_exponent_vi)}, v::CoDual{Vector{V}}, model::CoDual{M}, T::CoDual{FT}) where {FT <: IEEEFloat, V <: Union{FT, Complex{FT}}, M <: DualRuleModel{FT}}
-    y, Dψ = FinancialFFT.exponent_dual_forward(primal(v), primal(model), primal(T))
+    vp, mp, Tp = primal(v), primal(model), primal(T)
+    y = FinancialFFT.characteristic_exponent_vi(vp, mp, Tp)
     ȳ = zero(y)
     v̄ = tangent(v)
     function characteristic_exponent_vi_pullback!!(::NoRData)
-        p̄, T̄ = FinancialFFT.exponent_dual_pullback(Dψ, ȳ)
+        p̄, T̄ = FinancialFFT.exponent_param_cotangents(vp, mp, Tp, ȳ)
+        # in place, fused: no array of the node cotangents
         if V <: Complex
-            v̄ .+= FinancialFFT.exponent_node_cotangent.(Dψ, ȳ)
+            v̄ .+= FinancialFFT.exponent_node_cotangents(vp, mp, Tp, ȳ)
         else
-            v̄ .+= real.(FinancialFFT.exponent_node_cotangent.(Dψ, ȳ))
+            v̄ .+= real.(FinancialFFT.exponent_node_cotangents(vp, mp, Tp, ȳ))
         end
         return NoRData(), NoRData(), Mooncake.RData(NamedTuple{fieldnames(M)}(p̄)), T̄
     end
