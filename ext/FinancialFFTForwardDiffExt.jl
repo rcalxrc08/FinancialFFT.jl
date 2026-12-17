@@ -75,7 +75,7 @@ end
 function FinancialFFT.exponent_dual_pullback(Dψ::AbstractArray{<:Complex{<:ForwardDiff.Dual{Tg, FT, N}}}, ȳ) where {Tg, FT, N}
     total = sum(Broadcast.instantiate(Broadcast.broadcasted(exponent_contribution, Dψ, ȳ)))
     p̄ = ForwardDiff.partials(total).values
-    return ntuple(k -> p̄[k], Val(N - 2)), p̄[N - 1]
+    return ntuple(k -> p̄[k], Val(N - 2)), p̄[N-1]
 end
 for M in (FinancialMonteCarlo.HestonProcess{FT, FT, FT, FT, FT, FT, FT} where {FT}, FinancialMonteCarlo.VarianceGammaProcess{FT, FT, FT, FT} where {FT})
     @eval function ChainRulesCore.rrule(::RuleConfig{>:HasReverseMode}, ::typeof(FinancialFFT.characteristic_exponent_vi), v::AbstractArray{<:Union{FT, Complex{FT}}}, model::$(M){FT}, T::FT) where {FT <: IEEEFloat}

@@ -18,8 +18,23 @@ _Working note of the branch `claude/issue-125-prototype`. Goal: measure, not mer
   the 9 × 12 losses (Heston/VG × Lewis/COS) Zygote, Mooncake, Enzyme reverse ≤ 7.4e-15. `hit.jl`: the rule runs once
   per gradient under Zygote and Mooncake.
 
-## In progress
+## Measured (2026-12-17, Julia 1.12.7, 4-core cloud VM, `benchmark/issue125/bench.jl`)
 
-- `benchmark/issue125/bench.jl`: master vs branch, fresh processes, 2 each alternating (first run started 16:30 UTC).
-- Optional: an `EnzymeRules` rule (Enzyme reverse does not see the ChainRules/Mooncake rules: its column is a control).
-- Then: table as a comment on #125 (no PR).
+Minimum of 4 fresh processes per version, alternating master / branch; raw lines in
+`benchmark/issue125/bench_2026-12-17.log`. Ratio = branch / master.
+
+| Loss (9 × 12) | Zygote | Mooncake | Enzyme reverse (control) |
+|:--|:--|:--|:--|
+| Heston Lewis | 14.57 → 12.93 ms (0.89), 33.8 → 15.8 MiB | 15.89 → 12.01 ms (0.76), 3.6 → 6.6 MiB | 8.70 → 10.48 (1.20, noise) |
+| Heston Cos | 10.04 → 8.40 ms (0.84), 19.5 → 10.1 MiB | 9.29 → 7.54 ms (0.81), 2.2 → 3.8 MiB | 4.92 → 4.81 (0.98) |
+| VG Lewis | 8.32 → 8.15 ms (0.98) | 5.67 → 6.56 ms (1.16) | 5.65 → 7.78 (1.38, noise) |
+| VG Cos | 5.29 → 5.52 ms (1.04) | 4.14 → 4.28 ms (1.03) | 3.53 → 3.95 (1.12) |
+
+Enzyme does not use either rule; its timings ranged 5.6-19.7 ms per process on the same case (VG Lewis). Worth it
+for Heston (Zygote and Mooncake), not for VG.
+
+## Open
+
+- An `EnzymeRules` rule: Enzyme sees the lazy argument (`Broadcasted`) in the Lewis and COS pricers, so the rule must
+  either materialise it (one array on every path) or push `v̄` through it.
+- Lanes workflow (x64, Arm), GPU, nested duals (the rule only takes IEEE floats; other types keep the `master` paths).
