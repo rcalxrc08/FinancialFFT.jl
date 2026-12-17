@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-13
+the index an agent reads first._ Updated: 2026-12-17
 
 ## Current focus
+
+0.10.8 (2026-12-17, LocalRegistry): the CPU Clenshaw sums several inputs per loop (#118, #120, #123) and fewer arrays
+per price (#111); details under Active work and in `NEWS.md`.
 
 0.10.6 (2026-12-13, LocalRegistry): #64 and `CosMethod(N; tail)` (PRs #115 and #116; D-016): the COS range keeps its
 derivatives, `FinancialFFT.cos_fixed_method` for FinancialCalibrator.jl#55 (its PR #67 waits for this release). Checked
@@ -36,12 +39,10 @@ VibratoMonteCarlo and FinancialCalibrator take it. On `master` since, for the ne
 
 ## Active work
 
-#118 (PR #119), #111 (PR #121) and #120 (PR #122, ec85657) merged, unreleased: Clenshaw sums of CPU smiles four
-strikes per loop (D-017), fewer arrays per price (D-018), 4 lanes on every CPU (D-019). #123 (branch
-`issue-123-density-lanes`, PR #124): CosDensity at many points, eight points per loop (D-020).
-None on a branch: `master` is released (0.10.7: Mooncake reverse rules of the CPU Clenshaw sums, #111 item 1, PR #117).
-#111 item 2 (allocations of the pricers) measured, not started: GC 6-10% of a loss, half of the Heston bytes in the
-vectorised exponent (numbers in the issue).
+None on a branch: `master` is released (0.10.8, 2026-12-17): Clenshaw sums of CPU smiles four strikes per loop (#118,
+D-017), fewer arrays per price (#111 item 2, D-018), 4 lanes on every CPU (#120, D-019), CosDensity at many points eight
+at a time, the rest four at a time (#123, D-020). GPU suite 360/360 (MX150) on the merged head. Lane counts are
+measured on the runners with `.github/workflows/Lanes.yml` (label `lanes` on a PR).
 
 ## Known issues
 

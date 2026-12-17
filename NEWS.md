@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.10.8 (2026-12-17)
 
 - Fewer arrays per price (#111, D-018): the maturity inside the Lévy exponent broadcasts, one copy of the Lewis nodes,
   the quadrature weights in the Lewis coefficients, Heston's exponent as one fused broadcast (Zygote keeps the steps).

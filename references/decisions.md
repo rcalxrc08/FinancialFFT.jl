@@ -269,5 +269,7 @@ were set at the same time.
   within 0-19% of 4 at 101 points (101 = 12 × 8 + 5 left one at a time). So the points left over go four at a time
   before one at a time (user's choice, 8 → 4 → 1): laptop, fresh processes alternated, 101 points 14.5 → 12.9 μs
   (Float64), 15.1 → 13.5 μs (Float32); 1001 points unchanged (92 μs, 98 μs).
+  Lanes workflow after the change, 101 points, 8 against 4 lanes (μs, Float64/Float32): Zen 4 8.1/8.6 against 7.7/9.4,
+  Neoverse N2 10.8/10.9 against 11.3/11.4.
 - **Consequences:** `densities.md`; the Lanes workflow measures the density cases too (`benchmark/lanes.jl`).
 - **Status:** active
