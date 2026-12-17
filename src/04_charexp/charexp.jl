@@ -67,6 +67,16 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProce
     return val_
 end
 
+# Mixed-mode reverse rules (#125, prototype): the fields of a model, in their order, are the parameters of its
+# exponent; the ForwardDiff extension evaluates `exponent_kernel(M)` once on dual numbers with one partial per field, one
+# for T and one for the node, and its pullback is p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j). The Mooncake extension calls the
+# same functions, defined in the ForwardDiff extension (stubs here).
+model_parameters(m::FinancialMonteCarlo.HestonProcess) = (m.σ, m.σ₀, m.λ, m.κ, m.ρ, m.θ)
+model_parameters(m::FinancialMonteCarlo.VarianceGammaProcess) = (m.σ, m.θ, m.κ)
+function exponent_dual_forward end
+function exponent_dual_pullback end
+function exponent_node_cotangent end
+
 function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess)
     σ = mcProcess.σ
     θ = mcProcess.θ
@@ -77,15 +87,13 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceG
 
     return val_
 end
+# The vectorised VG exponent: one broadcast of a scalar kernel on constants computed once from the fields, the form of
+# the dual-number reverse rule (#125, ForwardDiff extension), which evaluates the same kernel on dual numbers.
+exponent_constants(::Type{<:FinancialMonteCarlo.VarianceGammaProcess}, σ, θ, κ) = (σ^2 * κ / 2, θ * κ, inv(κ))
+@inline @muladd variance_gamma_exponent(imv, adj_σ, adj_θ, inv_κ, T) = (-inv_κ * log(1 - imv * (imv * adj_σ + adj_θ))) * T
+exponent_kernel(::Type{<:FinancialMonteCarlo.VarianceGammaProcess}) = variance_gamma_exponent
 function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess, T = true)
-    σ = mcProcess.σ
-    θ = mcProcess.θ
-    κ = mcProcess.κ
-    adj_σ = σ^2 * κ / 2
-    adj_θ = θ * κ
-    val_ = @. (-inv(κ) * log(1 - imv * (imv * adj_σ + adj_θ))) * T
-
-    return val_
+    return variance_gamma_exponent.(imv, exponent_constants(typeof(mcProcess), model_parameters(mcProcess)...)..., T)
 end
 
 function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.NormalInverseGaussianProcess)
@@ -135,6 +143,12 @@ end
     return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
 end
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent(imv, heston_constants(mcProcess)..., T)
+# The same constants from the fields (σ, σ₀, λ, κ, ρ, θ), for the dual-number rule (#125).
+function exponent_constants(::Type{<:FinancialMonteCarlo.HestonProcess}, σ, σ₀, λ, κ, ρ, θ)
+    σ² = σ^2
+    return κ + λ, ρ * σ, σ², κ * θ / σ², σ₀^2
+end
+exponent_kernel(::Type{<:FinancialMonteCarlo.HestonProcess}) = heston_exponent
 # γ is imaginary for a large real imv, the exponent is still real as long as E[exp(imv * X_T)] is finite.
 function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.HestonProcess, T)
     val_ = real_mod(characteristic_exponent_i(complex(imv), mcProcess, T))
