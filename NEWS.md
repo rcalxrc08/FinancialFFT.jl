@@ -1,5 +1,9 @@
 # FinancialFFT.jl release notes
 
+## 0.10.9 (2026-12-17)
+
+- Compat FinancialMonteCarlo 0.12 (its `get_parameters` returns a NamedTuple; not used here).
+
 ## 0.10.8 (2026-12-17)
 
 - Fewer arrays per price (#111, D-018): the maturity inside the Lévy exponent broadcasts, one copy of the Lewis nodes,
