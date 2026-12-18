@@ -14,7 +14,7 @@ _How to run, test, benchmark, document and release._ (Layer 3 reference.)
 ## Commands
 
 ```julia
-] test FinancialFFT                      # full suite (what CI runs, Julia 1.11 / 1.12)
+] test FinancialFFT                      # full suite (what CI runs, Julia LTS and latest)
 julia --project=. -e 'using Pkg; Pkg.test()'
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["extrema_computation", "multiple_options"])'  # selected suites
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["gpu"])'  # GPU suite, needs a CUDA GPU (not in SUITES, not run by CI)
@@ -26,7 +26,7 @@ julia -e 'using JuliaFormatter; format(".")'   # .JuliaFormatter.toml (margin=12
 
 ## CI
 
-`CI.yml`: Julia 1.11 and 1.12, ubuntu. `Benchmark.yml` compares a pull request with its base, reports master alone on
+`CI.yml`: Julia `lts` (1.10, the lowest supported) and `1` (the latest release), ubuntu. `Benchmark.yml` compares a pull request with its base, reports master alone on
 push, and compares with any ref on demand: `gh workflow run Benchmark.yml --ref master -f base=v0.5.0` (results in the
 job summary and the `benchmarks` artifact). `DeployPage.yml` (docs), `TagBot.yml`, `CompatHelper.yml`. CI uses the
 custom registry `rcalxrc08/LocalRegistry` for `PatternVectors`, a dependency registered only there (FinancialMonteCarlo
