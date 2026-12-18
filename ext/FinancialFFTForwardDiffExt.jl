@@ -2,12 +2,7 @@ module FinancialFFTForwardDiffExt
 
 using FinancialFFT, ForwardDiff, FFTW
 using MuladdMacro: @muladd
-import FinancialFFT: v_value_mod, brfft_mod
-
-# Nested duals (Hessians): the value is the one of the innermost dual.
-function v_value_mod(s::ForwardDiff.Dual)
-    return v_value_mod(s.value)
-end
+import FinancialFFT: brfft_mod
 
 dual_component(x, k) = k == 0 ? ForwardDiff.value(x) : ForwardDiff.partials(x, k)
 # Index of the component along a new last dimension.
