@@ -29,6 +29,7 @@ FinancialFFTCUDAExt = "CUDA"
 FinancialFFTDualNumbersExt = "DualNumbers"
 FinancialFFTEnzymeCoreExt = "EnzymeCore"
 FinancialFFTForwardDiffExt = "ForwardDiff"
+FinancialFFTForwardDiffMooncakeExt = ["ForwardDiff", "Mooncake"]
 FinancialFFTHyperDualNumbersExt = "HyperDualNumbers"
 FinancialFFTMooncakeExt = "Mooncake"
 FinancialFFTReverseDiffExt = "ReverseDiff"

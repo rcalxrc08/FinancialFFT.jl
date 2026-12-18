@@ -67,10 +67,10 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProce
     return val_
 end
 
-# Mixed-mode reverse rules (#125, prototype): the fields of a model, in their order, are the parameters of its
-# exponent; the ForwardDiff extension evaluates `exponent_kernel(M)` once on dual numbers with one partial per field, one
-# for T and one for the node, and its pullback is p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j). The Mooncake extension calls the
-# same functions, defined in the ForwardDiff extension (stubs here).
+# Mixed-mode reverse rules (#125, D-022): the fields of a model, in their order, are the parameters of its exponent;
+# the ForwardDiff extension evaluates `exponent_kernel(M)` once on dual numbers with one partial per field, one for T
+# and one for the node, and its pullback is p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j). The ForwardDiff-Mooncake extension
+# calls the same functions (stubs here, methods in the ForwardDiff extension).
 model_parameters(m::FinancialMonteCarlo.HestonProcess) = (m.σ, m.σ₀, m.λ, m.κ, m.ρ, m.θ)
 model_parameters(m::FinancialMonteCarlo.VarianceGammaProcess) = (m.σ, m.θ, m.κ)
 function exponent_dual_forward end

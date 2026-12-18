@@ -56,6 +56,7 @@ function FinancialFFT.clenshaw_exp_sums_parts(c_re::Vector{D}, c_im::Vector{D}, 
     S = map(t -> FinancialFFT.clenshaw_exp_sum(e_re, e_im, ForwardDiff.value(t)), θ)
     chain(s, t) = ForwardDiff.Dual{Tg}(ForwardDiff.value(s), ntuple(j -> @muladd(ForwardDiff.partials(t, j) * ForwardDiff.partials(s, N + 1) + ForwardDiff.partials(s, j)), Val(N)))
     return chain.(first.(S), θ), chain.(last.(S), θ)
+end
 
 # Mixed-mode reverse rules of the vectorised exponents (#125): the scalar kernel is broadcast once on dual
 # numbers with one partial per field of the model, one for T and one for the node (the exponent is holomorphic in it,
