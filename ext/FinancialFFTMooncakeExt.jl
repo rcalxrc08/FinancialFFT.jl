@@ -4,32 +4,12 @@ using FinancialFFT, Mooncake, FFTW
 using Mooncake: CoDual, Dual, NoRData, DefaultCtx, ForwardMode, ReverseMode, primal, tangent, zero_fcodual
 using Base: IEEEFloat
 
-# Mooncake cannot differentiate through the FFTW plan (a foreigncall), so fft is a primitive.
-# fft is linear, so the tangent is the fft of the tangent and the adjoint is the unnormalized inverse transform.
+# Mooncake cannot differentiate through the FFTW plan (a foreigncall), so brfft_mod is a primitive.
 # DenseVector: CPU arrays and CuArrays alike (#63), whose plans come from cuFFT through the same AbstractFFTs calls;
 # without the rule Mooncake tries to differentiate cuFFT's plan creation, a try/catch it does not support.
 const ComplexVector = DenseVector{<:Complex{<:IEEEFloat}}
 
-Mooncake.@is_primitive DefaultCtx ForwardMode Tuple{typeof(fft), ComplexVector}
-function Mooncake.frule!!(::Dual{typeof(fft)}, x::Dual{<:ComplexVector})
-    # one plan for the two transforms
-    plan = plan_fft(primal(x))
-    return Dual(plan * primal(x), plan * tangent(x))
-end
-
-Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(fft), ComplexVector}
-function Mooncake.rrule!!(::CoDual{typeof(fft)}, x::CoDual{<:ComplexVector})
-    y = fft(primal(x))
-    dy = zero(y)
-    dx = tangent(x)
-    function fft_pullback!!(::NoRData)
-        dx .+= bfft(dy)
-        return NoRData(), NoRData()
-    end
-    return CoDual(y, dy), fft_pullback!!
-end
-
-# brfft_mod as well: the tangent is brfft of the tangent, the adjoint brfft_adjoint (the output is real).
+# brfft_mod is linear: the tangent is brfft of the tangent, the adjoint brfft_adjoint (the output is real).
 Mooncake.@is_primitive DefaultCtx ForwardMode Tuple{typeof(FinancialFFT.brfft_mod), ComplexVector, Int}
 function Mooncake.frule!!(::Dual{typeof(FinancialFFT.brfft_mod)}, x::Dual{<:ComplexVector}, n::Dual{Int})
     plan = plan_brfft(primal(x), primal(n))

@@ -107,18 +107,6 @@ function linear_reverse!(config, dys, x, adjoint)
     return nothing
 end
 
-# fft: the adjoint is the unnormalized inverse transform.
-function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(fft)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector})
-    return linear_forward(config, x, plan_fft(x.val))
-end
-function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(fft)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector})
-    return linear_augmented_primal(config, x, fft)
-end
-function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(fft)}, ::Type{<:Annotation}, dys, x::Annotation{<:ComplexVector})
-    linear_reverse!(config, dys, x, bfft)
-    return (nothing,)
-end
-
 # brfft_mod (the FFT density): the output is real, and the adjoint is brfft_adjoint, an rfft with weights 1, 2, …, 2, 1.
 function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector}, n::Const{Int})
     return linear_forward(config, x, plan_brfft(x.val, n.val))

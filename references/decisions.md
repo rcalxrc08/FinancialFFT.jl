@@ -42,7 +42,7 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
 
 - **Decision:** FFTA (not GenericFFT.jl, not the own radix-2) for BigFloat, Float16, DoubleFloats.
 - **Why:** faster `brfft`, errors of 1-3 eps against 3-27; 1.3-3.6 times faster than the radix-2 it replaced.
-- **Consequences:** `InPlaceFFTPlan`; `fft_utils.md`.
+- **Consequences:** `InPlaceFFTPlan` (removed 2026-12-18 with the dead complex `fft` support); `fft_utils.md`.
 - **Status:** active
 
 ## D-007 (#62) Enzyme through EnzymeCore only

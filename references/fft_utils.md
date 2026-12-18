@@ -14,15 +14,13 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   transform several components (DualNumbers, HyperDualNumbers, TaylorSeries) share one `plan_brfft` (FFTW's or FFTA's;
   TaylorSeries writes into one output buffer with `mul_mod!`, FFTW's `mul!` or a copy for FFTA, which has no `mul!` for
   real transforms, and reuses one input buffer), the forward rules of Mooncake one plan for primal and tangent, and
-  ReverseDiff keeps its plans (`fft`/`bfft`, `brfft`/`rfft`) in the cache of the tape instruction, reused by a compiled
+  ReverseDiff keeps its plans (`brfft`/`rfft`) in the cache of the tape instruction, reused by a compiled
   tape; a single transform per call (Zygote, Mooncake's reverse rules, ForwardDiff's batch) has nothing to reuse. The
   ReverseDiff `brfft_mod` returns its `TrackedArray`, not a vector of tracked reals: the broadcasts after it are one
   instruction each (ReverseDiff 52-64% faster).
-- The `fft` overloads of the AD back-ends take vectors: every FFT is of a vector.
-- FFTA has no in-place plans: the `fft!` of the DualNumbers, HyperDualNumbers, ForwardDiff and TaylorSeries extensions
-  call `plan_fft_mod!`/`fft_mod!`, FFTW's `plan_fft!` (CUFFT's on the device) for ComplexF32/ComplexF64 and FFTA's
-  out-of-place plan copied into the argument (`InPlaceFFTPlan`) for other floats, so every back-end differentiates the
-  Carr-Madan methods in BigFloat too (suite `types`).
+- The only transform of the pricers and densities is `brfft_mod` (the Carr-Madan methods since #43, the FFT density
+  since #44); its overloads take vectors. The complex `fft`/`fft!` overloads of the AD extensions, `plan_fft_mod!`,
+  `fft_mod!` and `InPlaceFFTPlan` were dead after #43 and were removed (2026-12-18; codecov showed them uncovered).
 
 ## Floating-point types (suite `types`)
 
@@ -37,7 +35,7 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   on any length; FFTW's methods are more specific, so Float32/Float64 stay on FFTW and `CuArray`s on CUFFT. FFTA was
   chosen over GenericFFT.jl (actively maintained, faster `brfft`, errors of 1-3 eps against 3-27): against the radix-2
   FFT it replaced, `fft` 1.3-2.5 times and `brfft` 1.7-3.6 times faster on Float16, Double64, BigFloat (2^10, 2^14).
-  AD element types still reach the `fft`/`brfft_mod` overloads of the extensions.
+  AD element types still reach the `brfft_mod` overloads of the extensions.
 
 ## Clenshaw recurrence
 
