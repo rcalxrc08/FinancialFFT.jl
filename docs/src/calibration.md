@@ -250,7 +250,7 @@ the second term moves them by about half a percent.
 
 With CUDA.jl loaded, the same code runs on the GPU once the method and the quotes are there: each smile is priced on
 the device (see [GPU](@ref)), the implied volatilities are a broadcast of `blsimpv` over `CuArray`s, and ForwardDiff
-differentiates both, so the Jacobian is a `CuArray` too. Only the ``5 	imes 5`` system of each step comes back to the
+differentiates both, so the Jacobian is a `CuArray` too. Only the ``5 \times 5`` system of each step comes back to the
 CPU, which is what the `Array` in `calibrate` is for:
 
 ```julia

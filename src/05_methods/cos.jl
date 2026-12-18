@@ -143,9 +143,10 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 # CosMethod(ε): the price is P Σ_k c_k cos(…) with P = K e^{-rT} (vanilla) or e^{-rT} (binary) and |c_k| below
 # envelope(u_k) |φ(u_k)| / (b - a), u_k = k π / (b - a), so that Σ_{k > N} ≈ (1/π) ∫_{u_N}^∞ envelope |φ| du, the
 # integral of the Lewis and Carr-Madan bounds (frequency_error_terms, fft_parameters.jl). Two errors, ε / 2 each:
-# - the range: the coefficients use φ, the transform of the whole density, so the mass outside [a, b] enters every term,
-#   weighted by C = Σ_k |payoff_k| / (b - a) (computed with the same envelope); the put payoff is below P there too.
-#   A tail probability ε / (8 P C) per side covers both; never above the 1e-14 of the fixed form.
+# - the range: the series with φ, the transform of the whole density, prices exactly the even 2(b - a)-periodic
+#   extension of the put (its coefficients are absolutely summable), and both lie in [0, P]; so the two classical range
+#   errors together are at most P (P(X < a) + P(X > b)), for any law (#138; a binary also up to an atom at the strike).
+#   A tail probability ε / (4P) per side gives ε / 2; never above the 1e-14 of the fixed form.
 # - the series: the smallest u* whose tail integral is below ε / 2, and N = ceil(u* (b - a) / π).
 # The range of log(S_T / S0) for a tail probability, its union on y = log(S_T / K) over the strikes, and the envelope of
 # the payoff coefficients on it.
@@ -175,16 +176,13 @@ function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
-    log_tail = log(scaled_tolerance(FT, 1e-14))
+    # a constant, as the floor: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes).
+    # The tail no longer depends on the range, so the range is computed once, at the tail it uses (#138).
+    tail = ignore_derivatives_mod(ε / (4 * P))
+    floor_log_tail = log(scaled_tolerance(FT, 1e-14))
+    below_floor = log(tail) < floor_log_tail
+    log_tail = below_floor ? log(tail) : floor_log_tail
     optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
-    C = (envelope.h - envelope.a) / bma + sum(last(frequency_error_terms(envelope, one(FT))))
-    # a constant, as the floor: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
-    tail = ignore_derivatives_mod(ε / (8 * P * C))
-    below_floor = log(tail) < log_tail
-    if below_floor
-        log_tail = log(tail)
-        optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
-    end
     u_star = ignore_derivatives_mod(truncation_frequency_bound(CosTermModulus(envelope, model, T), P, ε / 2, ε))
     N = max(8, ceil(Int, u_star * bma * invπ))
     N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N terms, more than N_max = $(grid.N_max)"))
