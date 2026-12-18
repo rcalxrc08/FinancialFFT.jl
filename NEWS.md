@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.10.10 (2026-12-18)
 
 - ForwardDiff smiles (COS, Lewis): the Clenshaw sums of dual coefficients and dual points run at plain θ, the θ partials
   as one more coefficient partial (#128, D-021). Heston COS gradient in 3 parameters 1.5x faster on Julia 1.12, 2.4x on
