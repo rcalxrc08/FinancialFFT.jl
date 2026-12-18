@@ -106,3 +106,17 @@ end
     end
     @test FinancialFFT.clenshaw_exp_sums(c_re, c_im, θ, φ) ≈ map((p, s) -> ((sn, co) = sincos(p); co * s[1] - sn * s[2]), φ, S) rtol = 1e-13
 end
+# Duals in the coefficients and the points (#128): the θ partials as one more coefficient partial, against the recurrence
+# on duals one strike at a time, at every width, plain and Reinsch forms.
+@testset "clenshaw_exp_sums_parts of duals (#128), $N partials" for N in 1:4
+    rng = Random.Xoshiro(3)
+    dual(x) = ForwardDiff.Dual{Nothing}(x, ntuple(_ -> randn(rng), N))
+    c_re, c_im = dual.(randn(rng, 200) .* exp.(-(0:199) ./ 40)), dual.(randn(rng, 200) .* exp.(-(0:199) ./ 40))
+    θ = dual.(vcat(range(0.0, 0.05, length = 5), range(0.4, 2.7, length = 7), [3.1, 3.13]))
+    S = map(t -> FinancialFFT.clenshaw_exp_sum(c_re, c_im, t), θ)
+    S_re, S_im = FinancialFFT.clenshaw_exp_sums_parts(c_re, c_im, θ)
+    for (a, b) in ((S_re, first.(S)), (S_im, last.(S)))
+        @test ForwardDiff.value.(a) ≈ ForwardDiff.value.(b) rtol = 1e-13
+        @test reduce(vcat, collect.(ForwardDiff.partials.(a))) ≈ reduce(vcat, collect.(ForwardDiff.partials.(b))) rtol = 1e-12
+    end
+end

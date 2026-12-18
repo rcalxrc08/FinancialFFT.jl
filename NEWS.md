@@ -1,5 +1,11 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- ForwardDiff smiles (COS, Lewis): the Clenshaw sums of dual coefficients and dual points run at plain θ, the θ partials
+  as one more coefficient partial (#128, D-021). Heston COS gradient in 3 parameters 1.5x faster on Julia 1.12, 2.4x on
+  1.13, where dual recurrences of 3-4 partials compile badly (JuliaLang/julia#65855).
+
 ## 0.10.9 (2026-12-17)
 
 - Compat FinancialMonteCarlo 0.12 (its `get_parameters` returns a NamedTuple; not used here).

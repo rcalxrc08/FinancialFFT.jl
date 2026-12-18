@@ -273,3 +273,16 @@ were set at the same time.
   Neoverse N2 10.8/10.9 against 11.3/11.4.
 - **Consequences:** `densities.md`; the Lanes workflow measures the density cases too (`benchmark/lanes.jl`).
 - **Status:** active
+
+## D-021 (2026-12-18, #128) Dual smiles: the θ partials as one more coefficient partial, the sum at plain θ
+
+- **Decision:** `clenshaw_exp_sums_parts` with dual coefficients and dual points (ForwardDiff extension) sums at the
+  plain values of θ, with coefficients of N + 1 partials: the last one i k c, since ∂S/∂θ = S(i k c, θ); then
+  ∂_j S = (∂_j S)|θ fixed + ∂_j θ ∂S/∂θ.
+- **Why:** a recurrence with a dual t = 2 cos θ costs about twice one with a plain t, and Julia 1.13 (LLVM 20) compiles it
+  badly at 3 and 4 partials (1.9-3.9x slower than 1.12, JuliaLang/julia#65855). The sums of 130 strikes × 300 terms:
+  1.2-2.6x faster on 1.12, 1.3-4.0x on 1.13, for 1-5 partials; the gradient of a Heston COS smile in 3 parameters
+  0.74 → 0.50 ms (1.12), 1.07 → 0.44 ms (1.13).
+- **Rejected:** the value and each partial as separate IEEE sums through the lanes (N + 2 passes: slower than duals for
+  plain θ and at 4 partials on 1.12); duals in the four-strike lanes (slower on 1.12, mixed on 1.13).
+- **Status:** active; the workaround stays even if #65855 is fixed (the plain-t recurrence is cheaper on both).

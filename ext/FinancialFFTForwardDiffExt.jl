@@ -44,7 +44,7 @@ end
 # The sums of a CPU smile with dual coefficients and dual points (#128). S(c, θ) = Σ_k c_k exp(i k θ) has
 # ∂S/∂θ = S(i k c, θ), so the partials of θ become one more partial of the coefficients, the sum runs at the plain
 # values of θ, and ∂_j S = (∂_j S)|θ fixed + ∂_j θ ∂S/∂θ. A recurrence with dual t = 2 cos θ costs about twice one with a
-# plain t, and compiles badly for some widths (3 and 4 partials 1.8-3.9x slower on Julia 1.13 than on 1.12); the
+# plain t, and compiles badly for some widths (3 and 4 partials 1.9-3.9x slower on Julia 1.13 than on 1.12, JuliaLang/julia#65855); the
 # recurrence with a plain t is fast at every width, on both.
 function FinancialFFT.clenshaw_exp_sums_parts(c_re::Vector{D}, c_im::Vector{D}, θ::Vector{D}) where {Tg, T <: Base.IEEEFloat, N, D <: ForwardDiff.Dual{Tg, T, N}}
     k0 = firstindex(c_re)
