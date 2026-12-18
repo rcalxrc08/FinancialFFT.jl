@@ -15,7 +15,7 @@ sincos_mod(x) = sincos(x)
 # exponential is computed; the test is on the value (a constant for differentiation, and the derivatives there are as
 # negligible). Every mode, the GPU included.
 function exp_or_zero(x)
-    x_r = v_value_mod(real_mod(x))
+    x_r = v_value_mod(real(x))
     negligible = x_r < log(floatmin(typeof(x_r))) / 2
     e = exp(ifelse(negligible, zero(x), x))
     return ifelse(negligible, zero(e), e)
