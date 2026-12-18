@@ -7,7 +7,7 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
 | Load | Why |
 |:--|:--|
 | `abstracts.jl` | `AbstractIntegrationMethod`, `AbstractFFTMethod`, `AbstractIntegralMethod`, `AbstractDensityMethod` |
-| `mods.jl` | `real_mod`, `imag_mod`, `conj_mod`, `exp_or_zero`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod` |
+| `mods.jl` | `exp_or_zero`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod` |
 | `checks.jl` | `check_domain` and one `@non_differentiable` validation per constructor (`check_fft_grid`, `check_lewis`, …) |
 | `references/autodiff.md` | which extension overloads which hook and why |
 | `references/conventions.md` | before adding a hook |
@@ -34,7 +34,7 @@ Setup: `using FinancialFFT`.
 
 | Check | Expect |
 |:--|:--|
-| `FinancialFFT.v_value_mod(1.5)`, `FinancialFFT.real_mod(1.0 + 2.0im)` | `1.5`, `1.0` |
+| `FinancialFFT.v_value_mod(1.5)`, `FinancialFFT.sqrt_mod(4.0)` | `1.5`, `2.0` |
 | `FinancialFFT.exp_or_zero(-50f0)`, `FinancialFFT.exp_or_zero(-40f0)` | `0f0`, `exp(-40f0)` |
 | `LewisMethod(100.0, 2)` | throws `DomainError` (value 2) |
 | `run_tests()` with `test_args = ["types"]` | pass |

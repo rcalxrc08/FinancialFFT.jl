@@ -4,9 +4,11 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Hooks (`src/01_hooks/mods.jl`)
 
-- The core code calls the scalar hooks of `mods.jl` (`real_mod`, `imag_mod`, `conj_mod`, `exp_mod`, `sincos_mod`, `sqrt_mod`,
-  `v_value_mod`, `ignore_derivatives_mod`), `zero_promoted` and `adapt_array` (`src/03_utils/types.jl`) instead of
-  `real`/`imag`/arrays directly; use them when editing numeric kernels.
+- The core code calls the scalar hooks of `mods.jl` (`exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`,
+  `ignore_derivatives_mod`), `zero_promoted` and `adapt_array` (`src/03_utils/types.jl`) instead of the functions of
+  Base and arrays directly; use them when editing numeric kernels. `real`, `imag` and `conj` are called directly: every
+  back-end has them (HyperDualNumbers since 4.1.0, JuliaDiff/HyperDualNumbers.jl#43, which removed the `real_mod`,
+  `imag_mod` and `conj_mod` hooks).
 - Non-differentiable setup (grids, ranges, pattern vectors, checks) is a named function marked
   `ChainRulesCore.@non_differentiable` and called without a closure (D-013, #98): a `@ignore_derivatives` block costs
   Zygote ~2.4 μs (0.7.20) for the closure it traces. The macro remains where it is never traced (the weights inside the
@@ -35,8 +37,8 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Number types (extensions)
 
-- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `fft` overloads and `real_mod`/`imag_mod`/
-  `v_value_mod` hooks so AD works through the FFT and the range computation. The ForwardDiff `fft!` uses only
+- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `fft` overloads and `v_value_mod`
+  hooks so AD works through the FFT and the range computation. The ForwardDiff `fft!` uses only
   broadcasts and one batched `fft!` with the components along a new last dimension (nested duals of a Hessian recurse
   into it, one dimension per level).
 - TaylorSeries covers `Taylor1` and `TaylorN`, for which there is no `cis` (JuliaDiff/TaylorSeries.jl#445): the kernels

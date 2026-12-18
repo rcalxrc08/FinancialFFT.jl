@@ -26,8 +26,8 @@ complex_step(s, e::TailExponent) = complex_step(s, e.model)
 function chernoff_g(s, exponent)
     h = complex_step(s, exponent)
     κ_s = exponent(@muladd s + im * h)
-    κ = v_value_mod(FinancialFFT.real_mod(κ_s))
-    dκ = v_value_mod(FinancialFFT.imag_mod(κ_s)) / h
+    κ = v_value_mod(FinancialFFT.real(κ_s))
+    dκ = v_value_mod(FinancialFFT.imag(κ_s)) / h
     return @muladd s * dκ - κ
 end
 

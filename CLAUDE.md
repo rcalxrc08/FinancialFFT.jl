@@ -29,7 +29,7 @@ suites; `docs/` the Documenter site; `benchmark/` the suite and the AD tables; `
 Rules for every change (details in `references/conventions.md` and `references/autodiff.md`):
 
 - Prices keep the float type of the inputs: no Float64 literals, no `pi * N`, no float ranges (Enzyme).
-- Numeric kernels go through the hooks (`real_mod`, `v_value_mod`, `ignore_derivatives_mod`, `adapt_array`, …);
+- Numeric kernels go through the hooks (`sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod`, `adapt_array`, …);
   a decaying `exp` (of `ψ`, `-γT`, a jump term) through `exp_or_zero`, never subnormal (#96);
   constants for AD in a named function marked `ChainRulesCore.@non_differentiable`, its values through
   `v_value_mod`/`ignore_derivatives_mod`, not a `@ignore_derivatives` block (D-013, #98); a range or grid through

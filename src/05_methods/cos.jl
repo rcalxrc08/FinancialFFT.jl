@@ -163,7 +163,7 @@ struct CosTermModulus{E, M, TT}
     model::M
     T::TT
 end
-(m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real_mod(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
+(m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
 
 function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     optima, log_tail, N, _ = cos_tolerance_choice(grid, model, und, zero_rate, opt)
@@ -254,8 +254,8 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     payoff = cos_payoff_coefficients(opt, u, a, b)
     driftT = rT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
-    coefficient = @. payoff * exp_or_zero(FinancialFFT.real_mod(v_char_exp)) / bma
-    phase = @. FinancialFFT.imag_mod(v_char_exp)
+    coefficient = @. payoff * exp_or_zero(FinancialFFT.real(v_char_exp)) / bma
+    phase = @. FinancialFFT.imag(v_char_exp)
     S0_adj = S0 * exp(-dT)
     x = @. log(S0_adj / K) + driftT - a
     df = exp(-rT)
