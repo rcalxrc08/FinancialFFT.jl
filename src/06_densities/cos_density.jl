@@ -70,9 +70,12 @@ function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonte
     weight = cos_series_weights(N)
     drift_minus_a = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T) - a
     # Re[φ(u) exp(-i u a)] for the characteristic function φ of log(S_T / S_0)
-    coefficients = @. weight * exp_mod(FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T) + u * drift_minus_a * im) / bma
+    coefficients = cos_density_coefficient.(weight, u, mcProcess, T, drift_minus_a, bma)
     return CosDensity(coefficients, u, a, b)
 end
+# One coefficient, a named function broadcast once: Julia 1.10 did not infer the closure that flattens the nested
+# broadcast of the same expression, and Enzyme failed on its dynamic call there (jl_call calling convention).
+cos_density_coefficient(weight, u, mcProcess, T, drift_minus_a, bma) = weight * exp_mod(FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T) + u * drift_minus_a * im) / bma
 
 # Clenshaw recurrence of Σ c_k cos(k θ), in Reinsch's form (the ends of the range are θ = 0 and π): one sincos per
 # point instead of one cos per term. Beyond the range the series is periodic: the interface masks it.
