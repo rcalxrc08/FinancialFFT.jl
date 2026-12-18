@@ -4,7 +4,7 @@ Find the task, open the contract it points to, and load only the inputs listed t
 
 | Task | Contract |
 |:--|:--|
-| Method type hierarchy, the scalar AD hooks (`real_mod`, `v_value_mod`, `sqrt_mod`, …) | `src/01_hooks/CONTEXT.md` |
+| Method type hierarchy, the scalar AD hooks (`v_value_mod`, `sqrt_mod`, `sincos_mod`, …) | `src/01_hooks/CONTEXT.md` |
 | The Chernoff truncation range, `brent_root`, `exponential_moment_bound` | `src/02_range/CONTEXT.md` |
 | Grids and float types, `brfft_mod` and FFT plans, Clenshaw sums, strike interpolation, payoff conversions | `src/03_utils/CONTEXT.md` |
 | Characteristic exponents of the processes, a new process | `src/04_charexp/CONTEXT.md` |

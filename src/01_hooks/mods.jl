@@ -1,17 +1,11 @@
 # Scalar hooks: the kernels call these instead of the functions of Base, and the extensions of the AD back-ends add
 # methods for their number types where Base does not work or is not differentiable.
 
-# HyperDualNumbers defines neither real, imag nor conj for its complex hyper-duals, Hyper{<:Complex}
-# (JuliaDiff/HyperDualNumbers.jl#38, open since 2022; PR #43 adds them): its extension overloads these three hooks, the
-# only one that does.
-# Every other back-end goes through Base. Once they exist upstream, the hooks and the overloads can go.
-real_mod(x) = real(x)
-imag_mod(x) = imag(x)
-conj_mod(x) = conj(x)
 # Mooncake cannot differentiate the complex sqrt of Base: its extension overlays this hook.
 sqrt_mod(x) = sqrt(x)
-# DualNumbers and HyperDualNumbers have no sincos (JuliaDiff/DualNumbers.jl#106, PR #107; JuliaDiff/HyperDualNumbers.jl#43): their
-# extensions overload this hook.
+# DualNumbers has no sincos (JuliaDiff/DualNumbers.jl#106, PR #107): its extension overloads this hook. (HyperDualNumbers
+# has real, imag, conj and sincos since 4.1.0, JuliaDiff/HyperDualNumbers.jl#43, which removed its overloads and the
+# real_mod, imag_mod and conj_mod hooks.)
 sincos_mod(x) = sincos(x)
 # exp(x) of a characteristic function, or exactly zero where Re x < log(floatmin) / 2 (-43.7 in Float32, -354 in
 # Float64): below sqrt(floatmin), about 1e-19 in Float32, the values add nothing above the rounding of a price, and on the
@@ -21,13 +15,13 @@ sincos_mod(x) = sincos(x)
 # exponential is computed; the test is on the value (a constant for differentiation, and the derivatives there are as
 # negligible). Every mode, the GPU included.
 function exp_or_zero(x)
-    x_r = v_value_mod(real_mod(x))
+    x_r = v_value_mod(real(x))
     negligible = x_r < log(floatmin(typeof(x_r))) / 2
     e = exp(ifelse(negligible, zero(x), x))
     return ifelse(negligible, zero(e), e)
 end
 # real(exp(z)), without the imaginary part of the exponential (zero where exp_or_zero is).
-exp_mod(x) = exp_or_zero(real_mod(x)) * cos(imag_mod(x))
+exp_mod(x) = exp_or_zero(real(x)) * cos(imag(x))
 # The value of a number without its derivatives (extensions: the value of a dual, of a tracked real, the constant term
 # of a Taylor series).
 v_value_mod(s::Real) = s

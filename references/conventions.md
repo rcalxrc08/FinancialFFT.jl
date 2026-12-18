@@ -5,7 +5,7 @@ _Coding standards that hold in every stage._ (Layer 3 reference.)
 - Prices keep the float type of the inputs: grids and ranges in `float_type(x...)`, parameters through
   `to_float_type`; no Float64 literals, no `pi * N`; IrrationalConstants and rationals (`fft_utils.md`).
 - Keep rationals out of complex lazy arguments (2.3x slower, `methods.md`).
-- Numeric kernels call the hooks (`real_mod`, `imag_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod`, `adapt_array`, …),
+- Numeric kernels call the hooks (`sincos_mod`, `sqrt_mod`, `v_value_mod`, `adapt_array`, …),
   never `real`/`imag`/raw arrays (`autodiff.md`).
 - An exponential that decays with the frequency (`exp(ψ)` of a characteristic function, `exp(-γT)` in Heston, a jump
   term) goes through `exp_or_zero`: zero below `sqrt(floatmin)`, never subnormal, with room for the products with the

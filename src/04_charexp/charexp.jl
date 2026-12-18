@@ -137,7 +137,7 @@ end
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent(imv, heston_constants(mcProcess)..., T)
 # γ is imaginary for a large real imv, the exponent is still real as long as E[exp(imv * X_T)] is finite.
 function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.HestonProcess, T)
-    val_ = real_mod(characteristic_exponent_i(complex(imv), mcProcess, T))
+    val_ = real(characteristic_exponent_i(complex(imv), mcProcess, T))
     # S is a martingale: this also covers γ = 0, when κ_s = ρσ
     isone(imv) && return zero(val_)
     return val_

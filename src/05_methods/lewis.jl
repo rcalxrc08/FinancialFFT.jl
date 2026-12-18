@@ -91,7 +91,7 @@ end
 function evaluate_integrand_lewis_v2(v::Array, corr_adj, char_exp_v, ::FinancialMonteCarlo.BinaryEuropeanOption)
     corr_h = corr_adj / 2
     corr_im = corr_adj * im
-    return @. real_mod(exp_or_zero(corr_h + v * corr_im + char_exp_v) * complex(1 // 2, -v)) / (1 // 4 + v^2)
+    return @. real(exp_or_zero(corr_h + v * corr_im + char_exp_v) * complex(1 // 2, -v)) / (1 // 4 + v^2)
 end
 function evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re1, im1)
     re_term = corr_adj / 2 + re1
@@ -101,7 +101,7 @@ function evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re1, im1)
     return exp_re * (cos_im / 2 + sin_im * v) / (1 // 4 + v^2)
 end
 function evaluate_integrand_lewis_v2(v, corr_adj, char_exp_v, ::FinancialMonteCarlo.BinaryEuropeanOption)
-    re_char_exp, im_char_exp = real_mod.(char_exp_v), imag_mod.(char_exp_v)
+    re_char_exp, im_char_exp = real.(char_exp_v), imag.(char_exp_v)
     return @. evaluate_integrand_lewis_v2_scalar_binary(v, corr_adj, re_char_exp, im_char_exp)
 end
 
@@ -159,8 +159,8 @@ end
 # - binary: exp(c / 2 + Re ψ) (cos θ / 2 + v sin θ) / (1/4 + v²), θ = v c + Im ψ, and
 #   cos θ / 2 + v sin θ = sqrt(1/4 + v²) cos(θ - atan(2v)).
 # Everything is real: no tuples in the broadcast (Zygote on the GPU), and no arrays mixing real and complex numbers.
-lewis_amplitudes_phases(v, char_exp_v, weights, ::VanillaPayoff) = (@. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)), imag_mod.(char_exp_v)
-lewis_amplitudes_phases(v, char_exp_v, weights, ::BinaryPayoff) = (@. weights * exp_or_zero(real_mod(char_exp_v)) / sqrt(1 // 4 + v^2)), (@. imag_mod(char_exp_v) - atan(2 * v))
+lewis_amplitudes_phases(v, char_exp_v, weights, ::VanillaPayoff) = (@. weights * exp_or_zero(real(char_exp_v)) / (1 // 4 + v^2)), imag.(char_exp_v)
+lewis_amplitudes_phases(v, char_exp_v, weights, ::BinaryPayoff) = (@. weights * exp_or_zero(real(char_exp_v)) / sqrt(1 // 4 + v^2)), (@. imag(char_exp_v) - atan(2 * v))
 function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr)
     corr_adj = @. log(S0 / abstractPayoff.K) + rT_corr + dT
     v = char_exp_v_r.v_im_adj
@@ -175,13 +175,13 @@ lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr, ::Financ
 # exp(ψ_j) / (1/4 + v_j²) for vanilla options, exp(ψ_j) / (1/2 + i v_j) for binary ones.
 # The quadrature weights (1 or 2, so the products are exact) folded in: two arrays less per maturity (#111).
 function lewis_coefficients(v, char_exp_v, weights, ::VanillaPayoff)
-    w = @. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
-    sin_cos = @. sincos_mod(imag_mod(char_exp_v))
+    w = @. weights * exp_or_zero(real(char_exp_v)) / (1 // 4 + v^2)
+    sin_cos = @. sincos_mod(imag(char_exp_v))
     return (@. w * last(sin_cos)), (@. w * first(sin_cos))
 end
 function lewis_coefficients(v, char_exp_v, weights, ::BinaryPayoff)
-    w = @. weights * exp_or_zero(real_mod(char_exp_v)) / (1 // 4 + v^2)
-    sin_cos = @. sincos_mod(imag_mod(char_exp_v))
+    w = @. weights * exp_or_zero(real(char_exp_v)) / (1 // 4 + v^2)
+    sin_cos = @. sincos_mod(imag(char_exp_v))
     return (@. w * (last(sin_cos) / 2 + v * first(sin_cos))), (@. w * (first(sin_cos) / 2 - v * last(sin_cos)))
 end
 

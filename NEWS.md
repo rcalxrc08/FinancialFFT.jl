@@ -5,6 +5,8 @@
 - ForwardDiff smiles (COS, Lewis): the Clenshaw sums of dual coefficients and dual points run at plain θ, the θ partials
   as one more coefficient partial (#128, D-021). Heston COS gradient in 3 parameters 1.5x faster on Julia 1.12, 2.4x on
   1.13, where dual recurrences of 3-4 partials compile badly (JuliaLang/julia#65855).
+- HyperDualNumbers 4.1 required (was 2, 3, 4): its `real`, `imag`, `conj` and `sincos` of hyper-duals (JuliaDiff/HyperDualNumbers.jl#43)
+  replace the overloads of the extension and the `real_mod`, `imag_mod` and `conj_mod` hooks, now removed.
 
 ## 0.10.9 (2026-12-17)
 
