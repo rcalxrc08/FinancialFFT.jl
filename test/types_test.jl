@@ -38,7 +38,13 @@
             @test price isa Union{Float64, Vector{Float64}}
         end
         if case.method isa FinancialFFT.AbstractDensityMethod
-            f = @inferred density(model, type_und(Float64), zero_rate, case.method, 1.0)
+            # the coefficients of the COS density are not inferred on Julia 1.10 (#137)
+            if case.method isa CosDensityMethod && VERSION < v"1.11"
+                @test_broken (@inferred density(model, type_und(Float64), zero_rate, case.method, 1.0)) isa FinancialFFT.CosDensity
+                f = density(model, type_und(Float64), zero_rate, case.method, 1.0)
+            else
+                f = @inferred density(model, type_und(Float64), zero_rate, case.method, 1.0)
+            end
             @test (@inferred FinancialFFT.density_values(f, [-0.1, 0.0, 0.1])) isa Vector{Float64}
         end
     end

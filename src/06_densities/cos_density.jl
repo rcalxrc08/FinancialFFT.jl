@@ -70,11 +70,7 @@ function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonte
     weight = cos_series_weights(N)
     drift_minus_a = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T) - a
     # Re[φ(u) exp(-i u a)] for the characteristic function φ of log(S_T / S_0)
-    # The exponent first, by its vectorized form, then the coefficients: one broadcast of the whole expression was not
-    # inferred on Julia 1.10 (the closure that flattens it), and Enzyme failed on the dynamic call there. A named
-    # scalar kernel fixed that but made Zygote 1.2x slower (a pullback per element instead of the rules of +, *, exp).
-    char_exp = FinancialFFT.characteristic_exponent_vi(u .* im, mcProcess, T)
-    coefficients = @. weight * exp_mod(char_exp + u * drift_minus_a * im) / bma
+    coefficients = @. weight * exp_mod(FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T) + u * drift_minus_a * im) / bma
     return CosDensity(coefficients, u, a, b)
 end
 

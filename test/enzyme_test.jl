@@ -14,6 +14,11 @@ enzyme_payoff(::Val{:european_smile}, T, K, iscall) = FinancialMonteCarlo.Europe
 enzyme_payoff(::Val{:binary_smile}, T, K, iscall) = FinancialMonteCarlo.BinaryEuropeanOptionSmile(T, [K], [iscall])
 enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProcess(x[5]), Underlying(x[1], x[6]), ZeroRate(x[3]), method, enzyme_payoff(kind, x[4], x[2], iscall)))
 
+# Julia 1.10 does not infer the coefficients of the COS density (a nested broadcast), and Enzyme fails on the dynamic
+# call there (jl_call calling convention): CosDensityMethod is broken with Enzyme on 1.10 (#137). A scalar kernel fixed
+# it but made Zygote 1.2x slower everywhere (#142).
+enzyme_cos_density_broken(method) = method isa CosDensityMethod && VERSION < v"1.11"
+enzyme_toll(method, toll) = enzyme_cos_density_broken(method) && !(toll isa Broken) ? Broken(toll) : toll
 @testset "Enzyme" begin
     args = bs_args()
     @test !isnothing(Base.get_extension(FinancialFFT, :FinancialFFTEnzymeCoreExt))
@@ -22,7 +27,7 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         g = analytic_bs_pricer(kind, iscall)
         reference = ForwardDiff.gradient(x -> g(x...), args)
         @testset "$(case.name) $kind $(iscall ? "call" : "put") $mode_name" for (mode_name, mode) in ("Forward" => ENZYME_FORWARD, "Reverse" => Enzyme.Reverse)
-            test_within(() -> max_abs_diff(collect(only(Enzyme.gradient(mode, Const(price), args))), reference), toll.enzyme)
+            test_within(() -> max_abs_diff(collect(only(Enzyme.gradient(mode, Const(price), args))), reference), enzyme_toll(case.method, toll.enzyme))
         end
     end
     # LewisMethod(ε) and CosMethod(ε): the grid comes from quadrature_grid and cos_range_and_terms, inactive for Enzyme (#48)
@@ -52,6 +57,6 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
     @testset "$(nameof(typeof(method))) $task $mode_name" for method in (FFTDensityInverter(), CosDensityMethod()), task in ("f(y)", "density_values"), (mode_name, mode) in ("Forward" => ENZYME_FORWARD, "Reverse" => Enzyme.Reverse)
         merton(s) = MertonProcess(s[1], 5.0, 0.03, 0.02)
         score = task == "f(y)" ? (s -> log(density(merton(s), Underlying(100.0, 0.01), ZeroRate(0.02), method, 1.0)(0.1))) : (s -> sum(log.(FinancialFFT.density_values(density(merton(s), Underlying(100.0, 0.01), ZeroRate(0.02), method, 1.0), y))))
-        @test only(Enzyme.gradient(mode, Const(score), [0.2])) ≈ ForwardDiff.gradient(score, [0.2]) rtol = 1e-10
+        @test only(Enzyme.gradient(mode, Const(score), [0.2])) ≈ ForwardDiff.gradient(score, [0.2]) rtol = 1e-10 broken = enzyme_cos_density_broken(method)
     end
 end
