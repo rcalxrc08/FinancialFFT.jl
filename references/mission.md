@@ -28,7 +28,7 @@ back-end and runnable on the GPU.
 
 ## Success criteria
 
-- The suites pass on CI (1.11, 1.12) and the `gpu` suite locally; `Broken` cases in `cases.jl` stay documented.
+- The suites pass on CI (the LTS, 1.10, and the latest release) and the `gpu` suite locally; `Broken` cases in `cases.jl` stay documented.
 - Errors against FinancialToolbox and `LewisMethod` within the tolerances of `cases.jl`.
 
 ## Non-goals
