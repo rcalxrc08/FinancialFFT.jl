@@ -286,3 +286,13 @@ were set at the same time.
 - **Rejected:** the value and each partial as separate IEEE sums through the lanes (N + 2 passes: slower than duals for
   plain θ and at 4 partials on 1.12); duals in the four-strike lanes (slower on 1.12, mixed on 1.13).
 - **Status:** active; the workaround stays even if #65855 is fixed (the plain-t recurrence is cheaper on both).
+
+## D-022 (2026-12-18, #125) Mixed-mode reverse rules of the characteristic exponents
+
+- **Decision:** the reverse rules of the vectorized Heston and Variance Gamma exponents (Zygote through ChainRules,
+  Mooncake) run the scalar exponent once on ForwardDiff dual numbers, with one partial per model field, one for T and one
+  for the node, and keep the duals for the pullback (prototype B of #125, by the user's choice).
+- **Why:** laptop, idle, minimum of 3 alternating fresh rounds against 0.10.8 (9 maturities x 12 strikes): Mooncake
+  Heston Lewis 0.78, Heston COS 0.83; Zygote 1.03-1.07 except VG COS 0.89; Mooncake VG Lewis 1.18; ForwardDiff, Enzyme
+  and prices level. The rework that recomputed the duals in the pullback (C) was slower everywhere on the laptop.
+- **Status:** active; the VG Lewis Mooncake and the Zygote slowdowns are open in #125.

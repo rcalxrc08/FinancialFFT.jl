@@ -1,9 +1,10 @@
 module FinancialFFTForwardDiffExt
 
-using FinancialFFT, ForwardDiff, FFTW
+using FinancialFFT, ForwardDiff, FFTW, FinancialMonteCarlo, ChainRulesCore
 using MuladdMacro: @muladd
 import FFTW: fft!, fft
 import FinancialFFT: v_value_mod, brfft_mod
+using Base: IEEEFloat
 
 # Nested duals (Hessians): the value is the one of the innermost dual.
 function v_value_mod(s::ForwardDiff.Dual)
@@ -55,6 +56,57 @@ function FinancialFFT.clenshaw_exp_sums_parts(c_re::Vector{D}, c_im::Vector{D}, 
     S = map(t -> FinancialFFT.clenshaw_exp_sum(e_re, e_im, ForwardDiff.value(t)), θ)
     chain(s, t) = ForwardDiff.Dual{Tg}(ForwardDiff.value(s), ntuple(j -> @muladd(ForwardDiff.partials(t, j) * ForwardDiff.partials(s, N + 1) + ForwardDiff.partials(s, j)), Val(N)))
     return chain.(first.(S), θ), chain.(last.(S), θ)
+
+# Mixed-mode reverse rules of the vectorised exponents (#125): the scalar kernel is broadcast once on dual
+# numbers with one partial per field of the model, one for T and one for the node (the exponent is holomorphic in it,
+# so the partial along the real axis is ψ'); the pullback reduces them, p̄_k = Σ_j real(conj(ȳ_j) ∂_k ψ_j), and
+# v̄_j = conj(ψ'_j) ȳ_j. Nothing is taped per node but the duals themselves: N + 1 = P + 3 numbers per complex part.
+struct ExponentTag end
+@inline function exponent_seed(::Type{D}, x, ::Val{k}) where {D <: ForwardDiff.Dual, k}
+    FT = ForwardDiff.valtype(D)
+    N = ForwardDiff.npartials(D)
+    return D(x, ForwardDiff.Partials(ntuple(j -> FT(j == k), Val(N))))
+end
+@inline function exponent_node_seed(::Type{D}, z) where {D <: ForwardDiff.Dual}
+    N = ForwardDiff.npartials(D)
+    return complex(exponent_seed(D, real(z), Val(N)), D(imag(z)))
+end
+@inline dual_value(d::Complex{<:ForwardDiff.Dual}) = complex(ForwardDiff.value(real(d)), ForwardDiff.value(imag(d)))
+# Σ_j real(conj(ȳ_j) ψ_j) as a dual: its partials are the cotangents of the parameters and T.
+@inline @muladd exponent_contribution(d, ȳ) = real(ȳ) * real(d) + imag(ȳ) * imag(d)
+@inline function FinancialFFT.exponent_node_cotangent(d::Complex{<:ForwardDiff.Dual{Tg, FT, N}}, ȳ) where {Tg, FT, N}
+    return conj(complex(ForwardDiff.partials(real(d), N), ForwardDiff.partials(imag(d), N))) * ȳ
+end
+function FinancialFFT.exponent_dual_forward(imv::AbstractArray, model::M, T::FT) where {M, FT <: IEEEFloat}
+    params = FinancialFFT.model_parameters(model)
+    P = length(params)
+    D = ForwardDiff.Dual{ExponentTag, FT, P + 2}
+    dparams = ntuple(k -> exponent_seed(D, FT(params[k]), Val(k)), Val(P))
+    dT = exponent_seed(D, T, Val(P + 1))
+    constants = FinancialFFT.exponent_constants(M, dparams...)
+    Dψ = FinancialFFT.exponent_kernel(M).(exponent_node_seed.(D, imv), constants..., dT)
+    return dual_value.(Dψ), Dψ
+end
+# The cotangents of the fields (a tuple) and of T.
+function FinancialFFT.exponent_dual_pullback(Dψ::AbstractArray{<:Complex{<:ForwardDiff.Dual{Tg, FT, N}}}, ȳ) where {Tg, FT, N}
+    total = sum(Broadcast.instantiate(Broadcast.broadcasted(exponent_contribution, Dψ, ȳ)))
+    p̄ = ForwardDiff.partials(total).values
+    return ntuple(k -> p̄[k], Val(N - 2)), p̄[N-1]
+end
+for M in (FinancialMonteCarlo.HestonProcess{FT, FT, FT, FT, FT, FT, FT} where {FT}, FinancialMonteCarlo.VarianceGammaProcess{FT, FT, FT, FT} where {FT})
+    @eval function ChainRulesCore.rrule(::RuleConfig{>:HasReverseMode}, ::typeof(FinancialFFT.characteristic_exponent_vi), v::AbstractArray{<:Union{FT, Complex{FT}}}, model::$(M){FT}, T::FT) where {FT <: IEEEFloat}
+        y, Dψ = FinancialFFT.exponent_dual_forward(v, model, T)
+        project_v = ProjectTo(v)
+        function characteristic_exponent_vi_dual_pullback(ȳ_)
+            ȳ = unthunk(ȳ_)
+            ȳ isa AbstractZero && return NoTangent(), ZeroTangent(), ZeroTangent(), ZeroTangent()
+            p̄, T̄ = FinancialFFT.exponent_dual_pullback(Dψ, ȳ)
+            v̄ = @thunk project_v(FinancialFFT.exponent_node_cotangent.(Dψ, ȳ))
+            model̄ = Tangent{typeof(model)}(; NamedTuple{fieldnames(typeof(model))}(p̄)...)
+            return NoTangent(), v̄, model̄, T̄
+        end
+        return y, characteristic_exponent_vi_dual_pullback
+    end
 end
 
 end
