@@ -37,9 +37,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Number types (extensions)
 
-- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `fft` overloads and `v_value_mod`
-  hooks so AD works through the FFT and the range computation. The ForwardDiff `fft!` uses only
-  broadcasts and one batched `fft!` with the components along a new last dimension (nested duals of a Hessian recurse
+- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `brfft_mod` overloads and `v_value_mod`
+  hooks so AD works through the FFT and the range computation. The ForwardDiff `brfft_mod` uses only
+  broadcasts and one batched `brfft` with the components along a new last dimension (nested duals of a Hessian recurse
   into it, one dimension per level).
 - TaylorSeries covers `Taylor1` and `TaylorN`, for which there is no `cis` (JuliaDiff/TaylorSeries.jl#445): the kernels
   fold phases into a complex `exp` instead. Its element type says neither the order nor the `JetSpace`, so build
@@ -52,14 +52,14 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## ReverseDiff
 
-- `fft` recorded as one tape instruction with a `bfft` pullback, `v_value_mod` for tracked reals; needs ReverseDiff ≥
+- `brfft_mod` recorded as one tape instruction with a `brfft_adjoint` pullback, `v_value_mod` for tracked reals; needs ReverseDiff ≥
   1.18 (1.17 overflows the stack materializing complex broadcasts of tracked values), and PatternVectors ≥ 0.1.4
   (broadcast style conflict with `TrackedStyle`).
 - ReverseDiff cannot broadcast a function that captures tracked values: pass them as broadcast arguments, or use `map`.
 
 ## Mooncake (0.5)
 
-- `fft`/`brfft_mod` are primitives with `frule!!`/`rrule!!` (Mooncake cannot differentiate the FFTW plan);
+- `brfft_mod` is a primitive with `frule!!`/`rrule!!` (Mooncake cannot differentiate the FFTW plan);
   `ignore_derivatives_mod` and `v_value_mod` are zero-derivative primitives.
 - Mooncake fails on type-unstable code with small `Union` return types (e.g. `Union{Float16, Float64}`): keep pricing
   paths type stable.
@@ -100,7 +100,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 - The extension marks inactive the hooks (`v_value_mod`, `ignore_derivatives_mod`, whose array method exists for it:
   Enzyme cannot prove a broadcast of the hook over an active array constant) and the setup functions
   (`chernoff_optimum`, `exponential_moment_bound`, `fft_grid`, `carr_madan_damping`, `carr_madan_weights`,
-  `density_integration_grid`), and gives forward and reverse rules (batched) for `fft` and `brfft_mod`. Keep constant
+  `density_integration_grid`), and gives forward and reverse rules (batched) for `brfft_mod`. Keep constant
   setup in named functions that it can mark.
 - Mark inactive only a function whose result is not stored next to active data: a constant array kept in a struct with
   active fields (the nodes of `LewisMethodResult`, the frequencies of `CosDensity`) makes Enzyme throw

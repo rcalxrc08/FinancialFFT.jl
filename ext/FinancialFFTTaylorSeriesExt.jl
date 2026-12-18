@@ -1,7 +1,6 @@
 module FinancialFFTTaylorSeriesExt
 
 using FinancialFFT, TaylorSeries, FFTW
-import FFTW: fft!, fft
 using TaylorSeries: AbstractSeries, constant_term
 import FinancialFFT: v_value_mod, brfft_mod, zero_of_type
 
@@ -21,31 +20,6 @@ get_coefficient(x::Taylor1, k) = x[k]
 get_coefficient(x::TaylorN, (k, j)) = x[k][j]
 set_coefficient!(x::Taylor1, c, k) = (x[k] = c)
 set_coefficient!(x::TaylorN, c, (k, j)) = (x[k][j] = c)
-
-# The fft is linear, so it maps each coefficient separately: one buffer for the coefficients of every degree, transformed
-# in place with one plan. They are written in zeros of the elements, and not in new series, since a TaylorN carries its
-# JetSpace; nor in the elements of x, which may be shared (by fill, or by the shallow copy of fft).
-function fft_coefficients(x)
-    y = zero.(x)
-    indices = coefficient_indices(first(x))
-    buffer = [get_coefficient(el, first(indices)) for el in x]
-    planned_fft = FinancialFFT.plan_fft_mod!(buffer)
-    for idx in indices
-        map!(el -> get_coefficient(el, idx), buffer, x)
-        planned_fft * buffer
-        for i in eachindex(y)
-            set_coefficient!(y[i], buffer[i], idx)
-        end
-    end
-    return y
-end
-
-function fft!(x::AbstractArray{T}) where {T <: AbstractSeries{cpx}} where {cpx <: Complex{num}} where {num <: Number}
-    x .= fft_coefficients(x)
-    nothing
-end
-
-fft(x::AbstractArray{T}) where {T <: AbstractSeries{cpx}} where {cpx <: Complex{num}} where {num <: Number} = fft_coefficients(x)
 
 # brfft is linear too, coefficient by coefficient, with one plan and one buffer for the input and one for the output;
 # its output has n real series, built as zeros of the real part of an element so that they keep its order (and JetSpace).
