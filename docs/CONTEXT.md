@@ -17,6 +17,8 @@ The Documenter site (`DeployPage.yml`).
 
 - `calibration_data()` runs the page's own `@example calibration` blocks: keep the variable `model_vols` and the block
   structure.
+- `methods.md` "Summing the series of a smile" follows `src/03_utils/clenshaw_smile.jl` and D-019 to D-021 (lanes,
+  the ForwardDiff method of the extension): keep it in plain words, no pullbacks, with references.
 - `methods.md` "Truncation range" follows `src/02_range/extrema_computation_opt.jl`; `ad.md` tables come from
   `benchmark/ad.jl` and `benchmark/ad_gpu.jl`.
 - The design files are identical copies across the rcalxrc08 packages: edit them together.

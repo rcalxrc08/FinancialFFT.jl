@@ -117,10 +117,10 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   comprehension vectors (`k * dx`, `k / M`, rounded as the ranges were; the COS nodes `k * π / (b - a)` too since
   FinancialCalibrator.jl#41, where `(0:N) * (π / bma)` stopped `calibrate` with Enzyme on Heston with
   `EnzymeNoDerivativeError` in `floatrange`).
-- In `Float32` Enzyme is wrong without an error on every method with a complex `sqrt` or `inv` (Heston): Enzyme 0.13.221
-  maps Base's `sqrt`/`inv` of `ComplexF32` to intrinsics with a zero derivative, and a `ComplexF32` kept on the tape of a
-  custom rule comes back corrupted, so a rule on `sqrt_mod` does not fix reverse mode (EnzymeAD/Enzyme.jl#4108, tried
-  and reverted 2026-11-21); `ComplexF64` is right.
+- In `Float32`, Enzyme up to 0.13.221 was wrong without an error on every method with a complex `sqrt` or `inv`
+  (Heston): it mapped `sqrt`/`inv` of `ComplexF32` to intrinsics with a zero derivative (EnzymeAD/Enzyme.jl#4108).
+  0.13.222 fixed it; the test environment requires it, and `test/enzyme_test.jl` checks Float32 Heston on COS and Lewis
+  in both modes (2026-12-18).
 - It also fails on `map` over a constant array storing active values (`density_values` of a `CosDensity` broadcasts
   `density_value.(f, y)`: `Base.broadcastable` of an `AbstractDensity` is a `Ref`, so no `Ref` at the call), on splatted
   calls `x -> f(x...)` and on payoff types chosen at run time (the suite's `enzyme_bs_pricer`).

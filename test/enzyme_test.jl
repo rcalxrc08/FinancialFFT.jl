@@ -36,6 +36,13 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
+    # Float32 Heston (complex sqrt and inv of ComplexF32): wrong without an error until Enzyme 0.13.222
+    # (EnzymeAD/Enzyme.jl#4108). Against ForwardDiff in Float32, so within the rounding of Float32.
+    @testset "Float32 Heston $(nameof(typeof(method))) $mode_name (Enzyme#4108)" for method in (CosMethod(256), LewisMethod(1.0f-4)), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
+        price32(x) = pricer(HestonProcess(x[1], x[2], zero(x[1]), x[3], x[4], x[5]), Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0), method, EuropeanOption(1.0f0, 100.0f0))
+        x0 = Float32[0.3, 0.2, 2.0, -0.5, 0.04]
+        @test only(Enzyme.gradient(mode, Const(price32), x0)) ≈ ForwardDiff.gradient(price32, x0) rtol = 1e-3
+    end
     # Scores of the densities, at a point and at an array of points, against ForwardDiff.
     y = collect(range(-0.5, 0.5, length = 11))
     @testset "$(nameof(typeof(method))) $task $mode_name" for method in (FFTDensityInverter(), CosDensityMethod()), task in ("f(y)", "density_values"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)

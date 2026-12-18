@@ -1,9 +1,15 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-17
+the index an agent reads first._ Updated: 2026-12-18
 
 ## Current focus
+
+Unreleased on `master` (2026-12-18): #129 ForwardDiff smiles summed at plain θ (D-021; Heston 3-parameter gradient
+1.5x faster on Julia 1.12, 2.4x on 1.13, JuliaLang/julia#65855), #131 HyperDualNumbers 4.1 (the `real_mod`,
+`imag_mod` and `conj_mod` hooks removed), #132 docs "Summing the series of a smile". Enzyme Float32 Heston is right
+since Enzyme 0.13.222 (#4108; test floor raised, Float32 test added). Branch `hyper-batched-fft`: one batched FFT for
+complex hyperduals (timing pending). Next release 0.10.10 needs the user's OK. Open: #125 (prototype timing), #130.
 
 0.10.8 (2026-12-17, LocalRegistry): the CPU Clenshaw sums several inputs per loop (#118, #120, #123) and fewer arrays
 per price (#111); details under Active work and in `NEWS.md`.
@@ -48,7 +54,6 @@ measured on the runners with `.github/workflows/Lanes.yml` (label `lanes` on a P
 
 | Issue | Symptom | Workaround |
 |:--|:--|:--|
-| EnzymeAD/Enzyme.jl#4108 | Enzyme silently wrong on Float32 Heston (complex `sqrt`/`inv`) | use Float64 |
 | #109 (density part of #88, closed) | density pricers stop at 1e-9 to 1e-10 with the default `M` (Simpson); the Carr-Madan floor was lowered 40-60 times in 0.10.2 (#43) | a larger `M` |
 | #99 | Lewis, COS and the other methods sit on a Float64 floor of about `eps(S0)` (the subtraction from `S0 e^{-dT}`) | the convergence figure draws it (#40); control variate open |
 | #81 | test suite 30-38 minutes on CI (~50 locally) | select suites with `test_args` |
