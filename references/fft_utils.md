@@ -41,7 +41,9 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 
 - `clenshaw_exp_sum` (complex coefficients as real/imaginary arrays, `Val(true)` for the real part only) and
   `clenshaw_cos_sum` (real coefficients) are shared by COS, Lewis smiles and `CosDensity` (its `density_value`, and its
-  `density_array` in `SerialMode`).
+  `density_array` of points on the CPU, through `density_array_points`). `CosDensityMethod` prices through its own
+  `density_integral_price` (#106), so it has no `density_array` per mode (the two methods it had were dead, removed
+  2026-12-18).
 - A smile sums every strike through `clenshaw_exp_sums(c_re, c_im, θ, φ)` (#118, D-017): Re[exp(i φ_j) S(θ_j)], `φ`
   `nothing` for COS. One strike's recurrence is bound by the latency of its dependent FMAs, so on vectors of IEEE floats
   four strikes (`clenshaw_lanes`, fixed at 4 on every CPU measured, D-019) run in one loop over the coefficients
