@@ -57,7 +57,7 @@ so their last bit moves with `N`, the CPU and the Julia version:
 ## Choosing a method
 
 - `LewisMethod` and `CosMethod` are the most accurate. Every method is differentiable with every back-end, Zygote included, see [Automatic differentiation](@ref).
-- `CosMethod` has no range parameter: its range comes from the tails of the model (see [Truncation range](#Truncation-range)) and covers the forward of every strike. A smile shares one range, so all of its strikes reuse the same coefficients, at the price of a larger `N` when the strikes are many standard deviations apart. It expands the put and recovers the call by parity, so calls stay accurate on models with a heavy right tail. On the CPU the strikes of a smile share the phases of the characteristic function, and each strike sums the series with a Clenshaw recurrence, at the cost of one `sincos` instead of one `cos` per term: in Black Scholes with `N = 2^12`, a smile of 100 strikes costs about 3.5 times a single option, rather than about 18. On the GPU the series stays one broadcast over terms and strikes.
+- `CosMethod` has no range parameter: its range comes from the tails of the model (see [Truncation range](#Truncation-range)) and covers the forward of every strike. A smile shares one range, so all of its strikes reuse the same coefficients, at the price of a larger `N` when the strikes are many standard deviations apart. It expands the put and recovers the call by parity, so calls stay accurate on models with a heavy right tail. On the CPU the strikes of a smile share the phases of the characteristic function, and each strike sums the series with a Clenshaw recurrence ([Summing the series of a smile](@ref)), at the cost of one `sincos` instead of one `cos` per term: in Black Scholes with `N = 2^12`, a smile of 100 strikes costs about 3.5 times a single option, rather than about 18. On the GPU the series stays one broadcast over terms and strikes.
 - `LewisMethod` evaluates the characteristic function on the nodes in `[0, A]` only, since the integrand is even. It prices the strikes of a smile from one set of these evaluations: on the CPU each strike sums the quadrature with a Clenshaw recurrence (in Reinsch's form, which stays accurate at the money), at the cost of one `sincos` per strike instead of an `exp` and a `cos` per node, about 6 times faster for smiles of 100-500 strikes with `N = 20000`.
 - `CarrMadanLewisMethod` and `CarrMadanMethod` run one FFT for all strikes, so their cost does not grow with the number of strikes; prices between the nodes of the strike grid come from Lagrange polynomials on six nodes, of order `h⁶` in the step `h = 2π / A` of the grid, which is what limits their accuracy. The interpolant is continuous but its derivatives in the strike jump at the nodes, by about 1e-8 for `CarrMadanLewisMethod(600, 16)`.
 - `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the exponential moments of the model (see [Moments and the wings of the smile](@ref)). Both Carr-Madan methods can choose `A` and `Npow` from a price tolerance, `LewisMethod` its `A` and `N`, and `CosMethod` its `N`, see [below](#Parameters-from-a-tolerance).
@@ -68,6 +68,36 @@ model = MertonProcess(σ, 5.0, 0.03, 0.02)
 pricer(model, und, zero_rate, FFTDensityInverter(), option) - pricer(model, und, zero_rate, LewisMethod(600.0, 20000), option)
 ```
 
+
+## Summing the series of a smile
+
+`CosMethod` and `LewisMethod` price each strike of a smile as a sum of a few hundred to a few thousand terms of the
+form ``c_k \cos(k 	heta + arphi)``. The coefficients ``c_k`` come from the characteristic function and are shared by
+every strike; only ``	heta`` and ``arphi`` change from strike to strike. On the CPU the package does not evaluate one
+cosine per term. It sums the series with the recurrence of Clenshaw (1955), which needs one `sincos` per strike and one
+multiply-add per term.
+
+Near ``	heta = 0``, which `LewisMethod` reaches at the money, the plain recurrence loses digits to cancellation. There
+the package switches to Reinsch's form of the recurrence (Gentleman, 1969; Oliver, 1977), which keeps the error at the
+level of rounding.
+
+**Several strikes in one loop.** Each step of the recurrence needs the result of the step before, so one strike leaves
+most of the processor idle while it waits. The package runs four strikes in the same loop, and eight points for the
+real series of [`CosDensityMethod`](@ref). The recurrences are independent, so the processor overlaps them (Fog,
+*Instruction tables*). A whole calibration loss gets 18-25% faster. Four strikes per loop was the fastest choice on every
+processor measured: Intel with AVX2 and with AVX-512, and Arm.
+
+**Derivatives.** Zygote and Mooncake use derivative rules written for these sums, so they do not record the loop step
+by step.
+
+With ForwardDiff, ``	heta`` itself can carry derivatives: the range of `CosMethod` depends on the model parameters. The
+derivative of the sum with respect to ``	heta`` is a series of the same kind, with coefficients ``i k c_k``. So the
+package moves it into the coefficients, and the recurrence always runs with a plain number for ``	heta``. The gradient
+of a Heston smile in three parameters gets 1.5 times faster on Julia 1.12, and 2.4 times on Julia 1.13. The gain is
+larger on 1.13 because its compiler handles recurrences on dual numbers of three or four partials badly
+(JuliaLang/julia#65855).
+
+On the GPU the series stays one broadcast over terms and strikes.
 
 ## Truncation range
 

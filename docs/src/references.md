@@ -32,6 +32,15 @@
 - C. W. Clenshaw, *A Note on the Summation of Chebyshev Series*, Mathematical Tables and Other Aids to Computation
   9(51), 118–120, 1955. The recurrence that sums the cosine series of a smile, and of a density, at one `sincos` per
   point.
+- W. M. Gentleman, *An Error Analysis of Goertzel's (Watt's) Method for Computing Fourier Coefficients*, The Computer
+  Journal 12(2), 1969. Reinsch's form of the recurrence, accurate near ``	heta = 0`` ([Summing the series of a smile](@ref)).
+- J. Oliver, *An Error Analysis of the Modified Clenshaw Method for Evaluating Chebyshev and Fourier Series*, IMA Journal
+  of Applied Mathematics 20(3), 379–391, 1977. The error bounds of the plain and modified recurrences.
+- A. Fog, *Instruction Tables: Lists of Instruction Latencies, Throughputs and Micro-Operation Breakdowns for Intel, AMD
+  and VIA CPUs*, Technical University of Denmark, <https://www.agner.org/optimize/instruction_tables.pdf>. The latency
+  and throughput of fused multiply-adds, which set how many strikes one loop should sum.
+- J. Revels, M. Lubin and T. Papamarkou, *Forward-Mode Automatic Differentiation in Julia*, arXiv:1607.07892, 2016.
+  ForwardDiff's dual numbers, whose derivative in ``	heta`` the sums carry as a coefficient.
 
 ## Models
 
