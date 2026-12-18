@@ -85,15 +85,9 @@ function density_array(f::CosDensity, y::AbstractArray)
     values = sum(@. f.coefficients' * cos(f.u' * (y_vec - f.a)); dims = 2)
     return reshape(values, size(y))
 end
-# On the CPU, the Clenshaw recurrence at each point (map, for ReverseDiff: the coefficients may be tracked).
-# Both without the tail of coefficients below floatmin / eps, once per call (clenshaw_trim, #96): density_value is the
-# recurrence, and u is not read there.
+# On the CPU, the Clenshaw recurrence at each point, without the tail of coefficients below floatmin / eps, once per
+# call (clenshaw_trim, #96): density_value is the recurrence, and u is not read there.
 clenshaw_trim(f::CosDensity) = CosDensity(clenshaw_trim(f.coefficients), f.u, f.a, f.b)
-function density_array(f::CosDensity, y::AbstractArray, ::FinancialMonteCarlo.SerialMode)
-    f_sum = clenshaw_trim(f)
-    return map(y_j -> density_value(f_sum, y_j), y)
-end
-density_array(f::CosDensity, y::Array, ::FinancialMonteCarlo.SerialMode) = density_array_points(f, y)
 # The angles of density_value at every point, then the series at all of them, the points eight at a time (#123).
 function density_array_points(f, y)
     f_sum = clenshaw_trim(f)
@@ -161,7 +155,4 @@ end
 
 # density_values of a density and points on the CPU: the recurrence too, without the N × K array of the broadcast
 # (7-10 times faster at 1000 points with N = 64-512, and no allocation but the result).
-# A broadcast with the density as an argument (a Ref, by Base.broadcastable of AbstractDensity), not map: map allocates
-# with similar(y), and Enzyme cannot tell that the values stored there, active when the density is, are allowed in an
-# array derived from constant points.
 density_array(f::CosDensity{<:Array}, y::Array) = density_array_points(f, y)
