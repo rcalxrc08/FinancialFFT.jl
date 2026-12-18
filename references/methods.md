@@ -93,8 +93,10 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   Enzyme), the range itself differentiated (#64, D-016). Series truncation: the terms are
   below `|φ(u_k)|` times `cos_payoff_envelope` (vanilla `2[min(1, uL)|1/u - e^h u/(1+u²)| + (e^h+e^a)/(1+u²)]`, binary
   `2 min(L, 1/u)`), their tail beyond `u_N` estimated with `truncation_frequency_bound` (scale `K_max e^{-rT}`, or
-  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (8 P C)`, `C` the sum of the
-  envelope over the terms, never above the `1e-14` floor (the derivatives, #64). Measured 2026-11-26: errors 0.03-0.19 ε
+  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (4 P)` per side, never above the
+  `1e-14` floor (the derivatives, #64): the series with the whole `φ` prices the even `2(b-a)`-periodic extension of
+  the put exactly, and both lie in `[0, P]`, so the range errors are at most `P (P(X<a) + P(X>b))` for any law (#138;
+  it replaced `ε / (8 P C)`, `C` the sum of the envelope over the terms, and its quadrature). Measured 2026-11-26: errors 0.03-0.19 ε
   (the envelope is looser than the Lewis modulus) on BS and the five `model_cases`, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9},
   vanilla and binary, N = 46-214 at ε = 1e-9; the Kou DAX optimum of #101 gets N = 1456 at T = 1/6 (error 1.5e-10,
   where `CosMethod(512)` errs by 1e-2).

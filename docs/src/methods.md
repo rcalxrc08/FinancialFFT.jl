@@ -72,12 +72,12 @@ pricer(model, und, zero_rate, FFTDensityInverter(), option) - pricer(model, und,
 ## Summing the series of a smile
 
 `CosMethod` and `LewisMethod` price each strike of a smile as a sum of a few hundred to a few thousand terms of the
-form ``c_k \cos(k 	heta + arphi)``. The coefficients ``c_k`` come from the characteristic function and are shared by
-every strike; only ``	heta`` and ``arphi`` change from strike to strike. On the CPU the package does not evaluate one
+form ``c_k \cos(k \theta + \varphi)``. The coefficients ``c_k`` come from the characteristic function and are shared by
+every strike; only ``\theta`` and ``\varphi`` change from strike to strike. On the CPU the package does not evaluate one
 cosine per term. It sums the series with the recurrence of Clenshaw (1955), which needs one `sincos` per strike and one
 multiply-add per term.
 
-Near ``	heta = 0``, which `LewisMethod` reaches at the money, the plain recurrence loses digits to cancellation. There
+Near ``\theta = 0``, which `LewisMethod` reaches at the money, the plain recurrence loses digits to cancellation. There
 the package switches to Reinsch's form of the recurrence (Gentleman, 1969; Oliver, 1977), which keeps the error at the
 level of rounding.
 
@@ -90,9 +90,9 @@ processor measured: Intel with AVX2 and with AVX-512, and Arm.
 **Derivatives.** Zygote and Mooncake use derivative rules written for these sums, so they do not record the loop step
 by step.
 
-With ForwardDiff, ``	heta`` itself can carry derivatives: the range of `CosMethod` depends on the model parameters. The
-derivative of the sum with respect to ``	heta`` is a series of the same kind, with coefficients ``i k c_k``. So the
-package moves it into the coefficients, and the recurrence always runs with a plain number for ``	heta``. The gradient
+With ForwardDiff, ``\theta`` itself can carry derivatives: the range of `CosMethod` depends on the model parameters. The
+derivative of the sum with respect to ``\theta`` is a series of the same kind, with coefficients ``i k c_k``. So the
+package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``. The gradient
 of a Heston smile in three parameters gets 1.5 times faster on Julia 1.12, and 2.4 times on Julia 1.13. The gain is
 larger on 1.13 because its compiler handles recurrences on dual numbers of three or four partials badly
 (JuliaLang/julia#65855).
@@ -224,7 +224,10 @@ that the error of the prices is below `ε`. It has two errors, both set by the c
   rare up jumps the range grows to about `L / λ₊`, and a fixed `N` that was accurate at the start of a calibration is not
   at its end.
 - **Range:** the coefficients are computed with `φ`, the transform of the whole density, so the mass outside `[a, b]`
-  enters every term. Its tail probability is the `1e-14` of the fixed form unless `ε` asks for less.
+  enters every term. The series then prices exactly a periodic extension of the put, which stays between `0` and the
+  discounted strike, as the put does: the error of the range is at most the discounted strike times the probability
+  outside `[a, b]`, for any model. Each tail gets `ε / 4` of that, and its probability is the `1e-14` of the fixed form
+  unless `ε` asks for less.
 
 On the same smiles:
 
