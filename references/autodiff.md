@@ -16,8 +16,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   follows holds for the marked functions as it did for the macro.
   ReverseDiff, Mooncake and Enzyme ignore `@ignore_derivatives`: wrap quantities that must stay constants (truncation
   ranges, grid bounds) in `ignore_derivatives_mod` inside the macro (`@ignore_derivatives ignore_derivatives_mod.(…)`),
-  or they become tracked and break integer conversions. The hook is `v_value_mod` (dual numbers, Taylor series, tracked
-  reals), a zero-derivative primitive in the Mooncake extension (on IEEE floats and, since #106, on arrays of them: on
+  or they become tracked and break integer conversions. That hook takes the value through `v_value_mod`, which is
+  FinancialToolbox's `PrimalValues.innermost_value` (dual numbers, Taylor series, tracked reals, nested ones included;
+  the identity on IEEE floats, #145), and is a zero-derivative primitive in the Mooncake extension (on IEEE floats and, since #106, on arrays of them: on
   the GPU Mooncake differentiated the broadcast of the hook as the identity); the macro is still needed for Zygote, and
   keeps it from tracing the computation: outside a marked function Zygote differentiates the hook on a scalar as the
   identity (a single CosDensity option lost the put in its derivative in S0, #106).
@@ -37,8 +38,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Number types (extensions)
 
-- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `brfft_mod` overloads and `v_value_mod`
-  hooks so AD works through the FFT and the range computation. The ForwardDiff `brfft_mod` uses only
+- DualNumbers, HyperDualNumbers, ForwardDiff, TaylorSeries supply `brfft_mod` overloads so AD works through the FFT;
+  the value of their numbers (the range computation) comes from FinancialToolbox's `innermost_value`, so they define no
+  `v_value_mod` of their own any more (#145). The ForwardDiff `brfft_mod` uses only
   broadcasts and one batched `brfft` with the components along a new last dimension (nested duals of a Hessian recurse
   into it, one dimension per level).
 - TaylorSeries covers `Taylor1` and `TaylorN`, for which there is no `cis` (JuliaDiff/TaylorSeries.jl#445): the kernels
@@ -52,7 +54,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## ReverseDiff
 
-- `brfft_mod` recorded as one tape instruction with a `brfft_adjoint` pullback, `v_value_mod` for tracked reals; needs ReverseDiff ≥
+- `brfft_mod` recorded as one tape instruction with a `brfft_adjoint` pullback; needs ReverseDiff ≥
   1.18 (1.17 overflows the stack materializing complex broadcasts of tracked values), and PatternVectors ≥ 0.1.4
   (broadcast style conflict with `TrackedStyle`).
 - ReverseDiff cannot broadcast a function that captures tracked values: pass them as broadcast arguments, or use `map`.
@@ -60,7 +62,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 ## Mooncake (0.5)
 
 - `brfft_mod` is a primitive with `frule!!`/`rrule!!` (Mooncake cannot differentiate the FFTW plan);
-  `ignore_derivatives_mod` and `v_value_mod` are zero-derivative primitives.
+  `ignore_derivatives_mod` is a zero-derivative primitive (`v_value_mod` is the identity on IEEE floats, inlined).
 - Mooncake fails on type-unstable code with small `Union` return types (e.g. `Union{Float16, Float64}`): keep pricing
   paths type stable.
 - It cannot differentiate the complex `sqrt` of Base (it bitcasts): use `sqrt_mod`, overlaid in the extension for
