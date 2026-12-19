@@ -30,6 +30,9 @@ The suites, how to select them, what CI runs.
 - A new suite file is added to `SUITES`; a known failure is a `Broken(toll)` in `cases.jl` (it reports "Unexpected Pass"
   when fixed).
 - Select suites with `test_args` in the fast loop; the full suite takes ~50 minutes locally.
+- Coverage through the public API only (#140): tests reach code through `pricer`, `density`, `density_values` and
+  `f(y)`, not by calling internals, so that uncovered code shows dead code. Uncovered but live: the Enzyme `inactive`
+  declarations and code folded at compile time, GPU-only methods, and rules Mooncake compiles into its own closures.
 
 ## Outputs
 
