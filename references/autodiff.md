@@ -123,8 +123,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   (Heston): it mapped `sqrt`/`inv` of `ComplexF32` to intrinsics with a zero derivative (EnzymeAD/Enzyme.jl#4108).
   0.13.222 fixed it; the test environment requires it, and `test/enzyme_test.jl` checks Float32 Heston on COS and Lewis
   in both modes (2026-12-18).
-- It also fails on `map` over a constant array storing active values (`density_values` of a `CosDensity` broadcasts
-  `density_value.(f, y)`: `Base.broadcastable` of an `AbstractDensity` is a `Ref`, so no `Ref` at the call), on splatted
+- It also fails on `map` over a constant array storing active values (`density_values` of a `CosDensity` on the CPU
+  computes all the points in the Clenshaw lanes, `density_array_points`, #123; the `Base.broadcastable` of densities it
+  once relied on was removed as unused, #140), on splatted
   calls `x -> f(x...)` and on payoff types chosen at run time (the suite's `enzyme_bs_pricer`).
 - Models on a dividend curve (`Underlying(S0, curve)`, what FinancialCalibrator's `adapter`
   builds) need `set_runtime_activity` in reverse mode: the `Curve` holds `Vector`s next to the active parameters

@@ -74,6 +74,16 @@
         @test gradient(score) ≈ exact rtol = 1e-10
         @test gradient(scores) ≈ exact_sum rtol = 1e-10
     end
+    # Scores of the COS density, at a point (the scalar Clenshaw sum and its rules: ChainRules for Zygote, Mooncake's
+    # own) and at an array of points, against ForwardDiff on the same density
+    @testset "CosDensity scores, $backend" for backend in ("ReverseDiff", "Zygote", "Mooncake")
+        y = [-2σ, 0.0, 3σ]
+        score(s) = log(density(model(s[1]), und, ZeroRate(r), CosDensityMethod(), T)(3σ))
+        scores(s) = sum(log.(FinancialFFT.density_values(density(model(s[1]), und, ZeroRate(r), CosDensityMethod(), T), y)))
+        gradient = Dict("ReverseDiff" => h -> ReverseDiff.gradient(h, [σ])[1], "Zygote" => h -> Zygote.gradient(h, [σ])[1][1], "Mooncake" => h -> mooncake_gradient(h, [σ])[1])[backend]
+        @test gradient(score) ≈ ForwardDiff.gradient(score, [σ])[1] rtol = 1e-10
+        @test gradient(scores) ≈ ForwardDiff.gradient(scores, [σ])[1] rtol = 1e-10
+    end
     # FFTDensityInverter prices with the density it returns
     @test pricer(model(σ), und, ZeroRate(r), FFTDensityInverter(), EuropeanOption(T, 105.0)) ≈ pricer(model(σ), und, ZeroRate(r), CosDensityMethod(), EuropeanOption(T, 105.0)) atol = 1e-9
     @test_throws MethodError density(model(σ), und, ZeroRate(r), LewisMethod(600.0, 20000), T)

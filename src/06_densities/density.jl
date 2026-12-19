@@ -13,7 +13,6 @@ the CPU, and [`FinancialFFT.density_values`](@ref)`(f, y)` at an array of log-re
 `[f.a, f.b]`.
 """
 abstract type AbstractDensity end
-Base.broadcastable(x::AbstractDensity) = Ref(x)
 
 """
     density(mcProcess, underlying, zero_rate, method, T)
