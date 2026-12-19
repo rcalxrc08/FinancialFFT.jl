@@ -63,6 +63,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 - `brfft_mod` is a primitive with `frule!!`/`rrule!!` (Mooncake cannot differentiate the FFTW plan);
   `ignore_derivatives_mod` is a zero-derivative primitive (`v_value_mod` is the identity on IEEE floats, inlined).
+- Broadcasts over CPU arrays without a rule of ours go through Mooncake's reverse mode one element at a time
+  (chalk-lab/Mooncake.jl#1375, open: 3-26x slower than Zygote on cheap kernels); the Clenshaw sums and `brfft_mod`
+  have rules. Re-time the Mooncake gradients when it is fixed.
 - Mooncake fails on type-unstable code with small `Union` return types (e.g. `Union{Float16, Float64}`): keep pricing
   paths type stable.
 - It cannot differentiate the complex `sqrt` of Base (it bitcasts): use `sqrt_mod`, overlaid in the extension for
