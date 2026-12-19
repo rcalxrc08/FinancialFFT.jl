@@ -2,13 +2,9 @@ module FinancialFFTTaylorSeriesExt
 
 using FinancialFFT, TaylorSeries, FFTW
 using TaylorSeries: AbstractSeries, constant_term
-import FinancialFFT: v_value_mod, brfft_mod, zero_of_type
+import FinancialFFT: brfft_mod, zero_of_type
 
 series_order(x) = length(x.coeffs) - 1
-
-function v_value_mod(s::Union{Taylor1, TaylorN})
-    return v_value_mod(constant_term(s))
-end
 
 # The zero of a series has the order of the values: their product (the type of a series does not say its order).
 zero_of_type(::Type{<:Union{Taylor1, TaylorN}}, x...) = zero(prod(x))

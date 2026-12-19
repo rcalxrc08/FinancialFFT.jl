@@ -22,9 +22,12 @@ function exp_or_zero(x)
 end
 # real(exp(z)), without the imaginary part of the exponential (zero where exp_or_zero is).
 exp_mod(x) = exp_or_zero(real(x)) * cos(imag(x))
-# The value of a number without its derivatives (extensions: the value of a dual, of a tracked real, the constant term
-# of a Taylor series).
-v_value_mod(s::Real) = s
+# The value of a number without its derivatives: FinancialToolbox's innermost_value (#81, 0.8.9) for the dual numbers,
+# tracked reals and Taylor series of every back-end, nested ones included. On IEEE floats the identity, inlined: there is
+# nothing to strip, exp_or_zero calls it on every element, and Mooncake differentiates it as the identity instead of a
+# primitive per element (innermost_value has a zero-derivative rule).
+v_value_mod(s::Base.IEEEFloat) = s
+v_value_mod(s::Number) = innermost_value(s)
 # Quantities that are constants for differentiation (truncation ranges, grids): the value without derivatives. Use it
 # inside ChainRulesCore.@ignore_derivatives, which Zygote honors (and which keeps it from tracing the computation of the
 # quantity). The value covers the dual numbers, the Taylor series and ReverseDiff, which does not honor the macro;

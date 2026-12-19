@@ -1,11 +1,7 @@
 module FinancialFFTReverseDiffExt
 
 using FinancialFFT, FinancialMonteCarlo, ReverseDiff, FFTW
-import FinancialFFT: v_value_mod, brfft_mod, brfft_adjoint
-
-function v_value_mod(s::ReverseDiff.TrackedReal)
-    return ReverseDiff.value(s)
-end
+import FinancialFFT: brfft_mod, brfft_adjoint
 
 # The vectorised exponents of Black-Scholes and Merton square their complex argument with ^, which fails on a complex of
 # tracked reals (Base promotes the exponent to a tracked real and cannot convert it back to an integer): reached since the

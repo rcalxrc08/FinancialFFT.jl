@@ -11,7 +11,7 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 | `FinancialFFTHyperDualNumbersExt.jl` | the same for hyper-duals |
 | `FinancialFFTForwardDiffExt.jl` | one batched `brfft` with the partials along a new last dimension (nested duals recurse); `clenshaw_exp_sums_parts` of dual smiles at plain θ, the θ partials as one more coefficient partial (#128, D-021) |
 | `FinancialFFTTaylorSeriesExt.jl` | `Taylor1`/`TaylorN`: components through one plan and buffers, `zero_promoted` from values |
-| `FinancialFFTReverseDiffExt.jl` | `brfft_mod` as a tape instruction with cached plans, `v_value_mod` |
+| `FinancialFFTReverseDiffExt.jl` | `brfft_mod` as a tape instruction with cached plans |
 | `FinancialFFTMooncakeExt.jl` | `brfft_mod` primitive, zero-derivative hooks, `sqrt_mod` overlay for `Complex{<:Real}`, `phased_cos_sum` through `@from_rrule` (#107), reverse rules of the CPU Clenshaw sums adding into the tangents (#111) |
 | `FinancialFFTEnzymeCoreExt.jl` | inactive hooks and setup functions, batched forward/reverse rules for `brfft_mod` |
 | `references/autodiff.md` | what each back-end needs and why |
