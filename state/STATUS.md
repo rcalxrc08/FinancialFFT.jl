@@ -5,11 +5,11 @@ the index an agent reads first._ Updated: 2026-12-18
 
 ## Current focus
 
-Unreleased on `master` (2026-12-18): #129 ForwardDiff smiles summed at plain θ (D-021; Heston 3-parameter gradient
-1.5x faster on Julia 1.12, 2.4x on 1.13, JuliaLang/julia#65855), #131 HyperDualNumbers 4.1 (the `real_mod`,
-`imag_mod` and `conj_mod` hooks removed), #132 docs "Summing the series of a smile". Enzyme Float32 Heston is right
-since Enzyme 0.13.222 (#4108; test floor raised, Float32 test added). Branch `hyper-batched-fft`: one batched FFT for
-complex hyperduals (timing pending). Next release 0.10.10 needs the user's OK. Open: #125 (prototype timing), #130.
+0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
+CosMethod(ε) range tail ε/(4P) (#139, 1.5-1.8x faster), `v_value_mod` through FinancialToolbox's `innermost_value`
+(#145), the dead `density_array` per mode removed (#144), CI on Julia lts and 1 (#142; CosDensityMethod with Enzyme
+broken on 1.10, #137). 0.10.10 (2026-12-18): #129 ForwardDiff smiles at plain θ (D-021), #131 HyperDualNumbers 4.1.
+Open: #130, #137, #140 (test audit), #141.
 
 0.10.8 (2026-12-17, LocalRegistry): the CPU Clenshaw sums several inputs per loop (#118, #120, #123) and fewer arrays
 per price (#111); details under Active work and in `NEWS.md`.

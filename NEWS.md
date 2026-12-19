@@ -1,5 +1,21 @@
 # FinancialFFT.jl release notes
 
+## 0.11.0 (2026-12-19)
+
+- Breaking: the complex `fft` support is removed (#143). With FinancialFFT loaded, FFTW's `fft`/`fft!` were
+  differentiable on DualNumbers, HyperDualNumbers, ForwardDiff and TaylorSeries numbers, and under ReverseDiff,
+  Mooncake and Enzyme, for any caller; `plan_fft_mod!`, `fft_mod!` and `InPlaceFFTPlan` are gone too. No pricer or
+  density has used them since the Carr-Madan methods moved to `brfft` (#43, 0.10.2). The `brfft_mod` rules stay.
+- `CosMethod(ε)`: the tail of the truncation range is ε/(4P), from the periodic extension of the put, and the range is
+  computed once (#138, #139): 1.5-1.8x faster.
+- The value of a number without its derivatives (`v_value_mod`) is FinancialToolbox's `PrimalValues.innermost_value`
+  (FinancialToolbox 0.8.9, now a direct dependency): every dual type and nesting, HyperDualNumbers over ForwardDiff
+  included; the identity on IEEE floats (#145). The five extension methods are removed.
+- Removed the dead `density_array(::CosDensity, y, ::SerialMode)`: `CosDensityMethod` prices through its own
+  `density_integral_price` (#144).
+- CI on Julia lts (1.10) and 1 (#142). On Julia 1.10, `CosDensityMethod` fails with Enzyme (the coefficients of the
+  density are not inferred there, #137); it works from Julia 1.11.
+
 ## 0.10.10 (2026-12-18)
 
 - ForwardDiff smiles (COS, Lewis): the Clenshaw sums of dual coefficients and dual points run at plain θ, the θ partials
