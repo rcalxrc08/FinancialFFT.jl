@@ -15,9 +15,12 @@ exponential_moment_bound(e::TailExponent) = exponential_moment_bound(e.model, e.
 compute_ts(s, exponent, log_epss) = @muladd inv(s) * (exponent(s) - log_epss)
 compute_ts(s, model, T, log_epss, mul) = compute_ts(s, TailExponent(model, T, mul), log_epss)
 
-complex_step(s, model) = eps(s)
-# Large imaginary parts cancel out in the Heston exponent when γ is imaginary: a step of the order of eps is lost in the rounding.
-complex_step(s, ::FinancialMonteCarlo.HestonProcess) = sqrt(eps(s))
+complex_step(s, model) = sqrt(eps(s))
+# Use sqrt(eps(s)) for every model. For Heston with γ imaginary, the imaginary parts of exp(-γT) and the logarithm cancel
+# in the real exponent, so their rounding is divided by h along with κ′. At T = 0.001, HestonProcess(0.3, 0.2, 0, 1.5,
+# -0.7, 0.04), lower tail, eps(s) gives κ′ = 0.06974 instead of the BigFloat reference 0.12159; sqrt(eps(s)) gives
+# 0.05004837 at its optimum and a range endpoint of -0.05004837 instead of -0.06614891. The larger step changes no
+# meaningful Chernoff objective for the other supported models in the tested cases.
 complex_step(s, e::TailExponent) = complex_step(s, e.model)
 
 # t'(s) = (g(s) - L) / s², with g(s) = s κ'(s) - κ(s) for the exponent κ and L = -log ε. For a convex κ, g'(s) = s κ''(s) > 0:

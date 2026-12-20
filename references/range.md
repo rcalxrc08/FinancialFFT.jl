@@ -8,7 +8,13 @@ its figure `chernoff` must stay in step with this file.)
   `s` (#38): `t'(s)` has the sign of `g(s) - L`, `g = s κ' - κ` (increasing for a convex exponent `κ`), `L = -log ε`,
   and one complex step of `κ` gives `g` (real part `κ`, imaginary part over `h` `κ'`; `chernoff_g`); `mul = 1` is the
   upper tail, so the endpoint is `driftT + mul t`, and only skewed models tell the two sides apart.
-- The complex step is `eps(s)`, except for Heston (`sqrt(eps(s))`), whose imaginary parts cancel when `γ` is imaginary.
+- The complex step is `sqrt(eps(s))` for every model. With Heston, when `γ` is imaginary, rounding in the cancelling
+  imaginary parts of `exp(-γT)` and the logarithm is divided by the step along with `κ′`. Reproduced at
+  `HestonProcess(0.3, 0.2, 0, 1.5, -0.7, 0.04)`, `T = 0.001`, lower tail: `eps(s)` gives `κ′ = 0.06974` against a
+  BigFloat reference `0.12159`, while `sqrt(eps(s))` yields the endpoint `-0.05004837` (the `eps` result is
+  `-0.06614891`). The larger step changes no meaningful Chernoff objective for the other supported models in the tested
+  cases. At the removable `γ = 0` point (`s = 1`, `κ + λ = ρσ`), the search evaluates `s = 1` when its admissible upper
+  bound is sufficiently above 2; `sqrt(eps(s))` remains finite and accurate there without a special case.
 - The bracket starts at `s_min = 1` and at the Gaussian guess `s sqrt(L / g(s))` from it (exact for Black Scholes,
   `~1/√T`, beyond the root for heavier tails), moved to the next guess, at least doubled, while `g < L`, and halved
   towards the lower end where the exponent overflows (`g` not finite).

@@ -99,6 +99,64 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
     end
 end
 
+# BigFloat central differences at two step sizes validate the real Heston derivative independently of the complex step.
+function big_heston_derivative(model, T, mul, s)
+    setprecision(BigFloat, 256) do
+        model_big = HestonProcess((BigFloat(getfield(model, i)) for i in 1:fieldcount(typeof(model)))...)
+        s_big = BigFloat(s)
+        κ(x) = FinancialFFT.characteristic_exponent_i(BigFloat(mul) * x, model_big, BigFloat(T))
+        h = BigFloat("1e-30") * max(one(s_big), abs(s_big))
+        d1 = (κ(s_big + h) - κ(s_big - h)) / (2h)
+        h /= 100
+        d2 = (κ(s_big + h) - κ(s_big - h)) / (2h)
+        @test abs(d2 - d1) < BigFloat("1e-30")
+        return Float64(d2)
+    end
+end
+
+@testset "Heston complex-step derivative" begin
+    model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
+    T, epss = 0.001, 1e-12
+    for mul in (-1, 1)
+        exponent = FinancialFFT.TailExponent(model, T, mul)
+        s = FinancialFFT.chernoff_optimum(exponent, log(epss), 1.0, sqrt(eps()))
+        z = mul * s
+        β = model.κ + model.λ - model.ρ * model.σ * z
+        α = z * (z - 1)
+        @test β^2 - model.σ^2 * α < 0
+
+        derivative = big_heston_derivative(model, T, mul, s)
+        h = FinancialFFT.complex_step(s, exponent)
+        dκ_sqrt = imag(exponent(s + im * h)) / h
+        dκ_eps = imag(exponent(s + im * eps(s))) / eps(s)
+        @test isapprox(dκ_sqrt, derivative; rtol = 2e-6)
+        @test abs(dκ_eps - derivative) > 0.1 * abs(derivative)
+    end
+    a, b = FinancialFFT.compute_chernoff_extrema(model, T, epss, 0.0)
+    @test isapprox(a, -0.050048369825669285; rtol = 1e-7)
+    @test isapprox(b, 0.04423863426080821; rtol = 1e-7)
+end
+
+@testset "common Chernoff complex step, $name" for (name, model) in vcat(["BlackScholes" => BlackScholesProcess(0.2)], model_cases())
+    exponent = FinancialFFT.TailExponent(model, 1.0, 1)
+    @test FinancialFFT.complex_step(2.0, exponent) == sqrt(eps(2.0))
+end
+
+@testset "Heston gamma-zero complex step" begin
+    model = HestonProcess(1.0, 0.2, 0.0, 0.5, 0.5, 0.04) # κ + λ = ρσ at s = 1
+    T, mul = 0.1, 1
+    exponent = FinancialFFT.TailExponent(model, T, mul)
+    bound = FinancialFFT.exponential_moment_bound(model, mul, T)
+    @test bound * (1 - sqrt(eps())) / 2 > 1
+    @test isfinite(FinancialFFT.chernoff_g(1.0, exponent)) # s_min = 1 is the search's first evaluation
+    s_opt = FinancialFFT.chernoff_optimum(exponent, log(1e-12), 1.0, sqrt(eps()))
+    @test isfinite(s_opt) && s_opt > 1
+    derivative = big_heston_derivative(model, T, mul, 1.0)
+    h = FinancialFFT.complex_step(1.0, exponent)
+    dκ = imag(exponent(1.0 + im * h)) / h
+    @test isapprox(dκ, derivative; rtol = 2e-6)
+end
+
 # The range at constant optima (chernoff_optima, then chernoff_range) is differentiable, and its derivative is that of the
 # bound minimised again at every parameter, since t'(s*) = 0: what CosMethod differentiates (#64, D-016).
 @testset "derivative of the range at constant optima, $name" for (name, model_of) in ("Black Scholes" => (σ -> BlackScholesProcess(σ)), "Heston" => (σ -> HestonProcess(σ, 0.2, 0.0, 1.5, -0.7, 0.04)), "NIG" => (σ -> NormalInverseGaussianProcess(σ, -0.1, 0.2)))
