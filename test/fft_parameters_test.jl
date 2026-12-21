@@ -117,6 +117,61 @@
         end
         @test FinancialFFT.cos_fixed_method(CosMethod(256), heston, und, zero_rate, smile) == CosMethod(256)
     end
+    @testset "put-weighted moving-boundary bound" begin
+        fold(x, a, b) = a + (b - a) * (let t = mod((x - a) / (b - a), 2); t <= 1 ? t : 2 - t end)
+        fold_derivative(x, a, b, da, db) = let m = floor(Int, (x - a) / (b - a)); iseven(m) ? m * (da - db) : (1 - m) * da + (1 + m) * db end
+        sampled_supremum(a, b, da, db, s, side) = begin
+            D = b - a
+            xs = side == :right ? range(b + 1e-8 * D, b + 100D; length = 100_001) : range(a - 100D, a - 1e-8 * D; length = 100_001)
+            maximum(begin
+                q = fold(x, a, b)
+                w = q < 0 ? exp(q) * abs(fold_derivative(x, a, b, da, db)) : 0.0
+                w * exp(-s * (side == :right ? x - b : x - a))
+            end for x in xs)
+        end
+        @testset "all periodic cells, a = $a, b = $b" for (a, b) in ((-2.0, 1.0), (-2.0, -0.5), (0.25, 1.5))
+            da, db = -1.7, 2.3
+            D = b - a
+            for x in (a - 3.3D, a - 0.7D, a + 0.3D, b + 0.25D, b + 3.4D)
+                endpoint_partials = ForwardDiff.gradient(z -> fold(x, z[1], z[2]), [a, b])
+                @test endpoint_partials ≈ [fold_derivative(x, a, b, 1.0, 0.0), fold_derivative(x, a, b, 0.0, 1.0)] atol = 1e-12
+            end
+            for (s, side, sideval) in ((-0.8, :left, Val(:left)), (0.4, :right, Val(:right)), (-1.6, :left, Val(:left)), (1.3, :right, Val(:right)))
+                bound = FinancialFFT.cos_put_folding_supremum(a, b, da, db, s, sideval)
+                sampled = sampled_supremum(a, b, da, db, s, side)
+                @test sampled <= bound * (1 + 1e-12) + 1e-14
+                a >= 0 && @test iszero(bound)
+            end
+        end
+
+        T, K = 1.1, 105.0
+        shift = log(S0 / K)
+        scale = K * exp(-r * T)
+        normal_density(x, μ, v) = exp(-((x - μ) / v)^2 / 2) / (v * sqrt(2π))
+        @testset "Black–Scholes quadrature, tail = $tail" for tail in (1e-14, 1e-10, 1e-6, 1e-4)
+            range_at(sigma_) = begin
+                model = BlackScholesProcess(sigma_)
+                s_minus, s_plus = FinancialFFT.chernoff_optima(model, T, log(tail), 1.0, sqrt(eps(Float64)))
+                lo, hi = FinancialFFT.chernoff_range(model, T, (r - d) * T, log(tail), s_minus, s_plus)
+                return lo + shift, hi + shift, s_minus, s_plus
+            end
+            a, b, s_minus, s_plus = range_at(sigma)
+            da = ForwardDiff.derivative(s -> first(range_at(s)), sigma)
+            db = ForwardDiff.derivative(s -> last(range_at(s)), sigma)
+            μ = shift + (r - d - sigma^2 / 2) * T
+            v = sigma * sqrt(T)
+            dx = 0.0005
+            actual_B = scale * sum(begin
+                x = -10 + (i - 0.5) * dx
+                q = fold(x, a, b)
+                q < 0 ? exp(q) * fold_derivative(x, a, b, da, db) * normal_density(x, μ, v) * dx : 0.0
+            end for i in 1:40_000)
+            bound = FinancialFFT.cos_moving_boundary_bound(a, b, da, db, -s_minus, s_plus, tail, scale)
+            @test abs(actual_B) <= bound + 1e-14
+            @test bound >= 0
+        end
+        @test_throws DomainError FinancialFFT.cos_moving_boundary_bound(-1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 0.0, 1.0)
+    end
     @test CosMethod(1e-8) isa CosMethod{<:FinancialFFT.CosTolerance}
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError CosMethod(-1e-8)

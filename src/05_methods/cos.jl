@@ -140,6 +140,62 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 (e::CosPayoffEnvelope{VanillaPayoff})(u) = 2 * (min(one(u), u * (e.h - e.a)) * abs(inv(u) - exp(e.h) * u / (1 + u^2)) + (exp(e.h) + exp(e.a)) / (1 + u^2))
 (e::CosPayoffEnvelope{BinaryPayoff})(u) = 2 * min(e.h - e.a, inv(u))
 
+# Supremum of exp(-c n) (α + β n) over real n ≥ 0. The continuous supremum
+# bounds the integer cell indices, and its only candidates are n = 0 and the stationary point.
+function cos_affine_exponential_sup(c, α, β)
+    c > zero(c) || return iszero(β) ? α : Inf * one(c)
+    iszero(β) && return α
+    n_star = inv(c) - α / β
+    n_star <= zero(n_star) && return α
+    isfinite(n_star) || return oftype(α + β, Inf)
+    return max(α, exp(-c * n_star) * (α + β * n_star))
+end
+
+# A payoff-weighted endpoint derivative over one full periodic tail, for the put
+# folding map q(x) = a + (b-a) F((x-a)/(b-a)). The first cell is evaluated
+# exactly. Later cells use |∂q| ≤ α + βn and the closed-form envelope above.
+function cos_put_folding_supremum(a, b, da, db, s, ::Val{:right})
+    a >= zero(a) && return zero(a + b + da + db + s)
+    s > zero(s) || throw(DomainError(s, "right-tail Chernoff exponent must be positive"))
+    D = b - a
+    C = abs(da) + abs(db)
+    c = 2 * s * D
+    first_cell = b <= zero(b) ? 2 * abs(db) * exp(b) : 2 * abs(db) * exp(-s * b)
+    # Even cells m=2n start at a distance (2n-1)D and have |∂q| ≤ 2nC;
+    # odd cells m=2n+1 start at 2nD and have |∂q| ≤ 2|db|+2nC.
+    even_cells = exp(-s * D) * cos_affine_exponential_sup(c, 2 * C, 2 * C)
+    odd_cells = exp(-2 * s * D) * cos_affine_exponential_sup(c, 2 * abs(db) + 2 * C, 2 * C)
+    return max(first_cell, even_cells, odd_cells)
+end
+
+function cos_put_folding_supremum(a, b, da, db, s, ::Val{:left})
+    a >= zero(a) && return zero(a + b + da + db + s)
+    s < zero(s) || throw(DomainError(s, "left-tail Chernoff exponent must be negative"))
+    D = b - a
+    C = abs(da) + abs(db)
+    p = abs(s)
+    c = 2 * p * D
+    first_cell = b <= zero(b) ? 2 * abs(da) * exp(max(a, b - p * D)) : 2 * abs(da) * exp(min(one(p), p) * a)
+    # Cells m=-2n start (2n-1)D from a with |∂q| ≤ 2nC; cells m=-(2n+1)
+    # start 2nD from a with |∂q| ≤ 2|da|+2nC.
+    even_cells = exp(-p * D) * cos_affine_exponential_sup(c, 2 * C, 2 * C)
+    odd_cells = exp(-2 * p * D) * cos_affine_exponential_sup(c, 2 * abs(da) + 2 * C, 2 * C)
+    return max(first_cell, even_cells, odd_cells)
+end
+
+# Since exp(-s t(s)) M(s) = tail at a Chernoff endpoint, the endpoint
+# derivatives supplied by the caller give this moving-boundary bound directly.
+# `s_minus` is signed and negative (the range optimizer stores its magnitude);
+# `tail` may be an upper bound for an interior strike of a shared smile range.
+function cos_moving_boundary_bound(a, b, da, db, s_minus, s_plus, tail, scale)
+    a < b || throw(ArgumentError("COS interval must satisfy a < b"))
+    zero(tail) < tail <= one(tail) || throw(DomainError(tail, "tail must be in (0, 1]"))
+    scale >= zero(scale) || throw(DomainError(scale, "price scale must be nonnegative"))
+    K_minus = cos_put_folding_supremum(a, b, da, db, s_minus, Val(:left))
+    K_plus = cos_put_folding_supremum(a, b, da, db, s_plus, Val(:right))
+    return scale * tail * (K_minus + K_plus)
+end
+
 # CosMethod(ε): the price is P Σ_k c_k cos(…) with P = K e^{-rT} (vanilla) or e^{-rT} (binary) and |c_k| below
 # envelope(u_k) |φ(u_k)| / (b - a), u_k = k π / (b - a), so that Σ_{k > N} ≈ (1/π) ∫_{u_N}^∞ envelope |φ| du, the
 # integral of the Lewis and Carr-Madan bounds (frequency_error_terms, fft_parameters.jl). Two errors, ε / 2 each:

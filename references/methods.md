@@ -106,6 +106,13 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
   that prices as `CosMethod(ε)` does at given parameters (`cos_tolerance_choice` also returns the tail it chose below
   the floor), bit for bit.
+- The private `cos_moving_boundary_bound(a, b, da, db, s_minus, s_plus, tail, scale)` bounds only the moving-boundary
+  contribution of the put's periodic extension: `scale * tail * (K_minus + K_plus)`. `da` and `db` are the propagated
+  endpoint derivatives in one parameter direction; `s_minus` is signed negative (`chernoff_optima` stores its magnitude),
+  and `s_plus` is positive. The folding supremum evaluates the first cell and uses a continuous affine-exponential
+  envelope for every later cell; it handles `a ≥ 0` (zero put) and `b ≤ 0` separately. It is not a bound on the
+  score-weighted term, the finite-series remainder, or total gradient error, and it does not affect pricing or interval
+  selection.
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 
 ## Lewis (`lewis.jl`)
