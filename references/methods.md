@@ -105,6 +105,11 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   smile at 96 terms: 2e-5 → 1e-7 with `tail = 1e-8`; FinancialCalibrator.jl#66, Heston on DAX: at 128 terms the implied
   volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
   that prices as `CosMethod(ε)` does at given parameters (the `N` and the tail of `cos_tolerance_choice`), bit for bit.
+- `truncation_frequency_bound` (Lewis and COS) sums the terms from the largest frequency down, stops where the sum reaches
+  `ε / 2` and skips blocks of 16 nodes between two negligible terms (2026-12-22): the same node as the sum of all 2048 in
+  960 cases (ten models, T from 0.004 to 10, ε from 1e-2 to 1e-12, vanilla and binary, Float32 and Float64, with and
+  without the gradient weight), with 149 evaluations of the exponent in the median and 743 at most. The timings of the
+  choice above are from before. Carr-Madan still needs every term (its weight depends on `A`).
 - `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
   compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the tail uses `min(ε, ε_g)`.
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
