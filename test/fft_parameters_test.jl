@@ -144,7 +144,7 @@
             end
         end
 
-        T, K = 1.1, 105.0
+        sigma, T, K = 0.2, 1.1, 105.0
         shift = log(S0 / K)
         scale = K * exp(-r * T)
         normal_density(x, μ, v) = exp(-((x - μ) / v)^2 / 2) / (v * sqrt(2π))
