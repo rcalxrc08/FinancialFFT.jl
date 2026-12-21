@@ -1,9 +1,13 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-18
+the index an agent reads first._ Updated: 2026-12-21
 
 ## Current focus
+
+Branch `cos-gradient-aware-tail` (#148, #141, D-022): `CosMethod(ε)` without the 1e-14 tail floor (5-60% fewer terms) and
+`CosMethod(ε; gradient_tolerance)`; benchmark part "Tolerance". Next: FinancialCalibrator with it (loss calls and optimum on
+DAX), a certified bound of the differentiated series (#151). The Chernoff complex step is one for every model (#149, PR #150).
 
 0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
 CosMethod(ε) range tail ε/(4P) (#139, 1.5-1.8x faster), `v_value_mod` through FinancialToolbox's `innermost_value`

@@ -14,8 +14,7 @@
     resolved(method::CarrMadanMethod, model, zr, opt; und) = CarrMadanMethod(FinancialFFT.fft_grid(method.grid, method, model, und, zr, opt)..., method.α)
     resolved(method::CarrMadanLewisMethod, model, zr, opt; und) = CarrMadanLewisMethod(FinancialFFT.fft_grid(method.grid, method, model, und, zr, opt)...)
     resolved(method::LewisMethod, model, zr, opt; und) = LewisMethod(FinancialFFT.quadrature_grid(method.grid, method, model, und, zr, opt)...)
-    # the number of terms; the range is the one of the fixed form unless ε is below its tail probability
-    resolved(method::CosMethod, model, zr, opt; und) = CosMethod(last(FinancialFFT.cos_range_and_terms(method.grid, model, und, zr, opt)))
+    resolved(method::CosMethod, model, zr, opt; und) = FinancialFFT.cos_fixed_method(method, model, und, zr, opt)
     # the float type of the grid, where the method has one (COS has only a number of terms)
     grid_float_type(method) = hasproperty(method.grid, :A) ? typeof(method.grid.A) : nothing
     @testset "Black Scholes, $name, $payoff, T = $T, ε = $ε" for (name, ctor) in constructors, T in (0.1, 2.0), ε in (1e-5, 1e-9), (payoff, opt) in smiles(T)
@@ -39,8 +38,8 @@
         @test_throws ArgumentError pricer(model, und, zero_rate, ctor(1e-10; too_few_nodes[name]...), EuropeanOption(1.0, 100.0))
     end
     # The parameters are constants: the gradients are those of the method with the same parameters, given, on every
-    # back-end. At ε = 1e-12 the tail probability of the COS range is below its 1e-14 floor, the branch that a large
-    # strike takes at 1e-10 (DAX, FinancialCalibrator#10): its dual tail reached the Chernoff bracketing.
+    # back-end. The tail probability of the COS range comes from ε and the discounted strike: a constant too, since a dual
+    # tail reached the Chernoff bracketing (FinancialCalibrator#10).
     @testset "AD, $name, ε = $ε" for (name, ctor) in constructors, ε in (1e-9, 1e-12)
         opt = EuropeanOption(1.0, 100.0)
         x = [S0, r, 0.2]
@@ -50,8 +49,7 @@
         @test grid_float_type(fixed) in (Float64, nothing)
         reference = ForwardDiff.gradient(price(fixed), x)
         @test abs(reference[3] - blsvega(S0, 100.0, r, 1.0, 0.2, d)) < 1e-7
-        # below the floor the range is wider than the one of the fixed form with the same N: 6e-12 apart
-        tol = name == "CosMethod" && ε < 1e-10 ? 1e-10 : 1e-12
+        tol = 1e-12
         @test maximum(abs.(ForwardDiff.gradient(price(method), x) .- reference)) < tol
         @test maximum(abs.(ReverseDiff.gradient(price(method), x) .- reference)) < tol
         @test maximum(abs.(only(Zygote.gradient(price(method), x)) .- reference)) < tol
@@ -107,16 +105,57 @@
         end
         @test maximum(abs.(ForwardDiff.gradient(price, x0) - fd)) < 1e-6 * maximum(abs.(fd))
         @test maximum(abs.(only(Zygote.gradient(price, x0)) - fd)) < 1e-6 * maximum(abs.(fd))
-        # at the floor of 1e-14 and below it (a tiny ε on a wide smile)
+        # a tail above the 1e-14 of the fixed form, and below it (a tiny ε on a wide smile)
         @testset "cos_fixed_method, ε = $ε" for (ε, opt) in ((1e-8, smile), (1e-13, FinancialMonteCarlo.EuropeanOptionSmile(0.1, [50.0, 400.0], [false, true])))
             method = CosMethod(ε)
             fixed = FinancialFFT.cos_fixed_method(method, heston, und, zero_rate, opt)
             @test fixed isa CosMethod{<:FinancialFFT.CosTerms}
-            @test (fixed.grid.tail === nothing) == (ε == 1e-8)
+            @test fixed.grid.tail ≈ ε / (4 * maximum(opt.K) * exp(-r * opt.T))
             @test pricer(heston, und, zero_rate, fixed, opt) == pricer(heston, und, zero_rate, method, opt)
         end
         @test FinancialFFT.cos_fixed_method(CosMethod(256), heston, und, zero_rate, smile) == CosMethod(256)
     end
+    # gradient_tolerance (#148): the relative derivatives θ ∂V/∂θ in the spot, the rates and every parameter of the model, in
+    # units of the price. The series of the price alone leaves them several ε off (3-20 ε here), the range does not matter:
+    # its tail ε / (4P) adds less than 1e-3 ε to them. References: a range of 1e-16 with 4096 terms, blsprice for the Hessian.
+    @testset "gradient tolerance, $model_name" for (model_name, model_of, p) in (("Black Scholes", p -> BlackScholesProcess(p[1]), [0.2]), ("Variance Gamma", p -> VarianceGammaProcess(p...), [0.2, 0.03, 0.01]), ("Heston", p -> HestonProcess(p[1], p[2], 0.0, p[3], p[4], p[5]), [0.3, 0.2, 1.5, -0.7, 0.04]))
+        ε = 1e-7
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(0.1, [70.0, 100.0, 130.0], [false, true, true])
+        x = vcat([S0, r, d], p)
+        prices(method, x) = pricer(model_of(x[4:end]), Underlying(x[1], x[3]), ZeroRate(x[2]), method, smile)
+        relative_jacobian(method) = ForwardDiff.jacobian(z -> prices(method, x .* exp.(z)), zero(x))
+        reference = CosMethod(2^12; tail = 1e-16)
+        error_of(method) = maximum(abs.(relative_jacobian(method) .- relative_jacobian(reference)))
+        both = CosMethod(ε; gradient_tolerance = ε)
+        @test maximum(abs.(prices(both, x) .- prices(reference, x))) < ε
+        @test error_of(both) < ε < error_of(CosMethod(ε))
+        tail = FinancialFFT.cos_fixed_method(CosMethod(ε), model_of(p), und, zero_rate, smile).grid.tail
+        @test error_of(CosMethod(2^12; tail = tail)) < ε / 100
+        # a loose gradient tolerance leaves the terms of the price
+        @test prices(CosMethod(ε; gradient_tolerance = 1.0), x) == prices(CosMethod(ε), x)
+        total(x) = sum(prices(both, x))
+        @test only(Zygote.gradient(total, x)) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
+        @test mooncake_gradient(total, x) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
+    end
+    # the second derivatives do not need a smaller tail either (the reason of the former floor of 1e-14)
+    @testset "second derivatives with the tail of the tolerance" begin
+        ε = 1e-6
+        x = [S0, 0.2]
+        tail = FinancialFFT.cos_fixed_method(CosMethod(ε), BlackScholesProcess(x[2]), und, zero_rate, EuropeanOption(1.0, 105.0)).grid.tail
+        hessian = ForwardDiff.hessian(x -> pricer(BlackScholesProcess(x[2]), Underlying(x[1], d), zero_rate, CosMethod(256; tail = tail), EuropeanOption(1.0, 105.0)), x)
+        exact = ForwardDiff.hessian(x -> blsprice(x[1], 105.0, r, 1.0, x[2], d), x)
+        @test maximum(abs.(hessian .- exact) .* (x * x')) < ε
+    end
+    @test_throws DomainError CosMethod(1e-6; gradient_tolerance = 0.0)
+    @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8; gradient_tolerance = 1e-6), last(smiles(1.0)[1]))) isa Vector{Float64}
+    # Variance Gamma with |φ| ~ u^(-2/3): the series of the price converges, the one of its derivative in the spot does not
+    # within the largest frequency
+    let model = VarianceGammaProcess(0.25, -0.15, 0.3), opt = EuropeanOption(0.1, 100.0)
+        @test pricer(model, und, zero_rate, CosMethod(1e-4), opt) isa Float64
+        @test_throws ArgumentError pricer(model, und, zero_rate, CosMethod(1e-4; gradient_tolerance = 1e-4), opt)
+    end
+    # a tolerance near the price keeps a range
+    @test abs(pricer(BlackScholesProcess(0.2), Underlying(1.0, d), zero_rate, CosMethod(0.5), EuropeanOption(1.0, 1.0)) - blsprice(1.0, 1.0, r, 1.0, 0.2, d)) < 1e-2
     @test CosMethod(1e-8) isa CosMethod{<:FinancialFFT.CosTolerance}
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError CosMethod(-1e-8)
