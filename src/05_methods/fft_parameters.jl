@@ -41,7 +41,8 @@ function aliasing_chernoff_bound(model, T, c, γ, k_min, drift, corr, log_epss)
 end
 
 # Quadrature nodes of E(A): trapezoidal rule in log v (order du², weights from PatternVectors), on [1e-3, 1e6].
-fft_error_nodes(FT) = exp.(range(log(one(FT) / 1000), log(FT(10)^6), length = 2048))
+fft_error_log_nodes(FT) = range(log(one(FT) / 1000), log(FT(10)^6), length = 2048)
+fft_error_nodes(FT) = exp.(fft_error_log_nodes(FT))
 
 # The terms of E(A) = scale / π ∫ |ψ(v)| w(v) dv on the nodes u of fft_error_nodes: trapezoidal rule in log v, weights
 # du / 2 times 1, 2, …, 2, 1 (PatternVectors), and the Jacobian u of v = exp(log v).
@@ -78,14 +79,40 @@ function interpolation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) wh
     return hi
 end
 
-# LewisMethod, which does not interpolate: the truncation only, E(A) = the sum of the terms at the nodes u >= A, a step
-# function of A. Its smallest node whose tail sum is below ε comes from one reverse cumulative sum, without a search:
-# exact at the resolution of the nodes (1% in A), and conservative (the node, not the step below it). At least 1.
+# LewisMethod and CosMethod, which do not interpolate: the truncation only, E(A) = the sum of the terms at the nodes
+# u >= A, a step function of A. Its smallest node whose tail sum is below ε, at least 1: exact at the resolution of the nodes
+# (1% in A), and conservative (the node, not the step below it). The terms are those of frequency_error_terms, summed from
+# the largest frequency down and only as far as the sum reaches ε: the characteristic function is the cost, and half of the
+# nodes or more are below A. Above A it has mostly vanished: a block of 16 nodes (a factor 1.17 in u) between two
+# terms that cannot change the comparison with ε is skipped.
 function truncation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where {FT}
-    u, m = frequency_error_terms(modulus, scale)
-    tail = reverse(cumsum(reverse(m)))
-    last(tail) > ε && throw(frequency_bound_error(tolerance))
-    return max(one(FT), u[findfirst(<=(ε), tail)])
+    log_u = fft_error_log_nodes(FT)
+    n = length(log_u)
+    du = step(log_u)
+    # the trapezoidal rule in log u: weight du, halved at the last node (the first one is below 1, never reached)
+    function term(i)
+        u = exp(log_u[i])
+        return scale * (i == n ? du / 2 : du) * u * modulus(u) * invπ
+    end
+    negligible = ε * eps(FT) / n
+    tail = zero(FT)
+    i, term_i = n, term(n)
+    while log_u[i] > 0
+        j = max(i - 16, 1)
+        term_j = term(j)
+        if !(term_i < negligible && term_j < negligible)
+            for k = i:-1:(j + 1)
+                tail += k == i ? term_i : term(k)
+                # not tail > ε: a NaN term stops the sum too
+                if !(tail <= ε)
+                    k == n && throw(frequency_bound_error(tolerance))
+                    return max(one(FT), exp(log_u[k + 1]))
+                end
+            end
+        end
+        i, term_i = j, term_j
+    end
+    return one(FT)
 end
 
 # A_min and b_min become constants for differentiation here: ReverseDiff tracks the Chernoff bound (it does not honor
