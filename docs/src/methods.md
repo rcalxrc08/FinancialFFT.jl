@@ -214,7 +214,7 @@ FinancialFFT.quadrature_grid(lewis.grid, lewis, model, und, zero_rate, smile), m
 
 ### CosMethod
 
-`CosMethod(ε)` keeps the [truncation range](#Truncation-range) of the fixed form and chooses the number of terms `N`, so
+`CosMethod(ε)` chooses the number of terms `N` and the tail probability of the [truncation range](#Truncation-range), so
 that the error of the prices is below `ε`. It has two errors, both set by the characteristic function `φ`:
 
 - **Series truncation, `N`:** the term `k` of the cosine series is `|φ(u_k)|`, at the frequency `u_k = k π / (b - a)`,
@@ -226,8 +226,7 @@ that the error of the prices is below `ε`. It has two errors, both set by the c
 - **Range:** the coefficients are computed with `φ`, the transform of the whole density, so the mass outside `[a, b]`
   enters every term. The series then prices exactly a periodic extension of the put, which stays between `0` and the
   discounted strike, as the put does: the error of the range is at most the discounted strike times the probability
-  outside `[a, b]`, for any model. Each tail gets `ε / 4` of that, and its probability is the `1e-14` of the fixed form
-  unless `ε` asks for less.
+  outside `[a, b]`, for any model. Each tail gets `ε / 4` of that.
 
 On the same smiles:
 
@@ -235,6 +234,40 @@ On the same smiles:
 cosm = CosMethod(1e-9)
 last(FinancialFFT.cos_range_and_terms(cosm.grid, model, und, zero_rate, smile)), maximum(abs.(pricer(model, und, zero_rate, cosm, smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
 ```
+
+#### Accuracy of the derivatives
+
+A price accurate to `ε` does not have a gradient accurate to `ε`. Differentiating the term `k` of the series brings down a
+factor of about its frequency `u_k`, so the terms beyond `N`, small in the price, weigh more in its derivatives: on the
+models of the package, at maturities from 0.01 to 5 years, the relative derivatives `θ ∂V/∂θ` of `CosMethod(ε)` err by
+0.3 to 55 times `ε`. The range is not the reason: it follows the parameters (its derivatives are part of those of the
+price), and its tails add less than `ε / 100`.
+
+With `gradient_tolerance`, `N` covers the first derivatives too. A term is weighted by `u + 2 |ψ(u)|`, where `ψ` is the
+characteristic exponent: `u` is the derivative of the phase (the spot, the ends of the range), `2 |ψ|` the size of the
+derivative of `φ` in a parameter (exact for `σ` in Black–Scholes). The tolerance is on `θ ∂V/∂θ`, the change of the price
+for a relative change of the spot, a rate or a parameter of the model, so it is in units of the price; the error of
+`∂V/∂θ` is that over `|θ|`. On a Heston smile, the largest error of these derivatives, in units of `ε`:
+
+```@example methods
+using ForwardDiff
+
+θ = [S0, 0.3, 0.2, 1.5, -0.7, 0.04]
+heston(x) = HestonProcess(x[2], x[3], 0.0, x[4], x[5], x[6])
+relative_derivatives(method) = ForwardDiff.jacobian(zeros(6)) do z
+    x = θ .* exp.(z)
+    pricer(heston(x), Underlying(x[1], d), zero_rate, method, smile)
+end
+reference = relative_derivatives(CosMethod(2^12))
+map((CosMethod(1e-6), CosMethod(1e-6; gradient_tolerance = 1e-6))) do method
+    fixed = FinancialFFT.cos_fixed_method(method, heston(θ), und, zero_rate, smile)
+    (N = fixed.grid.N, gradient_error = maximum(abs.(relative_derivatives(method) .- reference)) / 1e-6)
+end
+```
+
+This is an estimate, as the one of the price series, not a certificate, and second derivatives lose one more factor `u`.
+Where `φ` decays slowly (Variance Gamma at a short maturity) the series of the price may converge and the one of its
+derivatives not: `gradient_tolerance` then throws an `ArgumentError`.
 
 ### Carr-Madan methods
 

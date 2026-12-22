@@ -1,5 +1,14 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- `CosMethod(ε)`: the range is sized for the price tolerance alone, tail probability `ε / (4P)`; the floor of `1e-14`, from
+  when the range was a constant for the derivatives, is gone (#141, #148, D-022): 5-60% fewer terms at the same accuracy of
+  the price and of its derivatives. Prices move within `ε`. `cos_fixed_method` always returns a `tail`.
+- `CosMethod(ε; gradient_tolerance)`: the number of terms also covers the first derivatives, whose series converges more
+  slowly: the error of `θ ∂V/∂θ` stays below the tolerance, where `CosMethod(ε)` leaves up to 55 ε (#148).
+- One complex step, `sqrt(eps(s))`, in the Chernoff search of every model (#149).
+
 ## 0.11.0 (2026-12-19)
 
 - Breaking: the complex `fft` support is removed (#143). With FinancialFFT loaded, FFTW's `fft`/`fft!` were

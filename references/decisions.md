@@ -201,7 +201,7 @@ were set at the same time.
   +7% / +2%, Zygote +31% / +25%, Mooncake -4% / -1%; the price pays one more kernel for the frequencies
   (`cos_term_indices(N, mode) .* du`, 52 μs against 31 μs for the uploaded host comprehension). A compiled
   ReverseDiff tape freezes the optima of the range, not the range. The exception is in `CLAUDE.md` and `autodiff.md`.
-  The `1e-14` floor of the tail, chosen for the derivatives of a constant range, could now be relaxed (to evaluate).
+  The `1e-14` floor of the tail, chosen for the derivatives of a constant range, is relaxed in D-022.
 - **Status:** active; supersedes D-015 for the range of `CosMethod`.
 
 ## D-017 (2026-12-16, #118) The Clenshaw sums of a smile, four strikes per loop
@@ -286,3 +286,26 @@ were set at the same time.
 - **Rejected:** the value and each partial as separate IEEE sums through the lanes (N + 2 passes: slower than duals for
   plain θ and at 4 partials on 1.12); duals in the four-strike lanes (slower on 1.12, mixed on 1.13).
 - **Status:** active; the workaround stays even if #65855 is fixed (the plain-t recurrence is cheaper on both).
+
+## D-022 (2026-12-21, #148, #141) `CosMethod(ε)`: the tail of the price alone, and a gradient tolerance on the series
+
+- **Decision:** the tail probability of `CosMethod(ε)` is `ε / (4P)`, without the `1e-14` floor (at most `1e-4`).
+  `gradient_tolerance = ε_g`, opt-in, sizes the series for the relative first derivatives `θ ∂V/∂θ` too: a term is weighted
+  by `u + 2|ψ(u)|`. `CosMethod(N)` keeps its `1e-14`.
+- **Why:** the error of a derivative splits into the range, `∂(V - V∞)`, and the series, `∂(V∞ - V_N)`. Measured with
+  ForwardDiff against `CosMethod(2^14; tail = 1e-16)`, relative derivatives in S0, r, d and every parameter, ten models
+  (Black Scholes, the five `model_cases`, Heston at the DAX optimum, Variance Gamma, NIG and Kou with heavy tails), T from
+  0.01 to 5 (not the heavy Variance Gamma at 0.1, whose reference has not converged), vanilla and binary smiles, ε from 1e-4 to 1e-9. Range at the tail `ε / (4P)`: at most 1e-3 ε in the first
+  derivatives, 0.17 ε in the second (the series leaves 25 ε and more there). Series sized for the price: 0.3-55 ε in the
+  first derivatives, about `u*` times the error of the price, whatever the tail. So the floor bought nothing and cost
+  5-60 % of the terms; and the gradient needs terms, not range. With `ε_g = ε` the first derivatives err by 0.006-0.16 ε, for
+  0.5-1.2 times the terms of `CosMethod(ε)` with the floor (1.6 on the heavy Variance Gamma).
+- **The range terms on their own:** `∂(V - V∞) = A + B`, `A` the mass outside weighted by the score, `B` the motion of the
+  ends through the folding map of the periodic extension. On Black Scholes (quadrature) they nearly cancel: at a tail of
+  1e-4 `A_σ = 3.451e-3`, `B_σ = -3.442e-3`, sum 9e-6; at 1e-10 2e-9 each, sum -2e-11. A bound of `B` alone (PR #152,
+  10-20 times `|B_σ|`) cannot size the range, and the sum is too small to need it.
+- **Rejected:** the gradient tolerance by default (as many terms as before, and an error on Variance Gamma at short maturities,
+  where `Σ u |φ(u)| / u²` converges too slowly though the price does); a bound of `B` in `src` with no caller.
+- **Consequences:** an estimate, not a certificate: the weight is the size of `θ ∂ψ/∂θ`, not a bound for every model, and the
+  series tail is a quadrature. A certified bound is #151.
+- **Status:** active; supersedes the tail floor of D-016.

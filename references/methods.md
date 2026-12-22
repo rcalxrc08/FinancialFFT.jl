@@ -88,13 +88,13 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   `LewisMethod(600, 20000)` (2.4 ms), choosing the grid 93 μs (270 μs with the bisection of Carr-Madan, 30 sums of 2048
   terms; the modulus itself 45 μs); the low-variance Heston of #48 gets A = 2278
   (Heston's exponent decays only exponentially in v, slowly with a small variance).
-- `CosMethod(ε; N_max = 2^20)` (#48, #101): `CosTerms(N)` / `CosTolerance(ε, N_max)` in the `grid` field (`cos.jl`),
+- `CosMethod(ε; gradient_tolerance = nothing, N_max = 2^20)` (#48, #101, #148): `CosTerms(N)` / `CosTolerance(ε, N_max, gradient_tolerance)` in the `grid` field (`cos.jl`),
   `cos_range_and_terms` resolves the range of log(S_T/S0) and `N`, its constants in `cos_bound_and_terms` (inactive for
   Enzyme), the range itself differentiated (#64, D-016). Series truncation: the terms are
   below `|φ(u_k)|` times `cos_payoff_envelope` (vanilla `2[min(1, uL)|1/u - e^h u/(1+u²)| + (e^h+e^a)/(1+u²)]`, binary
   `2 min(L, 1/u)`), their tail beyond `u_N` estimated with `truncation_frequency_bound` (scale `K_max e^{-rT}`, or
-  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (4 P)` per side, never above the
-  `1e-14` floor (the derivatives, #64): the series with the whole `φ` prices the even `2(b-a)`-periodic extension of
+  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (4 P)` per side (at most `1e-4`; no
+  `1e-14` floor since #148, D-022): the series with the whole `φ` prices the even `2(b-a)`-periodic extension of
   the put exactly, and both lie in `[0, P]`, so the range errors are at most `P (P(X<a) + P(X>b))` for any law (#138;
   it replaced `ε / (8 P C)`, `C` the sum of the envelope over the terms, and its quadrature). Measured 2026-11-26: errors 0.03-0.19 ε
   (the envelope is looser than the Lewis modulus) on BS and the five `model_cases`, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9},
@@ -104,8 +104,9 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   `cos_log_tail`): a looser tail narrows the range of the fixed form, which keeps its derivatives (D-016). Heston
   smile at 96 terms: 2e-5 → 1e-7 with `tail = 1e-8`; FinancialCalibrator.jl#66, Heston on DAX: at 128 terms the implied
   volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
-  that prices as `CosMethod(ε)` does at given parameters (`cos_tolerance_choice` also returns the tail it chose below
-  the floor), bit for bit.
+  that prices as `CosMethod(ε)` does at given parameters (the `N` and the tail of `cos_tolerance_choice`), bit for bit.
+- `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
+  compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the tail uses `min(ε, ε_g)`.
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 
 ## Lewis (`lewis.jl`)

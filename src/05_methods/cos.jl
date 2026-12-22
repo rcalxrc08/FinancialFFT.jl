@@ -10,34 +10,42 @@ struct CosTerms{num_1 <: Integer, num_2 <: Union{Nothing, Real}}
         return new{num_1, num_2}(N, tail)
     end
 end
-struct CosTolerance{num <: Real, num_1 <: Integer}
+struct CosTolerance{num <: Real, num_1 <: Integer, num_2 <: Union{Nothing, Real}}
     ε::num
     N_max::num_1
-    function CosTolerance(ε::num, N_max::num_1) where {num <: Real, num_1 <: Integer}
+    # the tolerance of the relative derivatives θ ∂V/∂θ, or nothing for the price alone (#148)
+    gradient_tolerance::num_2
+    function CosTolerance(ε::num, N_max::num_1, gradient_tolerance::num_2 = nothing) where {num <: Real, num_1 <: Integer, num_2 <: Union{Nothing, Real}}
         check_quadrature_tolerance(ε, N_max)
-        return new{num, num_1}(ε, N_max)
+        check_gradient_tolerance(gradient_tolerance)
+        return new{num, num_1, num_2}(ε, N_max, gradient_tolerance)
     end
 end
 
 """
     CosMethod(N; tail = nothing, mode = SerialMode())
-    CosMethod(ε; N_max = 2^20, mode = SerialMode())
+    CosMethod(ε; gradient_tolerance = nothing, N_max = 2^20, mode = SerialMode())
 
 Fourier-cosine expansion method of Fang & Oosterlee (2008). The density of the log-price is expanded on
 a truncation interval `[a, b]` with the cosine terms `k = 0, …, N`; the interval is computed from a
 Chernoff bound on the tails of the process (see [Truncation range](@ref)), so no range parameter is needed.
 The expansion is on the put, and calls follow from parity: a call needs no information on the right tail of the process.
 
-With a tolerance `ε` (a float), the number of terms (and, for a very small `ε`, the tail probability of the range) is
-chosen at pricing time, for the model, the maturity and the strikes, so that the price error stays below `ε`; both
-come from the characteristic function `φ`:
-- the range: the mass outside it, weighted by the cosine coefficients of the put, gets `ε / 2`; the tail probability
-  is never above the `1e-14` of the fixed form, which the derivatives need (see [Truncation range](@ref)).
+With a tolerance `ε` (a float), the number of terms and the tail probability of the range are chosen at pricing time, for
+the model, the maturity and the strikes, so that the price error stays below `ε`; both come from the characteristic
+function `φ`:
+- the range: the mass outside it changes the price by at most that mass times the discounted strike, and gets `ε / 2`.
 - `N` (series truncation): the terms beyond `N` are below `|φ(u_k)|` times an envelope of the cosine coefficients of
   the put (decaying like `1 / u²`, like `1 / u` for a binary), at the frequencies `u_k = k π / (b - a)`. Their sum is
   estimated by the integral of this product beyond `u_N` (at the parameters of the model, an estimate rather than a
   rigorous bound) and gets `ε / 2`. A wide range (heavy tails, such as Kou with rare up jumps) or a slowly decaying `φ`
   (a short maturity, a small variance) asks for more terms.
+
+The derivatives of the price converge more slowly than the price: each term gains a factor of about its frequency, so the
+gradient of a price with an error of `ε` may err by tens of `ε`. `gradient_tolerance` sizes the series for the first
+derivatives too: the error of `θ ∂V/∂θ` (a relative change of the spot, a rate or a parameter of the model, in units of
+the price) stays below it. It is an estimate, like the bound on the price series, not a certificate.
+
 The choice costs about one price; for repeated pricing resolve it once with `FinancialFFT.cos_fixed_method`, which
 returns the `CosMethod(N; tail)` that prices as the tolerance does at those parameters. The bounds do not cover the
 rounding: `ε` must stay above the floor of the formula.
@@ -51,6 +59,9 @@ the same series accuracy, at the cost of the truncated mass) still gives the der
   `1e-14`, scaled by the machine epsilon of the float type. A looser tail narrows the range, so fewer terms reach the
   same accuracy of the series; the mass outside the range then bounds the error (about `tail` times the strike).
 - `ε`: the price tolerance, an `AbstractFloat` (`ε > 0`): an integer argument is never read as a tolerance.
+- `gradient_tolerance` (keyword, with `ε`): the tolerance of the relative first derivatives `θ ∂V/∂θ`; `nothing` (default)
+  for the price alone. More terms than the price needs, and an `ArgumentError` where the derivatives of the series
+  decay too slowly (Variance Gamma at a short maturity).
 - `N_max` (keyword): the largest number of terms the tolerance may ask for; more throws an `ArgumentError`.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
@@ -63,7 +74,7 @@ struct CosMethod{G <: Union{CosTerms, CosTolerance}, modeType <: FinancialMonteC
 end
 CosMethod(N::Integer, mode::FinancialMonteCarlo.AbstractMode) = CosMethod(CosTerms(N), mode)
 CosMethod(N::Integer; tail::Union{Nothing, Real} = nothing, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N, tail), mode)
-CosMethod(ε::AbstractFloat; N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTolerance(ε, N_max), mode)
+CosMethod(ε::AbstractFloat; gradient_tolerance::Union{Nothing, Real} = nothing, N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTolerance(ε, N_max, gradient_tolerance), mode)
 export CosMethod
 # The expansion is on the put, whose payoff is bounded. The coefficients of a call grow like exp(b): they lose accuracy
 # to rounding when the range is wide, and the heavy right tail they need is beyond it when it is not. Parity needs neither.
@@ -146,8 +157,12 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 # - the range: the series with φ, the transform of the whole density, prices exactly the even 2(b - a)-periodic
 #   extension of the put (its coefficients are absolutely summable), and both lie in [0, P]; so the two classical range
 #   errors together are at most P (P(X < a) + P(X > b)), for any law (#138; a binary also up to an atom at the strike).
-#   A tail probability ε / (4P) per side gives ε / 2; never above the 1e-14 of the fixed form.
+#   A tail probability ε / (4P) per side gives ε / 2. The range follows the parameters (D-016), so the derivatives need no
+#   smaller tail: its part of their error is below 1e-3 ε (#148, D-022).
 # - the series: the smallest u* whose tail integral is below ε / 2, and N = ceil(u* (b - a) / π).
+# With a gradient tolerance ε_g, the terms of the relative derivatives θ ∂/∂θ get ε_g / 2 in the same way: the derivative
+# brings down i u from the phase (the spot, the ends of the range) and θ ∂ψ/∂θ from the characteristic function, of the
+# size of 2 |ψ| (exact for σ in Black Scholes), so a term is weighted by u + 2 |ψ(u)|.
 # The range of log(S_T / S0) for a tail probability, its union on y = log(S_T / K) over the strikes, and the envelope of
 # the payoff coefficients on it.
 function cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
@@ -158,35 +173,44 @@ function cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
     return optima, b - a, cos_payoff_envelope(opt, a, max(a, min(zero(FT), b)))
 end
 # |term| of the series at the frequency u, up to 1 / (b - a): a callable, not a closure over a reassigned envelope (a
-# boxed variable makes the pricer not inferred)
-struct CosTermModulus{E, M, TT}
+# boxed variable makes the pricer not inferred). gradient_weight: ε / ε_g for a gradient tolerance ε_g, so that one sum
+# compared with ε / 2 covers the price and the derivatives, or nothing for the price alone.
+struct CosTermModulus{E, M, TT, W}
     envelope::E
     model::M
     T::TT
+    gradient_weight::W
 end
-(m::CosTermModulus)(u) = m.envelope(u) * v_value_mod(exp_or_zero(real(FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T))))
+function (m::CosTermModulus)(u)
+    ψ = FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T)
+    return m.envelope(u) * v_value_mod(exp_or_zero(real(ψ))) * cos_derivative_factor(m.gradient_weight, u, ψ)
+end
+cos_derivative_factor(::Nothing, u, ψ) = one(u)
+cos_derivative_factor(weight, u, ψ) = max(one(u), weight * @muladd(u + 2 * hypot(v_value_mod(real(ψ)), v_value_mod(imag(ψ)))))
+cos_gradient_weight(::Nothing, ε) = nothing
+cos_gradient_weight(gradient_tolerance, ε) = ε / to_float_type(typeof(ε), gradient_tolerance)
+# The smaller of the two tolerances, for the range.
+cos_range_tolerance(::Nothing, ε) = ε
+cos_range_tolerance(gradient_tolerance, ε) = min(ε, to_float_type(typeof(ε), gradient_tolerance))
 
 function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
-    optima, log_tail, N, _ = cos_tolerance_choice(grid, model, und, zero_rate, opt)
-    return optima..., log_tail, N
+    optima, tail, N = cos_tolerance_choice(grid, model, und, zero_rate, opt)
+    return optima..., log(tail), N
 end
-# The choice of CosMethod(ε): the optima of the range, the log of its tail, N, and the tail itself where ε asks for one
-# below the 1e-14 of the fixed form (nothing otherwise).
+# The choice of CosMethod(ε): the optima of the range, its tail probability and N.
 function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
-    # a constant, as the floor: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes).
-    # The tail no longer depends on the range, so the range is computed once, at the tail it uses (#138).
-    tail = ignore_derivatives_mod(ε / (4 * P))
-    floor_log_tail = log(scaled_tolerance(FT, 1e-14))
-    below_floor = log(tail) < floor_log_tail
-    log_tail = below_floor ? log(tail) : floor_log_tail
-    optima, bma, envelope = cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
-    u_star = ignore_derivatives_mod(truncation_frequency_bound(CosTermModulus(envelope, model, T), P, ε / 2, ε))
+    # a constant: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes). Never above 1e-4:
+    # a tolerance near the price itself would leave no range.
+    tail = ignore_derivatives_mod(min(cos_range_tolerance(grid.gradient_tolerance, ε) / (4 * P), to_float_type(FT, 1e-4)))
+    optima, bma, envelope = cos_range_on_strikes(model, T, log(tail), drift, S0, K_min, K_max, opt)
+    modulus = CosTermModulus(envelope, model, T, cos_gradient_weight(grid.gradient_tolerance, ε))
+    u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     N = max(8, ceil(Int, u_star * bma * invπ))
     N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N terms, more than N_max = $(grid.N_max)"))
-    return optima, ignore_derivatives_mod(log_tail), N, below_floor ? tail : nothing
+    return optima, tail, N
 end
 
 """
@@ -198,7 +222,7 @@ without choosing them again at every pricing (FinancialCalibrator.jl#55 chooses 
 """
 cos_fixed_method(method::CosMethod{<:CosTerms}, model, und, zero_rate, opt) = method
 function cos_fixed_method(method::CosMethod{<:CosTolerance}, model, und, zero_rate, opt)
-    _, _, N, tail = cos_tolerance_choice(method.grid, model, und, zero_rate, opt)
+    _, tail, N = cos_tolerance_choice(method.grid, model, und, zero_rate, opt)
     return CosMethod(N; tail = tail, mode = method.mode)
 end
 

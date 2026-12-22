@@ -3,6 +3,7 @@
 #   Models / model / method                        prices of a single option
 #   Densities / method / task                      setup and evaluation at 1000 points
 #   Chernoff range / model / number type           the truncation range of COS and of the densities
+#   Tolerance / model / method / task              CosMethod(ε), its fixed form, and with a gradient tolerance (#148)
 # It is built in parts, `suite(part)` for each of `PARTS`: the Black Scholes group of each method, the models and the
 # densities. run.jl runs each part in its own process, since the code compiled for the gradients (Zygote, Mooncake) is
 # never freed: in one process the whole suite needs about 7 GB, more than a CI runner has.
@@ -19,7 +20,7 @@ const Ks = collect(range(60.0, 160.0, length = 101))
 
 method_constructors = [:LewisMethod => () -> LewisMethod(600.0, 20000), :CosMethod => () -> CosMethod(2^12), :CarrMadanLewisMethod => () -> CarrMadanLewisMethod(600.0, 16), :CarrMadanMethod => () -> CarrMadanMethod(400.0, 18), :FFTDensityInverter => () -> FFTDensityInverter(), :CosDensityMethod => () -> CosDensityMethod()]
 const METHODS = [string(name) => constructor() for (name, constructor) in method_constructors if isdefined(FinancialFFT, name)]
-const PARTS = vcat(["Black Scholes / " * name for (name, _) in METHODS], ["Models", "Densities", "Chernoff range"])
+const PARTS = vcat(["Black Scholes / " * name for (name, _) in METHODS], ["Models", "Densities", "Chernoff range", "Tolerance"])
 const PAYOFFS = ["option" => EuropeanOption(T, 105.0), "smile of 101" => FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, Ks .>= S0)]
 
 # The price, summed over the strikes of a smile, as a function of (S0, r, σ).
@@ -46,6 +47,19 @@ function with_derivatives(x, number_type)
     # TaylorSeries 0.23 renamed set_variables to variables!
     variables = isdefined(TaylorSeries, :variables!) ? TaylorSeries.variables!("x", numvars = n, order = 2) : TaylorSeries.set_variables("x", numvars = n, order = 2)
     return x .+ variables
+end
+
+# The models of the "Tolerance" part, as functions of the parameters that a calibration moves: the gradient in them is the
+# task of a calibrator. CosMethod(ε) chooses its terms and its range at every pricing ("CosMethod(1e-6)"), or once, as
+# FinancialCalibrator does ("fixed form"); the gradient tolerance, the keyword of a newer version, is left out before it.
+const TOLERANCE_MODELS = ["Black Scholes" => (x -> BlackScholesProcess(x[1]), [0.2]), "Kou" => (x -> KouProcess(x...), [0.15, 0.5, 0.3, 4.0, 5.0]), "Heston" => (x -> HestonProcess(x[1], x[2], 0.0, x[3], x[4], x[5]), [3.36, 0.442, 15.66, -0.512, 0.0746])]
+const TOLERANCE_SMILE = FinancialMonteCarlo.EuropeanOptionSmile(T, collect(70.0:5.0:130.0), collect(70.0:5.0:130.0) .>= S0)
+function tolerance_methods(model)
+    method = CosMethod(1e-6)
+    methods = Pair{String, Any}["CosMethod(1e-6)" => method]
+    isdefined(FinancialFFT, :cos_fixed_method) && push!(methods, "fixed form of CosMethod(1e-6)" => FinancialFFT.cos_fixed_method(method, model, und, ZeroRate(r), TOLERANCE_SMILE))
+    hasfield(FinancialFFT.CosTolerance, :gradient_tolerance) && push!(methods, "CosMethod(1e-6; gradient_tolerance = 1e-6)" => CosMethod(1e-6; gradient_tolerance = 1e-6))
+    return methods
 end
 
 # The part of the suite named part (one of PARTS), at its place in the whole suite.
@@ -76,6 +90,13 @@ function suite(part)
         for (model_name, (model_of, x)) in RANGE_MODELS, number_type in ("Float64", "ForwardDiff", "TaylorN")
             model = model_of(with_derivatives(x, number_type)...)
             group!(SUITE, "Chernoff range", model_name)[number_type] = @benchmarkable FinancialFFT.compute_chernorff_limits($model, $(r * T), $(d * T), $T)
+        end
+    elseif part == "Tolerance"
+        for (model_name, (model_of, x)) in TOLERANCE_MODELS, (method_name, method) in tolerance_methods(model_of(x))
+            price = z -> sum(pricer(model_of(z), und, ZeroRate(r), method, TOLERANCE_SMILE))
+            group = group!(SUITE, "Tolerance", model_name, method_name)
+            group["price"] = @benchmarkable $price($x)
+            group["ForwardDiff"] = @benchmarkable ForwardDiff.gradient($price, $x)
         end
     else
         throw(ArgumentError("unknown part $part, not in $PARTS"))

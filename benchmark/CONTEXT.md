@@ -6,7 +6,7 @@ The BenchmarkTools suite (Benchmark workflow) and the AD tables of the docs.
 
 | Load | Why |
 |:--|:--|
-| `benchmarks.jl` | the suite, built in parts: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN |
+| `benchmarks.jl` | the suite, built in parts: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN, `CosMethod(ε)` chosen at every price, once, and with a gradient tolerance |
 | `run.jl` | one part per process: `julia benchmark/run.jl OUT.json [PACKAGE_DIR]` |
 | `compare.jl` | `julia benchmark/compare.jl HEAD.json [BASE.json]` |
 | `ad.jl` | every back-end, every method, the Heston tasks, as multiples of a price (`docs/src/ad.md`) |

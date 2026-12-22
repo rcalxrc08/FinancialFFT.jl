@@ -4,7 +4,7 @@ _Where the measurements live and how to measure._ (Layer 3 reference; `benchmark
 
 | Numbers | Where |
 |:--|:--|
-| BenchmarkTools suite: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN | `benchmark/benchmarks.jl`, Benchmark workflow artifacts |
+| BenchmarkTools suite: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN, `CosMethod(ε)` and its gradient tolerance | `benchmark/benchmarks.jl`, Benchmark workflow artifacts |
 | AD: every back-end, every method, Heston tasks (gradient, Jacobian, gradient in the strikes, Hessian) as multiples of a price | `benchmark/ad.jl` → `docs/src/ad.md` "Choosing a back-end" |
 | AD on the GPU (ForwardDiff, Zygote, Mooncake, Enzyme in `CudaMode`, Float32 and Float64) | `benchmark/ad_gpu.jl` (needs CUDA in the environment; one process per row) |
 | Hermitian FFT density, FFT planning, ReverseDiff tape | `densities.md`, `fft_utils.md` |

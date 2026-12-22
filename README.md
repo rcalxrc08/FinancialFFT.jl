@@ -17,7 +17,7 @@ It currently contains the following capabilities:
     - COS density (`CosDensityMethod`)
     - FFT density inversion (`FFTDensityInverter`)
 - No range parameter for COS and the densities: the truncation range comes from a Chernoff bound on the tails of the model ([theory](https://rcalxrc08.github.io/FinancialFFT.jl/methods/#Truncation-range))
-- Lewis, COS, Carr-Madan and Carr-Madan-Lewis parameters chosen from a price tolerance, `LewisMethod(1e-8)`, `CosMethod(1e-8)`, `CarrMadanMethod(1e-8)` ([details](https://rcalxrc08.github.io/FinancialFFT.jl/methods/#Parameters-from-a-tolerance))
+- Lewis, COS, Carr-Madan and Carr-Madan-Lewis parameters chosen from a price tolerance, `LewisMethod(1e-8)`, `CosMethod(1e-8)`, `CarrMadanMethod(1e-8)` ([details](https://rcalxrc08.github.io/FinancialFFT.jl/methods/#Parameters-from-a-tolerance)); `CosMethod(1e-8; gradient_tolerance = 1e-8)` covers the first derivatives too
 - Densities of the log-return, for the likelihood ratio method and Vibrato (`density`):
     - FFT inversion of the characteristic function (`FFTDensityInverter`)
     - COS expansion (`CosDensityMethod`)
@@ -36,11 +36,11 @@ It currently contains the following capabilities:
     - Binary European Options
     - Smiles of both (several strikes, one maturity)
 
-Currently supports [DualNumbers.jl](https://github.com/JuliaDiff/DualNumbers.jl), [HyperDualNumbers.jl](https://github.com/JuliaDiff/HyperDualNumbers.jl), [TaylorSeries.jl](https://github.com/JuliaDiff/TaylorSeries.jl), [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl), [ReverseDiff.jl](https://github.com/JuliaDiff/ReverseDiff.jl), [Zygote.jl](https://github.com/FluxML/Zygote.jl), [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl) and [Enzyme.jl](https://github.com/EnzymeAD/Enzyme.jl) (CPU)
-for Automatic Differentiation (where it makes sense), see the [limitations](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Known-limitations) and [which back-end to use](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Choosing-a-back-end), and GPU execution through [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl).
+Currently supports [DualNumbers.jl](https://github.com/JuliaDiff/DualNumbers.jl), [HyperDualNumbers.jl](https://github.com/JuliaDiff/HyperDualNumbers.jl), [TaylorSeries.jl](https://github.com/JuliaDiff/TaylorSeries.jl), [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl), [ReverseDiff.jl](https://github.com/JuliaDiff/ReverseDiff.jl), [Zygote.jl](https://github.com/FluxML/Zygote.jl), [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl) and [Enzyme.jl](https://github.com/EnzymeAD/Enzyme.jl)
+for Automatic Differentiation (where it makes sense), see the [limitations](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Known-limitations) and [which back-end to use](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Choosing-a-back-end), and GPU execution through [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl), where ForwardDiff.jl, Zygote.jl and Mooncake.jl differentiate the prices.
 
 ## How to Install
-The package and FinancialMonteCarlo.jl are in a custom registry. To install them simply type on the Julia REPL the following:
+The package needs Julia 1.10 or later. It is in a custom registry, with FinancialMonteCarlo.jl. To install them simply type on the Julia REPL the following:
 ```julia
 ] registry add https://github.com/rcalxrc08/LocalRegistry.git
 ] add FinancialFFT, FinancialMonteCarlo
@@ -50,6 +50,7 @@ After the installation, to test the package type on the Julia REPL the following
 ```julia
 ] test FinancialFFT
 ```
+The whole suite takes 20 to 50 minutes; `Pkg.test("FinancialFFT"; test_args = ["black_scholes"])` runs one part of it (the files `test/*_test.jl`), and `["gpu"]` the tests on a CUDA GPU.
 ## Hello World: Pricing European Call Option in Black Scholes Model
 The following example shows how to price a european call option with underlying varying according to the Black Scholes Model, given the volatility:
 ```julia
