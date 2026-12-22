@@ -1,14 +1,14 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-21
+the index an agent reads first._ Updated: 2026-12-22
 
 ## Current focus
 
 On `master`, unreleased (2026-12-22, `NEWS.md`): `CosMethod(ε)` without the 1e-14 tail floor and `gradient_tolerance` (#148,
 #141, D-022, PR #153), the terms of `CosMethod(ε)` and `LewisMethod(ε)` chosen 5-12x faster (PR #154), one Chernoff complex
 step (#149, PR #150). FinancialCalibrator on DAX: the same optima, `CosMethod(1e-6)` 3.8x faster (FinancialCalibrator.jl#66).
-Branch `julia-1.10-inference` (#137): the 1.10 workarounds removed, waits for PatternVectors 0.1.16. Next: #155 (a COS
+Branch `julia-1.10-inference` (#137): the 1.10 workarounds removed, with PatternVectors 0.1.16 (released). Next: #155 (a COS
 range per strike), #140 (two dead functions), #151 (a certified bound of the differentiated series).
 
 0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
