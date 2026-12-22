@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Julia 1.10: every price and density is inferred, with PatternVectors 0.1.16 (#137): `LewisMethod` and
-  `CarrMadanLewisMethod` up to 14x faster there, `CosDensityMethod` works with Enzyme, and Enzyme's forward mode needs no
+  `CarrMadanLewisMethod` 12-17x faster there on a Heston smile, `CosDensityMethod` works with Enzyme, and Enzyme's forward mode needs no
   runtime activity. Nothing changes from Julia 1.11 on.
 - `CosMethod(ε)`: the range is sized for the price tolerance alone, tail probability `ε / (4P)`; the floor of `1e-14`, from
   when the range was a constant for the derivatives, is gone (#141, #148, D-022): 5-60% fewer terms at the same accuracy of
