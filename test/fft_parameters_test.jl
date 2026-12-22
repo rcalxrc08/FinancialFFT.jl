@@ -170,12 +170,7 @@
     end
     @test FinancialFFT.quadrature_grid(LewisMethod(600.0, 20000).grid, LewisMethod(600.0, 20000), BlackScholesProcess(0.2), und, zero_rate, EuropeanOption(1.0, 100.0)) == (600.0, 20000)
     @test LewisMethod(1e-8) isa LewisMethod{<:FinancialFFT.QuadratureTolerance}
-    # Julia 1.10 (the LTS) does not infer the sizing of LewisMethod(ε) here, 1.11 and later do (#137)
-    if VERSION >= v"1.11"
-        @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, LewisMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
-    else
-        @test_broken (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, LewisMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
-    end
+    @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, LewisMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError LewisMethod(-1e-8)
     # A low-variance Heston (4% volatility, T = 1/6): its exponent decays slowly along the line 1/2 + iv, so the tolerance
     # asks for A > 2000, where LewisMethod(100, 4001) was 18% off at the money (#48, FinancialCalibrator tests).
