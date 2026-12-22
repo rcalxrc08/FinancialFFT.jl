@@ -335,4 +335,4 @@ were set at the same time.
 - **Rejected:** the intrinsic value for a strike above its range (QuantLib): it jumps when a calibration moves the range across
   a strike, and the call it drops is not bounded by the tail probability, as the periodic extension of the put is (D-022).
 - **Status:** active; supersedes the constant extreme strikes of D-016. The GPU path (`cos_modulus_phase`,
-  `phased_cos_sum`) is checked on the CPU outside `SerialMode`; the GPU suite has to confirm it.
+  `phased_cos_sum`) is checked on the CPU outside `SerialMode` and by the GPU suite (360/360, 2026-12-22).
