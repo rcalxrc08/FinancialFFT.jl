@@ -36,8 +36,8 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
-    # CosMethod outside SerialMode: the path of the GPU on arrays of the host, one for an option and one for a smile (#155). An
-    # ifelse in the coefficients of the vanilla smile gave a NaN in reverse mode.
+    # CosMethod outside SerialMode: the path of the GPU on arrays of the host, one for an option and one for a smile (#155). A
+    # guard on the frequency u = 0 in the vanilla smile gave a NaN in reverse mode (an ifelse; a sum, on Julia 1.10 only).
     @testset "CosMethod(24), MultiThreading, $(nameof(option_type)), $shape, $mode_name (#155)" for (option_type, smile_type) in ((EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile), (BinaryEuropeanOption, FinancialMonteCarlo.BinaryEuropeanOptionSmile)), shape in ("option", "smile"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
         Ks = collect(70.0:5.0:130.0)
         payoff = shape == "option" ? option_type(0.1, 105.0) : smile_type(0.1, Ks, Ks .>= 100.0)

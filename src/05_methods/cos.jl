@@ -129,34 +129,35 @@ cos_put_sum(::BinaryPayoff, S, _, l, _, W) = @. l / W + S
 cos_put(opt, ψ, u, x, a_K, W, _, ::FinancialMonteCarlo.AbstractMode) = cos_put_device(cos_payoff_kind(opt), ψ, u, x, a_K, W)
 cos_payoff_kind(::VanillaPayoff) = Val(:vanilla)
 cos_payoff_kind(::BinaryPayoff) = Val(:binary)
-# The first term, k = 0, by the value alone: a dual number of value zero is not iszero when its derivative is not.
-is_first_term(u) = iszero(v_value_mod(u))
-over_frequency(s, u) = s / (is_first_term(u) + u)
+# The first term, k = 0, in closed form: 1 / W times the integral of the payoff over the range. The sums start at k = 1
+# (cos_term_indices), so no kernel divides by u_0 = 0: a guard on u, whatever its form, gave a wrong or a NaN derivative
+# with one of the back-ends.
+cos_first_term(::Val{:vanilla}, l, h, W) = (l + exp_or_zero(h - l) - exp_or_zero(h)) / W
+cos_first_term(::Val{:binary}, l, _, W) = l / W
 # g_k, over 1 + u_k² for a vanilla
-cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, is_first_term(u)) / (W * @muladd(1 + u * u))
-cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, is_first_term(u)) / W
+cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / (W * @muladd(1 + u * u))
+cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / W
 # One option: one reduction over the terms, each the density coefficient times the integral of the payoff.
 function cos_put_device(kind, ψ, u, x, a_K::Number, W)
     l, h = cos_payoff_length(a_K, W), cos_payoff_end(a_K, W)
-    return l / W + cos_payoff_sum(kind, cos_term_coefficient.(Ref(kind), ψ, u, x, W), u, l, h)
+    return cos_first_term(kind, l, h, W) + cos_payoff_sum(kind, cos_term_coefficient.(Ref(kind), ψ, u, x, W), u, l, h)
 end
 # A smile: S_j with one cos per term and strike, C_k = r_k exp(i p_k), whose modulus and phase have closed forms (no hypot
-# nor atan of two coefficients that underflow to zero together, where they have no derivative). Vanilla: C_k = Re C_k (1 + i / u_k)
-# and C_0 = Re C_0; binary: C_k = i Im C_k, cos(u l + π / 2) = -sin(u l), and the term k = 0 is zero.
+# nor atan of two coefficients that underflow to zero together, where they have no derivative). Vanilla: C_k = Re C_k (1 + i / u_k);
+# binary: C_k = i Im C_k and cos(u l + π / 2) = -sin(u l).
 function cos_put_device(kind, ψ, u, x, a_K, W)
     r = cos_modulus.(Ref(kind), ψ, u, x, W)
     p = cos_phase.(Ref(kind), u)
     l = cos_payoff_length.(a_K, W)
     return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
 end
-# √(1 + u²) / u is 1 at u = 0 as over_frequency takes it: no ifelse, whose other arm gave Enzyme's reverse mode a NaN there
-cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * over_frequency(sqrt(@muladd(1 + u * u)), u)
-cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -over_frequency(!is_first_term(u) * cos_term_coefficient(kind, ψ, u, x, W), u)
-cos_phase(::Val{:vanilla}, u) = !is_first_term(u) * atan(over_frequency(one(u), u))
+cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * sqrt(@muladd(1 + u * u)) / u
+cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) / u
+cos_phase(::Val{:vanilla}, u) = atan(inv(u))
 cos_phase(::Val{:binary}, u) = oftype(u, pi) / 2
 cos_put_sums(::Val{:vanilla}, S, r, p, l, a_K, W) = cos_vanilla_sums.(S, cos_total(r, p), l, a_K, W)
 cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
-cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(l / W + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
+cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(cos_first_term(Val(:vanilla), l, h, W) + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
 # cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of
@@ -287,10 +288,11 @@ ChainRulesCore.@non_differentiable cos_bound_and_terms(::Any, ::Any, ::Any, ::An
 ChainRulesCore.@non_differentiable cos_fixed_method(::Any, ::Any, ::Any, ::Any, ::Any)
 # The indices k = 0, …, N of the terms, on the device of the mode: integers, so that the frequencies k π / (b - a) are a
 # vector, not a float range (Enzyme has no derivative for the TwicePrecision of Base.floatrange, EnzymeAD/Enzyme.jl#4016,
-# FinancialCalibrator.jl#41), each rounded once.
-cos_term_indices(N, mode) = FinancialFFT.adapt_array(collect(0:N), mode)
+# FinancialCalibrator.jl#41), each rounded once. Outside SerialMode k = 1, …, N: cos_first_term is the term k = 0.
+cos_term_indices(N, ::FinancialMonteCarlo.SerialMode) = collect(0:N)
+cos_term_indices(N, mode) = FinancialFFT.adapt_array(collect(1:N), mode)
 ChainRulesCore.@non_differentiable cos_term_indices(::Any, ::Any)
-# The frequencies k π / (b - a), k = 0, …, N, from du = π / (b - a).
+# The frequencies k π / (b - a) of those indices, from du = π / (b - a).
 cos_frequencies(du, N, mode) = cos_term_indices(N, mode) .* du
 # The flag of the first term, k = 0.
 cos_first_term_flags(n) = PatternVector(n, InitialValuePattern(true, false))

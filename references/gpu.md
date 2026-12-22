@@ -37,8 +37,9 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   times slower at 1024 terms), fuse what is per term or per strike into one broadcast, and leave a total on the device with
   `sum(…; dims = 1)`. In the terms × strikes broadcast the cost of an element counts too: a `sincos` and two `exp` in place
   of one `cos` were 2-4 times slower in Float64 and at 1001 strikes. Time both: 101 and 1001 strikes, 256 and 1024 terms.
-- The value of a dual number may be zero when `iszero` is false: a test on the first term of a series inside a device broadcast
-  looks at the value (`is_first_term`), or Zygote and Mooncake, which push dual numbers through it, give a wrong gradient (#155).
+- Do not guard a quotient by `u = 0` inside a device broadcast: take that term out of the sum, in closed form (`cos_first_term`,
+  the indices start at 1). Three guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
+  Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode, and so does `s / (iszero(u) + u)` on Julia 1.10.
 - The `gpu` suite runs METHOD_CASES (prices, ForwardDiff, Zygote) in `CudaMode`, with smile strikes as `CuArray`s, and
   compares other models and smiles with the CPU. GPU timings: `benchmark/ad_gpu.jl`. #92: a surface is launch-bound per
   maturity on the GPU.

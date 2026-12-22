@@ -142,6 +142,7 @@ Scholes control variate would lower it (#99).
   one `sincos` per strike instead of one `cos` per term and strike, 5-9 times faster for smiles of 100-500 strikes, no
   gain on a single option, where the characteristic exponent dominates.
 - Other modes (GPU, `cos_put_device`) cannot run the recurrence, sequential in `k` and indexing the coefficients element-wise.
+  The term k = 0 is `cos_first_term` and the indices start at 1, so no kernel divides by `u_0 = 0` (`gpu.md`).
   A smile keeps the N×K broadcast `r cos(u l + p)` (`phased_cos_sum`), modulus and phase of `C_k` in closed form
   (`cos_modulus`, `cos_phase`), one broadcast each, and `Σ Re C_k` stays on the device (`cos_total`, a vector of one element); one option
   is a single reduction (`cos_payoff_sum`). On an MX150 a kernel costs 10-30 μs whatever it computes and a number read back as much again: the
