@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.11.1 (2026-12-22)
 
 - Julia 1.10: every price and density is inferred, with PatternVectors 0.1.16 (#137): `LewisMethod` and
   `CarrMadanLewisMethod` 12-17x faster there on a Heston smile, `CosDensityMethod` works with Enzyme, and Enzyme's forward mode needs no
