@@ -5,6 +5,11 @@ the index an agent reads first._ Updated: 2026-12-22
 
 ## Current focus
 
+Pricing plans (2026-12-22, branch `claude/ecstatic-einstein-pxb4xu`, version 0.11.2, D-024, FinancialMonteCarlo.jl#94): `init`, `solve`,
+`with_model`, `with_market` and `widen!` specialised for the given grids and the tolerances. Needs FinancialMonteCarlo 0.12.2
+registered first; FinancialCalibrator 0.7 builds its loss on them and drops its FinancialFFT extension. The GPU path of
+the plans (`CudaMode`) is written as that of `pricer` but not run yet: `test_args = ["gpu"]` before the release.
+
 0.11.1 (2026-12-22, LocalRegistry): `CosMethod(ε)` without the 1e-14 tail floor and `gradient_tolerance` (#148,
 #141, D-022, PR #153), the terms of `CosMethod(ε)` and `LewisMethod(ε)` chosen 5-12x faster (PR #154), one Chernoff complex
 step (#149, PR #150). FinancialCalibrator on DAX: the same optima, `CosMethod(1e-6)` 3.8x faster (FinancialCalibrator.jl#66).

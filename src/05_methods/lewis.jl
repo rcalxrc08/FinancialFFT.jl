@@ -133,22 +133,13 @@ function convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT
     convert_integral_result_to_price(discounted_sum, S0, dT, df, opt)
 end
 
-# The characteristic exponent on the nodes v >= 0 of the quadrature, and their weights: the integrand is even in v
-# (ψ(1/2 - iv) is the conjugate of ψ(1/2 + iv)), so each node stands for itself and its opposite, the node 0 (odd N) for itself only.
-struct LewisMethodResult{num_1, num_2, num_3}
-    char_exp_v::num_1
-    v_im_adj::num_2
-    weights::num_3
-    function LewisMethodResult(a::num_1, b::num_2, c::num_3) where {num_1, num_2, num_3}
-        return new{num_1, num_2, num_3}(a, b, c)
-    end
-end
-
-function lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr)
+# lw_integrate takes the characteristic exponent on the nodes v >= 0 of the quadrature, the nodes and their weights: the
+# integrand is even in v (ψ(1/2 - iv) is the conjugate of ψ(1/2 + iv)), so each node stands for itself and its opposite,
+# the node 0 (odd N) for itself only. Three arguments, not a struct: Enzyme asks for runtime activity on a struct that
+# holds constant arrays (the nodes, kept by a plan) next to active ones (#94).
+function lw_integrate(char_exp_v, v, weights, abstractPayoff, df, dT, dx_adj, S0, rT_corr)
     corr_adj = log(S0 / abstractPayoff.K) + rT_corr + dT
-    char_exp_v = char_exp_v_r.char_exp_v
-    v_im_adj = char_exp_v_r.v_im_adj
-    total_sum_lewis = dot(char_exp_v_r.weights, evaluate_integrand_lewis_v2(v_im_adj, corr_adj, char_exp_v, abstractPayoff))
+    total_sum_lewis = dot(weights, evaluate_integrand_lewis_v2(v, corr_adj, char_exp_v, abstractPayoff))
     return convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, abstractPayoff)
 end
 
@@ -161,15 +152,14 @@ end
 # Everything is real: no tuples in the broadcast (Zygote on the GPU), and no arrays mixing real and complex numbers.
 lewis_amplitudes_phases(v, char_exp_v, weights, ::VanillaPayoff) = (@. weights * exp_or_zero(real(char_exp_v)) / (1 // 4 + v^2)), imag.(char_exp_v)
 lewis_amplitudes_phases(v, char_exp_v, weights, ::BinaryPayoff) = (@. weights * exp_or_zero(real(char_exp_v)) / sqrt(1 // 4 + v^2)), (@. imag(char_exp_v) - atan(2 * v))
-function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr)
+function lw_integrate(char_exp_v, v, weights, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr)
     corr_adj = @. log(S0 / abstractPayoff.K) + rT_corr + dT
-    v = char_exp_v_r.v_im_adj
-    a, b = lewis_amplitudes_phases(v, char_exp_v_r.char_exp_v, char_exp_v_r.weights, abstractPayoff)
+    a, b = lewis_amplitudes_phases(v, char_exp_v, weights, abstractPayoff)
     total_sum_lewis = exp.(corr_adj ./ 2) .* phased_cos_sum(a, b, v, corr_adj)
     return convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, abstractPayoff)
 end
 
-lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr, ::FinancialMonteCarlo.AbstractMode) = lw_integrate(char_exp_v_r, abstractPayoff, df, dT, dx_adj, S0, rT_corr)
+lw_integrate(char_exp_v, v, weights, abstractPayoff, df, dT, dx_adj, S0, rT_corr, ::FinancialMonteCarlo.AbstractMode) = lw_integrate(char_exp_v, v, weights, abstractPayoff, df, dT, dx_adj, S0, rT_corr)
 
 # Coefficients C_j of the integrand, Re[exp((1/2 + i v_j) c) C_j] for c = log(S0 / K) + …, as real and imaginary parts:
 # exp(ψ_j) / (1/4 + v_j²) for vanilla options, exp(ψ_j) / (1/2 + i v_j) for binary ones.
@@ -188,10 +178,9 @@ end
 # The nodes are equally spaced, v_j = v_0 + j h, so the sum over them is exp(c/2) Re[exp(i v_0 c) Σ_j C_j exp(i j h c)]:
 # on the CPU each strike of a smile sums it with the Clenshaw recurrence, one sincos per strike instead of an exp and a cos per
 # node and strike (a single option keeps the broadcast, as cheap). At the money h c is close to 0, hence Reinsch's form.
-function lw_integrate(char_exp_v_r, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr, ::FinancialMonteCarlo.SerialMode)
+function lw_integrate(char_exp_v, v, weights, abstractPayoff::SmilePayoff, df, dT, dx_adj, S0, rT_corr, ::FinancialMonteCarlo.SerialMode)
     corr_adj = @. log(S0 / abstractPayoff.K) + rT_corr + dT
-    v = char_exp_v_r.v_im_adj
-    c_re, c_im = lewis_coefficients(v, char_exp_v_r.char_exp_v, char_exp_v_r.weights, abstractPayoff)
+    c_re, c_im = lewis_coefficients(v, char_exp_v, weights, abstractPayoff)
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     v_0 = first(v)
     h = (last(v) - v_0) / (length(v) - 1)
@@ -234,27 +223,31 @@ Returns a price, or a vector of prices for smiles.
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::FinancialFFT.LewisMethod, abstractPayoff_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     abstractPayoff = FinancialMonteCarlo.to_mode(abstractPayoff_, mode)
-    T = abstractPayoff.T
     # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
     A_grid, N = quadrature_grid(method.grid, method, mcProcess, und, zero_rate, abstractPayoff)
-    S0 = und.S0
+    FT = lewis_float_type(mcProcess, und, zero_rate, abstractPayoff.T)
+    A = to_float_type(FT, A_grid)
+    v, weights = lewis_nodes(A, N, cld(N, 2), mode)
+    return lewis_price(mcProcess, und, zero_rate, abstractPayoff, lewis_exponent(v, mcProcess, abstractPayoff.T), v, weights, A / (N - 1), mode)
+end
+# The floating-point type of the nodes for a payoff of maturity T.
+lewis_float_type(mcProcess, und, zero_rate, T) = float_type(und.S0, FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T), FinancialFFT.characteristic_exponent_i(1, mcProcess, T))
+ChainRulesCore.@non_differentiable lewis_float_type(::Any, ::Any, ::Any, ::Any)
+# The exponent on the line of integration, log E[exp((1/2 + iv) X_T)] at the nodes v.
+function lewis_exponent(v, mcProcess, T)
+    # a float one_half: a Rational added to a complex number in a lazy argument slows the vectorised exponent down
+    one_half = one(eltype(v)) / 2
+    return @. FinancialFFT.characteristic_exponent_i(complex(one_half, v), mcProcess, T)
+end
+# The price from the exponent at the nodes v, dx_adj = A / (N - 1) half their spacing: the kernel of pricer and of a plan (plans.jl).
+# Quadrature: rectangle rule on [-A, A], every node with weight 1 (the trapezoidal rule but for the half weights of the
+# end nodes ±A, where the integrand is negligible); for an integrand analytic in a strip it converges geometrically in N,
+# until the truncation at ±A. The N nodes (2j - (N - 1)) A / (N - 1), j = 0, …, N - 1, are symmetric: only the cld(N, 2)
+# of them in [0, A] are evaluated.
+function lewis_price(mcProcess, und, zero_rate, abstractPayoff, char_exp_v, v, weights, dx_adj, mode)
+    T = abstractPayoff.T
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = -FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
-    FT = float_type(S0, rT, dT, corr)
-    A = to_float_type(FT, A_grid)
-    # Quadrature: rectangle rule on [-A, A], every node with weight 1 (the trapezoidal rule but for the half weights of the
-    # end nodes ±A, where the integrand is negligible); for an integrand analytic in a strip it converges geometrically in N,
-    # until the truncation at ±A.
-    # the N nodes (2j - (N - 1)) A / (N - 1), j = 0, …, N - 1, are symmetric: only the n_half of them in [0, A] are evaluated
-    n_half = cld(N, 2)
-    v, weights = lewis_nodes(A, N, n_half, mode)
-    # a float one_half: a Rational added to a complex number in a lazy argument slows the vectorised exponent down
-    one_half = one(FT) / 2
-    char_exp_v = @. FinancialFFT.characteristic_exponent_i(complex(one_half, v), mcProcess, T)
-    lw_result = LewisMethodResult(char_exp_v, v, weights)
-    dx_adj = A / (N - 1)
-    df = exp(-rT)
-    rT_corr = rT - corr
-    return lw_integrate(lw_result, abstractPayoff, df, dT, dx_adj, S0, rT_corr, mode)
+    return lw_integrate(char_exp_v, v, weights, abstractPayoff, exp(-rT), dT, dx_adj, und.S0, rT - corr, mode)
 end

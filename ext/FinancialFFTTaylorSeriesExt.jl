@@ -2,7 +2,7 @@ module FinancialFFTTaylorSeriesExt
 
 using FinancialFFT, TaylorSeries, FFTW
 using TaylorSeries: AbstractSeries, constant_term
-import FinancialFFT: brfft_mod, zero_of_type
+import FinancialFFT: brfft_mod, brfft_plan, transform_length, TransformLength, zero_of_type
 
 series_order(x) = length(x.coeffs) - 1
 
@@ -19,11 +19,12 @@ set_coefficient!(x::TaylorN, c, (k, j)) = (x[k][j] = c)
 
 # brfft is linear too, coefficient by coefficient, with one plan and one buffer for the input and one for the output;
 # its output has n real series, built as zeros of the real part of an element so that they keep its order (and JetSpace).
-function brfft_mod(x::AbstractVector{T}, n::Integer) where {T <: AbstractSeries{<:Complex}}
-    y = [zero(real(first(x))) for _ in 1:n]
+function brfft_mod(x::AbstractVector{T}, transform::TransformLength) where {T <: AbstractSeries{<:Complex}}
+    n = transform_length(transform)
+    y = [zero(real(first(x))) for _ = 1:n]
     indices = coefficient_indices(first(x))
     buffer = [get_coefficient(el, first(indices)) for el in x]
-    plan = plan_brfft(buffer, n)
+    plan = brfft_plan(buffer, transform)
     coeffs = similar(buffer, real(eltype(buffer)), n)
     for idx in indices
         map!(el -> get_coefficient(el, idx), buffer, x)

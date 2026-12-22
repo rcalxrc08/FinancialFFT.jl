@@ -31,7 +31,13 @@ EnzymeRules.inactive(::typeof(FinancialFFT.fft_density_nodes), args...) = nothin
 EnzymeRules.inactive(::typeof(FinancialFFT.inside_range), args...) = nothing
 # The constants of the pricers in functions of their own (#98, D-013): inactive, so that Enzyme neither differentiates
 # them nor keeps shadows for the grids, nodes and payoff coefficients they return.
-# lewis_nodes stays active: inactive, its nodes (stored next to the active exponents in LewisMethodResult) need runtime activity
+EnzymeRules.inactive(::typeof(FinancialFFT.lewis_nodes), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.lewis_float_type), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.fft_nodes), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.fft_float_type), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.plan_float_type), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.planned_method), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.planned_transform), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_strike_extrema), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_term_indices), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_first_term_flags), args...) = nothing
@@ -108,14 +114,16 @@ function linear_reverse!(config, dys, x, adjoint)
 end
 
 # brfft_mod (the FFT density): the output is real, and the adjoint is brfft_adjoint, an rfft with weights 1, 2, …, 2, 1.
-function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector}, n::Const{Int})
-    return linear_forward(config, x, plan_brfft(x.val, n.val))
+# The transform is its length, or the plans a pricing plan keeps (#94).
+const Transform = Union{Int, FinancialFFT.RealTransform}
+function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector}, transform::Const{<:Transform})
+    return linear_forward(config, x, FinancialFFT.brfft_plan(x.val, transform.val))
 end
-function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector}, n::Const{Int})
-    return linear_augmented_primal(config, x, v -> brfft(v, n.val))
+function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, x::Annotation{<:ComplexVector}, transform::Const{<:Transform})
+    return linear_augmented_primal(config, x, v -> FinancialFFT.brfft_mod(v, transform.val))
 end
-function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, dys, x::Annotation{<:ComplexVector}, n::Const{Int})
-    linear_reverse!(config, dys, x, dy -> FinancialFFT.brfft_adjoint(dy, n.val))
+function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.brfft_mod)}, ::Type{<:Annotation}, dys, x::Annotation{<:ComplexVector}, transform::Const{<:Transform})
+    linear_reverse!(config, dys, x, dy -> FinancialFFT.brfft_adjoint(dy, FinancialFFT.transform_length(transform.val), FinancialFFT.rfft_plan(dy, transform.val)))
     return (nothing, nothing)
 end
 

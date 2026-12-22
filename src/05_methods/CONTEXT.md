@@ -1,16 +1,18 @@
 # Stage 05: pricing methods
 
-The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters from a tolerance, Lewis, COS.
+The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters from a tolerance, Lewis, COS; the
+pricing plans.
 
 ## Inputs
 
 | Load | Why |
 |:--|:--|
-| `carrmadan.jl` | `CarrMadanMethod`, `FFTGrid`, `FFTTolerance`, `carr_madan_weights`, `carr_madan_damping`, the kernel |
-| `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_call` |
+| `carrmadan.jl` | `CarrMadanMethod`, `FFTGrid`, `FFTTolerance`, `carr_madan_weights`, `carr_madan_damping`, the parts shared with the plans: `fft_nodes`, `carr_madan_exponent`, `carr_madan_price` |
+| `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_call`, `carr_madan_lewis_price` |
 | `fft_parameters.jl` | `fft_grid` for `FFTTolerance`: interpolation, truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
-| `lewis.jl` | `LewisMethod`, `QuadratureGrid`, `QuadratureTolerance`, `quadrature_grid`, `LewisMethodResult`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
+| `lewis.jl` | `LewisMethod`, `QuadratureGrid`, `QuadratureTolerance`, `quadrature_grid`, `lewis_nodes`, `lewis_exponent`, `lewis_price`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
 | `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_log_tail` (the `tail` of `CosMethod(N; tail)`), `cos_tolerance_choice` (tail and `N` of `CosMethod(ε)`, the derivatives weighted in with `gradient_tolerance`, D-022), `cos_fixed_method` (the fixed form of `CosMethod(ε)` at given parameters), `cos_payoff_envelope`, `cos_phased_series`, `cos_clenshaw_sums` (one option per strike sum, a smile through `clenshaw_exp_sums`; the GPU kernel `phased_cos_sum` is in `src/03_utils/phased_cos_sum.jl`) |
+| `plans.jl` | the plans of FinancialMonteCarlo (`init`, `solve`, `with_model`, `with_market`, `widen!`): `FixedGrid` (nodes, weights, FFT plans, the exponent of a Lévy model shared by the maturities, `linear_in_maturity`), `SizedMethods` (the sizes chosen from a tolerance, `covers`, `grid_union`), D-024 |
 | `references/methods.md` | dispatch, quadratures, each method's design and measurements |
 | `references/fft_utils.md` | interpolation, Clenshaw, payoff conversions |
 | `references/gpu.md` | what runs on the device per back-end |
@@ -24,13 +26,16 @@ The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters
 - Grid parameters are constants for every back-end (`@ignore_derivatives` + `ignore_derivatives_mod`), except the range
   of `CosMethod`, which keeps its derivatives at constant Chernoff optima (#64, D-016): its frequencies and payoff
   coefficients are not constants either.
+- A `pricer` and its plan share their kernels (`lewis_price`, `carr_madan_price`, `carr_madan_lewis_price`): the prices of
+  a plan are those of `pricer`, bit for bit. A new Lévy model with an exponent `T ψ₁` gets a `linear_in_maturity` method;
+  a new method without `plan_structure` gets the default plan, which calls `pricer`.
 - `zygote_mwe.jl` here is untracked and git-excluded, not part of the package.
 
 ## Outputs
 
 Prices in the float type of the inputs, smiles as vectors. Checked by `test/black_scholes_test.jl`,
 `test/gradients_test.jl`, `test/fft_parameters_test.jl`, `test/other_models_test.jl`, `test/multiple_options_test.jl`,
-`test/enzyme_test.jl`, `test/gpu_test.jl`.
+`test/enzyme_test.jl`, `test/plans_test.jl`, `test/gpu_test.jl`.
 
 ## Verify (Kaimon)
 
@@ -41,4 +46,5 @@ Setup: `using FinancialFFT, FinancialMonteCarlo, FinancialToolbox`; `bs, und = B
 |:--|:--|
 | `pricer(bs, und, r, CosMethod(256), opt) - blsprice(100.0, 100.0, 0.01, 1.0, 0.2, 0.0)` | below 1e-10 |
 | `@inferred pricer(bs, und, r, LewisMethod(400.0, 2^12), opt)` | `Float64` |
-| `run_tests()` with `test_args = ["black_scholes", "fft_parameters"]` | pass |
+| `solve(init(LewisMethod(400.0, 2^12), bs, und, r), opt) == pricer(bs, und, r, LewisMethod(400.0, 2^12), opt)` | `true` |
+| `run_tests()` with `test_args = ["black_scholes", "fft_parameters", "plans"]` | pass |

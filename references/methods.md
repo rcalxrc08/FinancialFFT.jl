@@ -17,7 +17,7 @@ reference.)
   strikes in `SerialMode`); the internal kernels keep a `mode` argument.
 - Every method has one `pricer` for options and smiles (`FourierPayoff`): several strikes are priced through smiles,
   options with different maturities by broadcasting `pricer.`, and there is no `pricer` taking a vector of strikes or an
-  array of options (#92 proposes surfaces in one call).
+  array of options (#92 proposes surfaces in one call; a pricing plan shares the setup of the smiles of a surface).
 - The methods only call `integral` on the rate and on the dividend, each a number or a curve, which works on
   FinancialMonteCarlo 0.7-0.9 (0.9: curves are `SVector`s and two curves no longer multiply, FMC#79, #81).
 
@@ -113,6 +113,39 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 - `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
   compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the tail uses `min(ε, ε_g)`.
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
+
+## Pricing plans (`plans.jl`, D-024, suite `plans`)
+
+`plan = init(method, model, und, zero_rate)`, `solve(plan, payoff)`, `with_model(plan, model)`,
+`with_market(plan, und, zero_rate)` (FinancialMonteCarlo.jl#94) give the prices of `pricer`, bit for bit, through its kernels.
+
+- **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): `FixedGrid` keeps
+  the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
+  models with an exponent linear in the maturity (`linear_in_maturity`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
+  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston and the mixture evaluate their exponent at every
+  maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
+- **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
+  parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
+  `widen!` checks them at the parameters of the plan and grows those that miss the tolerance (`covers`, `grid_union`; moved
+  here from FinancialCalibrator, #47, #55 there).
+- `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
+  `kπ / (b - a)` move with the range of each maturity: nothing is shared.
+- A payoff whose floating-point type is not that of the plan is priced by `pricer`.
+
+Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model(plan, model), surface)`, minima in μs (cloud container
+with other processes running, Julia 1.13.5, one thread; `benchmark/benchmarks.jl` part "Plans"):
+
+| Method | Variance Gamma | Kou | NIG | Merton | Heston |
+|:--|--:|--:|--:|--:|--:|
+| `LewisMethod(400, 8001)`, price | 2569 → 1269 | 2176 → 900 | 1366 → 1024 | 1362 → 839 | 4273 → 4193 |
+| gradient (ForwardDiff) | 6046 → 4371 | 8139 → 4520 | 6358 → 3387 | 4611 → 2643 | 15259 → 14393 |
+| `CarrMadanMethod(400, 12)`, price | 2923 → 1070 | 2687 → 1005 | 1640 → 975 | 1961 → 955 | 4726 → 4191 |
+| gradient | 9977 → 3895 | 10723 → 6231 | 7414 → 3957 | 8127 → 4820 | 23988 → 21684 |
+| `CarrMadanLewisMethod(400, 12)`, price | 2626 → 1110 | 3076 → 1171 | 1772 → 1306 | 2540 → 1310 | 4404 → 4051 |
+| `CosMethod(1e-6)`, price | 4285 → 4120 | 189 → 82 | 259 → 130 | 95 → 33 | 357 → 139 |
+| gradient | 16241 → 15724 | 581 → 297 | 635 → 268 | 289 → 103 | 1292 → 589 |
+| `CarrMadanMethod(1e-4)`, price | 5252 → 1463 | 3792 → 257 | 3074 → 218 | 2877 → 167 | 4774 → 619 |
+| `LewisMethod(1e-6)`, price | 16486 → 15968 | 241 → 149 | 282 → 281 | 160 → 109 | 649 → 457 |
 
 ## Lewis (`lewis.jl`)
 

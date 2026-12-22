@@ -4,7 +4,30 @@
 # The unnormalised inverse DFT y_j = Σ_k h_k exp(2πi jk / n) of the Hermitian vector h (h_{n-k} = conj(h_k)) given by
 # its first n/2 + 1 entries x, which is real: brfft, which ignores the imaginary parts of x_0 and x_{n/2}. A function of
 # its own, for the methods of the extensions of the AD back-ends (the CUDA one through brfft of CUFFT) and the rrule.
-brfft_mod(x, n, region = 1) = brfft(x, n, region)
+# region: the dimension transformed, for the batch of ForwardDiff.
+brfft_mod(x, n::Integer, region) = brfft(x, n, region)
+# The second argument of brfft_mod: the length n of the transform, or a RealTransform, n with FFTW's plans of it and of its
+# adjoint, kept by a pricing plan (#94): planning costs 25-50 μs per transform, as much as a transform of 2^13. A constant
+# for every back-end (FinancialMonteCarlo's extensions). The plans are used where they apply, on a vector of their number
+# type: the batched transform of ForwardDiff, and other types, are planned as with n.
+struct RealTransform{backwardType, forwardType} <: FinancialMonteCarlo.AbstractPlanStructure
+    n::Int
+    backward::backwardType # brfft
+    forward::forwardType # rfft, for the adjoint
+end
+const TransformLength = Union{Integer, RealTransform}
+transform_length(n::Integer) = n
+transform_length(transform::RealTransform) = transform.n
+ChainRulesCore.@non_differentiable transform_length(::Any)
+brfft_plan(x, transform::TransformLength) = plan_brfft(x, transform_length(transform))
+brfft_plan(::Vector{Complex{T}}, transform::RealTransform{<:FFTW.FFTWPlan{Complex{T}}}) where {T} = transform.backward
+rfft_plan(y, ::TransformLength) = plan_rfft(y)
+rfft_plan(::Vector{T}, transform::RealTransform{<:Any, <:FFTW.FFTWPlan{T}}) where {T} = transform.forward
+brfft_mod(x, transform::TransformLength) = brfft_plan(x, transform) * x
+# The transform of length n for a plan with numbers of type FT: FFTW's plans on the CPU. CUDA keeps its own plans, and
+# FFTA plans the other float types in less time than it transforms them: the length alone.
+real_transform(::Type{FT}, n, ::FinancialMonteCarlo.AbstractMode) where {FT} = n
+real_transform(::Type{FT}, n, ::FinancialMonteCarlo.SerialMode) where {FT <: Union{Float32, Float64}} = RealTransform(n, plan_brfft(zeros(Complex{FT}, n ÷ 2 + 1), n), plan_rfft(zeros(FT, n)))
 
 # y = plan * x, written in y: FFTW's mul!; FFTA has no mul! for its real transforms, hence the copy of the product.
 mul_mod!(y, plan, x) = copyto!(y, plan * x)
@@ -20,8 +43,12 @@ function brfft_adjoint(ȳ, n, plan = plan_rfft(ȳ))
     return weights .* r
 end
 # Zygote (the rule of AbstractFFTs builds its weights on the CPU, which fails on the device).
-function ChainRulesCore.rrule(::typeof(brfft_mod), x::AbstractVector, n::Integer)
+function ChainRulesCore.rrule(::typeof(brfft_mod), x::AbstractVector, transform::TransformLength)
     project_x = ChainRulesCore.ProjectTo(x)
-    brfft_mod_pullback(ȳ) = ChainRulesCore.NoTangent(), project_x(brfft_adjoint(real(ChainRulesCore.unthunk(ȳ)), n)), ChainRulesCore.NoTangent()
-    return brfft_mod(x, n), brfft_mod_pullback
+    n = transform_length(transform)
+    function brfft_mod_pullback(ȳ_)
+        ȳ = real(ChainRulesCore.unthunk(ȳ_))
+        return ChainRulesCore.NoTangent(), project_x(brfft_adjoint(ȳ, n, rfft_plan(ȳ, transform))), ChainRulesCore.NoTangent()
+    end
+    return brfft_mod(x, transform), brfft_mod_pullback
 end

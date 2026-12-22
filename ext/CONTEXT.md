@@ -22,6 +22,7 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 ## Process
 
 - An extension adds methods to hooks and FFT functions; it never changes the meaning of a package method.
+- `brfft_mod` takes a length or a `RealTransform` (`TransformLength`): both in every extension.
 - Enzyme support only through EnzymeCore; new constant setup must be a named function marked inactive here.
 - Upstream workarounds go to `references/dependencies.md` with the issue and version.
 

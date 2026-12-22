@@ -1,7 +1,7 @@
 module FinancialFFTReverseDiffExt
 
 using FinancialFFT, FinancialMonteCarlo, ReverseDiff, FFTW
-import FinancialFFT: brfft_mod, brfft_adjoint
+import FinancialFFT: brfft_mod, brfft_adjoint, brfft_plan, rfft_plan, transform_length, TransformLength
 
 # The vectorised exponents of Black-Scholes and Merton square their complex argument with ^, which fails on a complex of
 # tracked reals (Base promotes the exponent to a tracked real and cannot convert it back to an integer): reached since the
@@ -12,14 +12,14 @@ FinancialFFT.characteristic_exponent_vi(imv::Base.Broadcast.Broadcasted{<:Revers
 # ReverseDiff tracks real numbers only, so the input of brfft is a vector of complex numbers with tracked parts, that
 # FFTW cannot plan: brfft is recorded as a single instruction of the tape, on the real and imaginary parts, with the
 # adjoint of brfft_mod; its output is real. The cache holds n and the plans.
-function brfft_mod(x::AbstractVector{<:Complex{<:ReverseDiff.TrackedReal{V, D}}}, n::Integer) where {V, D}
+function brfft_mod(x::AbstractVector{<:Complex{<:ReverseDiff.TrackedReal{V, D}}}, transform::TransformLength) where {V, D}
     x_re, x_im = real.(x), imag.(x)
     tp = ReverseDiff.tape(x_re, x_im)
     x_value = complex.(ReverseDiff.value(x_re), ReverseDiff.value(x_im))
-    plan_b = plan_brfft(x_value, n)
+    plan_b = brfft_plan(x_value, transform)
     y_value = plan_b * x_value
     y = ReverseDiff.track(y_value, D, tp)
-    ReverseDiff.record!(tp, ReverseDiff.SpecialInstruction, brfft_mod, (x_re, x_im), y, (n, plan_b, plan_rfft(y_value)))
+    ReverseDiff.record!(tp, ReverseDiff.SpecialInstruction, brfft_mod, (x_re, x_im), y, (transform_length(transform), plan_b, rfft_plan(y_value, transform)))
     # the output is real: the TrackedArray itself, whose broadcasts are recorded as one instruction each
     return y
 end

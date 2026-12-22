@@ -43,6 +43,9 @@ FinancialFFT.CosDensity
 pricer(::FinancialMonteCarlo.BaseProcess, ::FinancialMonteCarlo.AbstractUnderlying, ::FinancialMonteCarlo.AbstractZeroRateCurve, ::LewisMethod, ::FinancialFFT.FourierPayoff)
 ```
 
+[Pricing plans](methods.md#Many-prices-of-one-model) (`init`, `solve`, `with_model`, `with_market`) are functions of
+[FinancialMonteCarlo.jl](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/), exported by it.
+
 ## Index
 
 ```@index

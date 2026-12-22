@@ -208,8 +208,10 @@ function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
     optima, bma, envelope = cos_range_on_strikes(model, T, log(tail), drift, S0, K_min, K_max, opt)
     modulus = CosTermModulus(envelope, model, T, cos_gradient_weight(grid.gradient_tolerance, ε))
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
-    N = max(8, ceil(Int, u_star * bma * invπ))
-    N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N terms, more than N_max = $(grid.N_max)"))
+    # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int
+    terms = ceil(u_star * bma * invπ)
+    terms <= grid.N_max || throw(ArgumentError("a tolerance of $(grid.ε) needs $terms terms, more than N_max = $(grid.N_max)"))
+    N = max(8, Int(terms))
     return optima, tail, N
 end
 

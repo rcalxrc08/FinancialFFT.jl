@@ -49,6 +49,22 @@ end
             end
         end
 
+        # The pricing plans (FinancialMonteCarlo.jl#94), their nodes and weights on the device.
+        @testset "Plans" begin
+            und, zero_rate, T, K = Underlying(100.0, 0.01), ZeroRate(0.02), 1.0, 105.0
+            tolerances = (LewisMethod(1e-6), CosMethod(1e-6), CarrMadanMethod(1e-4), CarrMadanLewisMethod(1e-4))
+            for (model_name, model) in model_cases(), method_ in ([case.method for case in METHOD_CASES]..., tolerances...)
+                method = FinancialMonteCarlo.with_mode(method_, FinancialMonteCarlo.CudaMode())
+                plan = init(method, model, und, zero_rate)
+                @testset "$model_name $(nameof(typeof(method))) $kind" for kind in (:european_smile, :binary_smile)
+                    payoff = gpu_payoff(kind, T, K, true)
+                    @test sum(solve(with_model(plan, model), payoff)) ≈ sum(pricer(model, und, zero_rate, method, payoff)) rtol = 1e-12
+                    gradient(price) = ForwardDiff.derivative(s -> sum(price(BlackScholesProcess(s))), 0.2)
+                    @test gradient(m -> solve(with_model(plan, m), payoff)) ≈ gradient(m -> pricer(m, und, zero_rate, method, payoff)) rtol = 1e-9
+                end
+            end
+        end
+
         # The characteristic exponents of the other models, evaluated on the device.
         @testset "Other models, GPU vs CPU" begin
             S0, r, d, T, K = 100.0, 0.02, 0.01, 1.0, 105.0

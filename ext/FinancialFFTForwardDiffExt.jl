@@ -2,7 +2,7 @@ module FinancialFFTForwardDiffExt
 
 using FinancialFFT, ForwardDiff, FFTW
 using MuladdMacro: @muladd
-import FinancialFFT: brfft_mod
+import FinancialFFT: brfft_mod, transform_length, RealTransform
 
 dual_component(x, k) = k == 0 ? ForwardDiff.value(x) : ForwardDiff.partials(x, k)
 # Index of the component along a new last dimension.
@@ -19,6 +19,9 @@ function brfft_mod(x::AbstractArray{Complex{ForwardDiff.Dual{Tg, T, N}}}, n::Int
     to_dual(value, partials...) = ForwardDiff.Dual{Tg}(value, partials)
     return to_dual.(ntuple(k -> selectdim(Y, ndims(Y), k), Val(N + 1))...)
 end
+
+# the plans kept by a pricing plan are those of one vector: the batch is planned here
+brfft_mod(x::AbstractVector{Complex{ForwardDiff.Dual{Tg, T, N}}}, transform::RealTransform) where {Tg, T <: Real, N} = brfft_mod(x, transform_length(transform))
 
 # The sums of a CPU smile with dual coefficients and dual points (#128). S(c, θ) = Σ_k c_k exp(i k θ) has
 # ∂S/∂θ = S(i k c, θ), so the partials of θ become one more partial of the coefficients, the sum runs at the plain
