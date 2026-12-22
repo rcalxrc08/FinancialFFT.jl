@@ -149,7 +149,8 @@ function cos_put_device(kind, ψ, u, x, a_K, W)
     l = cos_payoff_length.(a_K, W)
     return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
 end
-cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * ifelse(is_first_term(u), one(u), over_frequency(sqrt(@muladd(1 + u * u)), u))
+# √(1 + u²) / u is 1 at u = 0 as over_frequency takes it: no ifelse, whose other arm gave Enzyme's reverse mode a NaN there
+cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * over_frequency(sqrt(@muladd(1 + u * u)), u)
 cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -over_frequency(!is_first_term(u) * cos_term_coefficient(kind, ψ, u, x, W), u)
 cos_phase(::Val{:vanilla}, u) = !is_first_term(u) * atan(over_frequency(one(u), u))
 cos_phase(::Val{:binary}, u) = oftype(u, pi) / 2

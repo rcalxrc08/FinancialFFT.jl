@@ -5,8 +5,8 @@
 - `CosMethod` smiles: every strike has its own truncation range, at the cost of a shared one (#155, D-023). A smile gives the
   prices of its options one by one and needs no more terms than the one at its largest strike: `CosMethod(1e-6)` takes 3-66% fewer
   terms on strikes from 70 to 130, most at short maturities, and prices and gradients are faster at the same number of terms
-  too, on the GPU as well (prices take 0.60-0.98 of the time there). At a given `N` the prices of a smile change (they are more
-  accurate); single options change by rounding only.
+  too. On the GPU, at the same number of terms, prices take 0.60-0.98 of the time and Zygote gradients of a smile 1.02-1.08.
+  At a given `N` the prices of a smile change (they are more accurate); single options change by rounding only.
 - ForwardDiff: the delta of a `CosMethod` smile sums plain numbers, 1.6-2.5x faster at the same number of terms (#155).
 
 ## 0.11.1 (2026-12-22)
