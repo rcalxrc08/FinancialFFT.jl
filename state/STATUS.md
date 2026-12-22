@@ -5,11 +5,11 @@ the index an agent reads first._ Updated: 2026-12-22
 
 ## Current focus
 
-On `master`, unreleased (2026-12-22, `NEWS.md`): `CosMethod(ε)` without the 1e-14 tail floor and `gradient_tolerance` (#148,
+0.11.1 (2026-12-22, LocalRegistry): `CosMethod(ε)` without the 1e-14 tail floor and `gradient_tolerance` (#148,
 #141, D-022, PR #153), the terms of `CosMethod(ε)` and `LewisMethod(ε)` chosen 5-12x faster (PR #154), one Chernoff complex
 step (#149, PR #150). FinancialCalibrator on DAX: the same optima, `CosMethod(1e-6)` 3.8x faster (FinancialCalibrator.jl#66).
-Branch `julia-1.10-inference` (#137): the 1.10 workarounds removed, with PatternVectors 0.1.16 (released). Next: #140 (two dead functions),
-#151 (a certified bound of the differentiated series).
+Julia 1.10 is inferred, its workarounds removed, with PatternVectors 0.1.16 (#137, PR #156). Next: #140 (two dead
+functions), #151 (a certified bound of the differentiated series).
 
 Branch `claude/loving-maxwell-o6s349` (2026-12-22, for review): #155, a COS range per strike of a smile (D-023), 3-66% fewer
 terms, faster at the same terms; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than

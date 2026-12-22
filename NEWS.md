@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `CosMethod` smiles: every strike has its own truncation range, at the cost of a shared one (#155, D-023). A smile gives the
+  prices of its options one by one and needs no more terms than the one at its largest strike: `CosMethod(1e-6)` takes 3-66% fewer
+  terms on strikes from 70 to 130, most at short maturities, and prices and gradients are faster at the same number of terms
+  too. At a given `N` the prices of a smile change (they are more accurate); single options change by rounding only.
+- ForwardDiff: the delta of a `CosMethod` smile sums plain numbers, 1.6-2.5x faster at the same number of terms (#155).
+
+## 0.11.1 (2026-12-22)
+
 - Julia 1.10: every price and density is inferred, with PatternVectors 0.1.16 (#137): `LewisMethod` and
   `CarrMadanLewisMethod` 12-17x faster there on a Heston smile, `CosDensityMethod` works with Enzyme, and Enzyme's forward mode needs no
   runtime activity. Nothing changes from Julia 1.11 on.
@@ -10,11 +18,6 @@
   the price and of its derivatives. Prices move within `ε`. `cos_fixed_method` always returns a `tail`.
 - `CosMethod(ε; gradient_tolerance)`: the number of terms also covers the first derivatives, whose series converges more
   slowly: the error of `θ ∂V/∂θ` stays below the tolerance, where `CosMethod(ε)` leaves up to 55 ε (#148).
-- `CosMethod` smiles: every strike has its own truncation range, at the cost of a shared one (#155, D-023). A smile gives the
-  prices of its options one by one and needs no more terms than the one at its largest strike: `CosMethod(1e-6)` takes 3-66% fewer
-  terms on strikes from 70 to 130, most at short maturities, and prices and gradients are faster at the same number of terms
-  too. At a given `N` the prices of a smile change (they are more accurate); single options change by rounding only.
-- ForwardDiff: the delta of a `CosMethod` smile sums plain numbers, 1.6-2.5x faster at the same number of terms (#155).
 - `CosMethod(ε)` and `LewisMethod(ε)` choose their terms 5-12x faster: the characteristic function is evaluated at the
   frequencies around the cutoff, about 150 instead of 2048, for the same terms. A 13-strike `CosMethod(1e-6)` smile takes
   16 μs instead of 139 (Black Scholes), 40 instead of 276 (Kou), 94 instead of 494 (Heston).
