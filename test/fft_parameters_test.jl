@@ -68,14 +68,21 @@
         @test maximum(abs.(prices .- exact)) < 1e-3
     end
     # LewisMethod(ε) and CosMethod(ε) are not wasteful: on Black Scholes the error of Lewis is above ε / 10 (0.4-0.6 ε
-    # measured, 2026-11-26), the one of COS above ε / 100 (its envelope of the payoff coefficients is looser: 0.03-0.19 ε
-    # on six models, and an extra term costs little where the series converges geometrically); a given grid stays the
-    # given one.
-    @testset "$name(ε), error near ε, T = $T, $payoff" for (name, ctor, factor) in (("LewisMethod", LewisMethod, 10), ("CosMethod", CosMethod, 100)), T in (0.1, 2.0), (payoff, opt) in smiles(T)
+    # measured, 2026-11-26). COS on the range of each strike (#155) gains a factor of 10 to 15 every two terms, so its error
+    # says little about the terms: four fewer must miss the tolerance (2 or 3 above the fewest that meet it, 2026-12-22). A
+    # given grid stays the given one.
+    @testset "LewisMethod(ε), error near ε, T = $T, $payoff" for T in (0.1, 2.0), (payoff, opt) in smiles(T)
         sigma, ε = 0.2, 1e-9
         exact = payoff == :vanilla ? blsprice.(S0, Ks, r, T, sigma, d, iscall) : blsbin.(S0, Ks, r, T, sigma, d, iscall)
-        error = maximum(abs.(pricer(BlackScholesProcess(sigma), und, zero_rate, ctor(ε), opt) .- exact))
-        @test ε / factor < error < ε
+        error = maximum(abs.(pricer(BlackScholesProcess(sigma), und, zero_rate, LewisMethod(ε), opt) .- exact))
+        @test ε / 10 < error < ε
+    end
+    @testset "CosMethod(ε), no terms to spare, T = $T, ε = $ε, $payoff" for T in (0.1, 2.0), ε in (1e-5, 1e-9), (payoff, opt) in smiles(T)
+        sigma = 0.2
+        exact = payoff == :vanilla ? blsprice.(S0, Ks, r, T, sigma, d, iscall) : blsbin.(S0, Ks, r, T, sigma, d, iscall)
+        error_of(method) = maximum(abs.(pricer(BlackScholesProcess(sigma), und, zero_rate, method, opt) .- exact))
+        fixed = FinancialFFT.cos_fixed_method(CosMethod(ε), BlackScholesProcess(sigma), und, zero_rate, opt)
+        @test error_of(fixed) < ε < error_of(CosMethod(fixed.grid.N - 4; tail = fixed.grid.tail))
     end
     @test last(FinancialFFT.cos_range_and_terms(CosMethod(256).grid, BlackScholesProcess(0.2), und, zero_rate, EuropeanOption(1.0, 100.0))) == 256
     # CosMethod(N; tail): the default is the tail of 1e-14; a looser one narrows the range, so that fewer terms reach the
