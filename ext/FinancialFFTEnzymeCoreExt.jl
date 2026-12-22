@@ -32,7 +32,6 @@ EnzymeRules.inactive(::typeof(FinancialFFT.inside_range), args...) = nothing
 # The constants of the pricers in functions of their own (#98, D-013): inactive, so that Enzyme neither differentiates
 # them nor keeps shadows for the grids, nodes and payoff coefficients they return.
 # lewis_nodes stays active: inactive, its nodes (stored next to the active exponents in LewisMethodResult) need runtime activity
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_strike_extrema), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_term_indices), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_first_term_flags), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing

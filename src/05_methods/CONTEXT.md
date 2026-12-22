@@ -10,7 +10,7 @@ The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters
 | `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_call` |
 | `fft_parameters.jl` | `fft_grid` for `FFTTolerance`: interpolation, truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
 | `lewis.jl` | `LewisMethod`, `QuadratureGrid`, `QuadratureTolerance`, `quadrature_grid`, `LewisMethodResult`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
-| `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_log_tail` (the `tail` of `CosMethod(N; tail)`), `cos_tolerance_choice` (tail and `N` of `CosMethod(ε)`, the derivatives weighted in with `gradient_tolerance`, D-022), `cos_fixed_method` (the fixed form of `CosMethod(ε)` at given parameters), `cos_payoff_envelope`, `cos_phased_series`, `cos_clenshaw_sums` (one option per strike sum, a smile through `clenshaw_exp_sums`; the GPU kernel `phased_cos_sum` is in `src/03_utils/phased_cos_sum.jl`) |
+| `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_log_tail` (the `tail` of `CosMethod(N; tail)`), `cos_tolerance_choice` (tail and `N` of `CosMethod(ε)`, the derivatives weighted in with `gradient_tolerance`, D-022), `cos_fixed_method` (the fixed form of `CosMethod(ε)` at given parameters), `cos_payoff_envelope`, the range of each strike (`cos_payoff_length`, `cos_payoff_end`, D-023), the shared coefficients (`cos_density_coefficient`, `cos_series_re`, `cos_series_im`), `cos_strike_series`, `cos_put_sum`, `cos_clenshaw_sums` (one option per strike sum, a smile through `clenshaw_exp_sums`; the GPU kernel `phased_cos_sum` is in `src/03_utils/phased_cos_sum.jl`) |
 | `references/methods.md` | dispatch, quadratures, each method's design and measurements |
 | `references/fft_utils.md` | interpolation, Clenshaw, payoff conversions |
 | `references/gpu.md` | what runs on the device per back-end |
@@ -22,7 +22,7 @@ The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters
   rebuilds the method.
 - One `pricer` per method for options and smiles; no vectors of strikes or arrays of options.
 - Grid parameters are constants for every back-end (`@ignore_derivatives` + `ignore_derivatives_mod`), except the range
-  of `CosMethod`, which keeps its derivatives at constant Chernoff optima (#64, D-016): its frequencies and payoff
+  of `CosMethod`, which keeps its derivatives at constant Chernoff optima (#64, D-016): its frequencies and
   coefficients are not constants either.
 - `zygote_mwe.jl` here is untracked and git-excluded, not part of the package.
 

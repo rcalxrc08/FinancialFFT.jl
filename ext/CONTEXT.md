@@ -9,7 +9,7 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 | `FinancialFFTCUDAExt.jl` | `grid_interpolate` of a number on the device |
 | `FinancialFFTDualNumbersExt.jl` | `brfft_mod` by components (one shared plan), hooks, `sincos_mod` |
 | `FinancialFFTHyperDualNumbersExt.jl` | the same for hyper-duals |
-| `FinancialFFTForwardDiffExt.jl` | one batched `brfft` with the partials along a new last dimension (nested duals recurse); `clenshaw_exp_sums_parts` of dual smiles at plain θ, the θ partials as one more coefficient partial (#128, D-021) |
+| `FinancialFFTForwardDiffExt.jl` | one batched `brfft` with the partials along a new last dimension (nested duals recurse); `clenshaw_exp_sums_parts` of dual smiles at plain θ, the θ partials as one more coefficient partial (#128, D-021), and of dual points with plain coefficients (the delta of a COS smile) as two plain smiles (#155) |
 | `FinancialFFTTaylorSeriesExt.jl` | `Taylor1`/`TaylorN`: components through one plan and buffers, `zero_promoted` from values |
 | `FinancialFFTReverseDiffExt.jl` | `brfft_mod` as a tape instruction with cached plans |
 | `FinancialFFTMooncakeExt.jl` | `brfft_mod` primitive, zero-derivative hooks, `sqrt_mod` overlay for `Complex{<:Real}`, `phased_cos_sum` through `@from_rrule` (#107), reverse rules of the CPU Clenshaw sums adding into the tangents (#111) |

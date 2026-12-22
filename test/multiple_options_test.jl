@@ -4,7 +4,8 @@
     und = Underlying(S0, d)
     model = MertonProcess(0.2, 5.0, 0.03, 0.02)
     zero_rate = ZeroRate(r)
-    scalar_prices(method, opts) = [pricer(model, und, zero_rate, method, opt) for opt in opts]
+    scalar_prices_of(model, method, opts) = [pricer(model, und, zero_rate, method, opt) for opt in opts]
+    scalar_prices(method, opts) = scalar_prices_of(model, method, opts)
 
     @testset "Options with different maturities, $name" for (name, method) in ("LewisMethod" => LewisMethod(600.0, 20000), "CosMethod" => CosMethod(2^12), "CarrMadanLewisMethod" => CarrMadanLewisMethod(600.0, 16), "CarrMadanMethod" => CarrMadanMethod(400.0, 18), "FFTDensityInverter" => FFTDensityInverter(), "CosDensityMethod" => CosDensityMethod())
         opts = [EuropeanOption(1.0, 100.0), EuropeanOption(0.5, 70.0), BinaryEuropeanOption(1.0, 120.0, false), EuropeanOption(2.0, 100.0), BinaryEuropeanOption(0.5, 100.0)]
@@ -68,12 +69,55 @@
             opt = EuropeanOption(0.01, K, isCall)
             @test abs(pricer(model, und, zero_rate, CosMethod(2^12), opt) - pricer(model, und, zero_rate, LewisMethod(600.0, 20000), opt)) < 1e-5
         end
-        # one range for the whole smile, wider than the range of each of its strikes
+        # strikes on both sides of the range
         Ks = [50.0, 80.0, 100.0, 120.0, 300.0]
         isCall = [true, false, true, false, true]
         for (smile, payoff) in ((FinancialMonteCarlo.EuropeanOptionSmile(0.01, Ks, isCall), EuropeanOption), (FinancialMonteCarlo.BinaryEuropeanOptionSmile(0.01, Ks, isCall), BinaryEuropeanOption))
             @test maximum(abs.(pricer(model, und, zero_rate, CosMethod(2^12), smile) .- pricer.(model, und, zero_rate, CosMethod(2^12), payoff.(0.01, Ks, isCall)))) < 1e-10
         end
+    end
+    # Every strike of a COS smile has the range of the option priced alone (#155): the same prices with few terms too, where
+    # the series has not converged and a range shared by the strikes gave other ones; also for strikes outside the range.
+    @testset "One range per strike, CosMethod, $model_name" for (model_name, smile_model) in vcat(["Black Scholes" => BlackScholesProcess(0.2)], model_cases())
+        T = 0.1
+        far_Ks = [20.0, 70.0, 85.0, 100.0, 115.0, 130.0, 2000.0]
+        isCall = [true, false, true, false, true, false, true]
+        for (smile_type, option_type) in ((FinancialMonteCarlo.EuropeanOptionSmile, EuropeanOption), (FinancialMonteCarlo.BinaryEuropeanOptionSmile, BinaryEuropeanOption))
+            smile, options = smile_type(T, far_Ks, isCall), option_type.(T, far_Ks, isCall)
+            for method in (CosMethod(16), CosMethod(64; tail = 1e-6))
+                @test max_abs_diff(pricer(smile_model, und, zero_rate, method, smile), scalar_prices_of(smile_model, method, options)) < 1e-11
+                @test max_abs_diff(pricer(smile_model, und, zero_rate, FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.MultiThreading()), smile), pricer(smile_model, und, zero_rate, method, smile)) < 1e-11
+            end
+            # the tolerance asks for the terms of the option at the largest strike
+            @test FinancialFFT.cos_fixed_method(CosMethod(1e-6), smile_model, und, zero_rate, smile) == FinancialFFT.cos_fixed_method(CosMethod(1e-6), smile_model, und, zero_rate, last(options))
+        end
+        # below the range the put is zero, above it the call
+        puts = pricer(smile_model, und, zero_rate, CosMethod(1e-6), FinancialMonteCarlo.EuropeanOptionSmile(T, [1.0, 20.0], [false, false]))
+        @test maximum(abs.(puts)) < 1e-12
+        @test abs(pricer(smile_model, und, zero_rate, CosMethod(1e-6), EuropeanOption(T, 2000.0))) < 1e-6
+    end
+    # The derivatives of the computed prices on every back-end, with few terms, inside and outside the range (#155).
+    @testset "Smile gradients, CosMethod, $kind" for (kind, smile_type, option_type) in (("european", FinancialMonteCarlo.EuropeanOptionSmile, EuropeanOption), ("binary", FinancialMonteCarlo.BinaryEuropeanOptionSmile, BinaryEuropeanOption))
+        method = CosMethod(24)
+        far_Ks = [20.0, 80.0, 90.0, 100.0, 110.0, 120.0, 2000.0]
+        isCall = [true, false, true, false, true, false, true]
+        build(x) = HestonProcess(x[1], x[4], 0.0, 1.5, -0.7, 0.04)
+        smile_sum(x) = sum(pricer(build(x), Underlying(x[2], d), zero_rate, method, smile_type(0.1, x[3] .* far_Ks, isCall)) ./ far_Ks)
+        x = [0.3, S0, 1.0, 0.2]
+        reference = map(eachindex(x)) do k
+            h = 1e-5 * x[k]
+            e = [i == k ? h : 0.0 for i in eachindex(x)]
+            (smile_sum(x + e) - smile_sum(x - e)) / 2h
+        end
+        tolerance = 1e-7 * maximum(abs.(reference))
+        @test max_abs_diff(ForwardDiff.gradient(smile_sum, x), reference) < tolerance
+        @test max_abs_diff(ReverseDiff.gradient(smile_sum, x), reference) < tolerance
+        @test max_abs_diff(Zygote.gradient(smile_sum, x)[1], reference) < tolerance
+        @test max_abs_diff(mooncake_gradient(smile_sum, x), reference) < tolerance
+        # the spot alone: the coefficients of the series are plain numbers, only the points carry derivatives
+        delta(price) = ForwardDiff.derivative(price, S0)
+        smile_delta = delta(s -> pricer(build(x), Underlying(s, d), zero_rate, method, smile_type(0.1, far_Ks, isCall)))
+        @test max_abs_diff(smile_delta, [delta(s -> pricer(build(x), Underlying(s, d), zero_rate, method, option_type(0.1, K, c))) for (K, c) in zip(far_Ks, isCall)]) < 1e-12
     end
     # The mode is part of the method (FinancialMonteCarlo 0.6): with_mode rebuilds it; the five-argument forms with a
     # trailing mode were removed in 0.7 (#93).

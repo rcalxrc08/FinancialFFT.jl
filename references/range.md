@@ -36,8 +36,8 @@ its figure `chernoff` must stay in step with this file.)
   values. A new process with semi-heavy tails needs an `exponential_moment_bound` method.
 - Tolerances: `scaled_tolerance(FT, 1e-14)`, `sqrt(eps(FT))` on the optimal `s` (also for the aliasing bound of
   `fft_parameters.jl`).
-- The range is for `log(S_T / S0)`: on `y = log(S_T / K)` it moves by `log(S0 / K)`, and a smile uses the union of the
-  ranges of its strikes (`cos_strike_extrema`, the extreme strikes as constants: the range moves with S0, not with K).
+- The range is for `log(S_T / S0)`: on `y = log(S_T / K)` it moves by `log(S0 / K)`, with the same width, so `CosMethod`
+  gives every strike of a smile its own range (#155, D-023); it moves with S0 and with K, derivatives included.
 - Derivatives: `chernoff_optima` returns the optima `s*` as constants (`chernoff_optimum_constant`), `chernoff_range` the
   ends `driftT ± t(s*)` in the number type of the model. `CosMethod` keeps their derivatives (#64, D-016: exact, since
   `t'(s*) = 0`); the densities strip them (`ignore_derivatives_mod`).
