@@ -104,30 +104,58 @@ cos_series_re(::BinaryPayoff, g, _) = zero(g)
 cos_series_im(::VanillaPayoff, _, c_re, u, first) = @. c_re / (first + u)
 cos_series_im(::BinaryPayoff, g, _, u, first) = @. -g / (first + u)
 
-# S_j = Re Σ_k C_k exp(i k θ_j), θ_j = l_j du, for each strike (l a number or a vector). On the CPU the Clenshaw recurrence
-# costs a sincos per strike instead of a cos per term and strike. Other modes (GPU) cannot index the coefficients, and
-# keep one cos per term: C_k = r_k exp(i p_k), whose modulus and phase have closed forms (no hypot nor atan of two
-# coefficients that underflow to zero together, where they have no derivative).
-function cos_strike_series(_, c_re, c_im, _, _, l, du, ::FinancialMonteCarlo.SerialMode)
+# The put per unit of discounted strike, from the exponent at the frequencies: x is the distance of the drift from the start
+# of the range, a_K the start of the range of each strike (a number or a vector). On the CPU the Clenshaw recurrence costs
+# a sincos per strike instead of one per term and strike.
+function cos_put(opt, ψ, u, x, a_K, W, du, ::FinancialMonteCarlo.SerialMode)
+    first = cos_first_term_flags(length(u))
+    g = cos_density_coefficient.(FinancialFFT.real.(ψ), FinancialFFT.imag.(ψ), u, x, first) ./ W
+    c_re = cos_series_re(opt, g, u)
+    c_im = cos_series_im(opt, g, c_re, u, first)
+    l = cos_payoff_length.(a_K, W)
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
     # the strikes four at a time (#118)
-    return cos_clenshaw_sums(c_re_sum, c_im_sum, l .* du)
+    S = cos_clenshaw_sums(c_re_sum, c_im_sum, l .* du)
+    return cos_put_sum(opt, S, c_re, l, cos_payoff_end.(a_K, W), W)
 end
-cos_strike_series(opt, c_re, c_im, u, first, l, _, ::FinancialMonteCarlo.AbstractMode) = phased_cos_sum(cos_modulus_phase(opt, c_re, c_im, u, first)..., u, l)
-# Vanilla: C_k = Re C_k (1 + i / u_k), and C_0 = Re C_0.
-cos_modulus(c_re, u, first) = c_re * ifelse(first, one(u), sqrt(@muladd(1 + u * u)) / (first + u))
-cos_phase(u, first) = !first * atan(inv(first + u))
-cos_modulus_phase(::VanillaPayoff, c_re, _, u, first) = cos_modulus.(c_re, u, first), cos_phase.(u, first)
-# Binary: C_k = i Im C_k and cos(u l + π / 2) = -sin(u l); the term k = 0 is zero.
-cos_quarter_turn(u) = oftype(u, pi) / 2
-cos_modulus_phase(::BinaryPayoff, _, c_im, u, first) = (@. !first * c_im), cos_quarter_turn.(u)
 # Re Σ_k (c_re_k + i c_im_k) exp(i k θ): one option (θ a number) by itself, a smile through clenshaw_exp_sums (#118).
 cos_clenshaw_sums(c_re, c_im, θ::Number) = clenshaw_exp_sum(c_re, c_im, θ, Val(true))
 cos_clenshaw_sums(c_re, c_im, θ) = clenshaw_exp_sums(c_re, c_im, θ, nothing)
-
-# The put per unit of discounted strike, from the sums.
 cos_put_sum(::VanillaPayoff, S, c_re, l, h, W) = (C = sum(c_re); @. @muladd(l / W + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 cos_put_sum(::BinaryPayoff, S, _, l, _, W) = @. l / W + S
+
+# Other modes (GPU) cannot index the coefficients. There every array operation costs a kernel, 10-30 μs whatever it
+# computes, a number brought back to the host as much again, and on a smile the cost of a term counts too (terms × strikes).
+cos_put(opt, ψ, u, x, a_K, W, _, ::FinancialMonteCarlo.AbstractMode) = cos_put_device(cos_payoff_kind(opt), ψ, u, x, a_K, W)
+cos_payoff_kind(::VanillaPayoff) = Val(:vanilla)
+cos_payoff_kind(::BinaryPayoff) = Val(:binary)
+# The first term, k = 0, by the value alone: a dual number of value zero is not iszero when its derivative is not.
+is_first_term(u) = iszero(v_value_mod(u))
+over_frequency(s, u) = s / (is_first_term(u) + u)
+# g_k, over 1 + u_k² for a vanilla
+cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, is_first_term(u)) / (W * @muladd(1 + u * u))
+cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, is_first_term(u)) / W
+# One option: one reduction over the terms, each the density coefficient times the integral of the payoff.
+function cos_put_device(kind, ψ, u, x, a_K::Number, W)
+    l, h = cos_payoff_length(a_K, W), cos_payoff_end(a_K, W)
+    return l / W + cos_payoff_sum(kind, cos_term_coefficient.(Ref(kind), ψ, u, x, W), u, l, h)
+end
+# A smile: S_j with one cos per term and strike, C_k = r_k exp(i p_k), whose modulus and phase have closed forms (no hypot
+# nor atan of two coefficients that underflow to zero together, where they have no derivative). Vanilla: C_k = Re C_k (1 + i / u_k)
+# and C_0 = Re C_0; binary: C_k = i Im C_k, cos(u l + π / 2) = -sin(u l), and the term k = 0 is zero.
+function cos_put_device(kind, ψ, u, x, a_K, W)
+    r = cos_modulus.(Ref(kind), ψ, u, x, W)
+    p = cos_phase.(Ref(kind), u)
+    l = cos_payoff_length.(a_K, W)
+    return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
+end
+cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * ifelse(is_first_term(u), one(u), over_frequency(sqrt(@muladd(1 + u * u)), u))
+cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -over_frequency(!is_first_term(u) * cos_term_coefficient(kind, ψ, u, x, W), u)
+cos_phase(::Val{:vanilla}, u) = !is_first_term(u) * atan(over_frequency(one(u), u))
+cos_phase(::Val{:binary}, u) = oftype(u, pi) / 2
+cos_put_sums(::Val{:vanilla}, S, r, p, l, a_K, W) = cos_vanilla_sums.(S, cos_total(r, p), l, a_K, W)
+cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
+cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(l / W + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
 # cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of
@@ -282,16 +310,10 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     W = b - a
     du = pi / W
     u = cos_frequencies(du, N, mode)
-    first_term = cos_first_term_flags(length(u))
     drift = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
-    g = cos_density_coefficient.(FinancialFFT.real.(v_char_exp), FinancialFFT.imag.(v_char_exp), u, drift - a, first_term) ./ W
-    c_re = cos_series_re(opt, g, u)
-    c_im = cos_series_im(opt, g, c_re, u, first_term)
     a_K = @. a + log(S0 / K)
-    l = cos_payoff_length.(a_K, W)
-    S = cos_strike_series(opt, c_re, c_im, u, first_term, l, du, mode)
     df = exp(-rT)
-    put_price = adjust_price_adimensional(cos_put_sum(opt, S, c_re, l, cos_payoff_end.(a_K, W), W), opt) .* df
+    put_price = adjust_price_adimensional(cos_put(opt, v_char_exp, u, drift - a, a_K, W, du, mode), opt) .* df
     return put_to_option(put_price, S0 * exp(-dT), df, opt)
 end

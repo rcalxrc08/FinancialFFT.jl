@@ -114,6 +114,16 @@
         @test max_abs_diff(ReverseDiff.gradient(smile_sum, x), reference) < tolerance
         @test max_abs_diff(Zygote.gradient(smile_sum, x)[1], reference) < tolerance
         @test max_abs_diff(mooncake_gradient(smile_sum, x), reference) < tolerance
+        # the same outside SerialMode (the path of the GPU, on arrays of the host), a smile and one option
+        threads = FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.MultiThreading())
+        threads_sum(x) = sum(pricer(build(x), Underlying(x[2], d), zero_rate, threads, smile_type(0.1, x[3] .* far_Ks, isCall)) ./ far_Ks)
+        one_price(m) = x -> pricer(build(x), Underlying(x[2], d), zero_rate, m, option_type(0.1, 105 * x[3], true))
+        for (f, exact) in ((threads_sum, ForwardDiff.gradient(smile_sum, x)), (one_price(threads), ForwardDiff.gradient(one_price(method), x)))
+            toll = 1e-8 * maximum(abs.(exact))
+            @test max_abs_diff(ForwardDiff.gradient(f, x), exact) < toll
+            @test max_abs_diff(Zygote.gradient(f, x)[1], exact) < toll
+            @test max_abs_diff(mooncake_gradient(f, x), exact) < toll
+        end
         # the spot alone: the coefficients of the series are plain numbers, only the points carry derivatives
         delta(price) = ForwardDiff.derivative(price, S0)
         smile_delta = delta(s -> pricer(build(x), Underlying(s, d), zero_rate, method, smile_type(0.1, far_Ks, isCall)))

@@ -334,5 +334,7 @@ were set at the same time.
   (a method of `clenshaw_exp_sums_parts`: two plain smiles).
 - **Rejected:** the intrinsic value for a strike above its range (QuantLib): it jumps when a calibration moves the range across
   a strike, and the call it drops is not bounded by the tail probability, as the periodic extension of the put is (D-022).
-- **Status:** active; supersedes the constant extreme strikes of D-016. The GPU path (`cos_modulus_phase`,
-  `phased_cos_sum`) is checked on the CPU outside `SerialMode` and by the GPU suite (360/360, 2026-12-22).
+- **Status:** active; supersedes the constant extreme strikes of D-016. The GPU path (`cos_put_device`) is
+  checked on the CPU outside `SerialMode` and by the GPU suite. At the same terms, on an MX150 (2026-12-22, 101 and 1001 strikes,
+  256 and 1024 terms, medians of alternated processes, over 0.11.1): prices 0.60-0.98, ForwardDiff 0.64-1.03, Zygote 0.94-0.97
+  for one option and 1.02-1.08 for smiles.

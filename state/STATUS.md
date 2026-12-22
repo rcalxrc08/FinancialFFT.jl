@@ -13,8 +13,8 @@ functions), #151 (a certified bound of the differentiated series).
 
 Branch `claude/loving-maxwell-o6s349` (2026-12-22, for review): #155, a COS range per strike of a smile (D-023), 3-66% fewer
 terms, faster at the same terms; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than
-QuantLib. The GPU suite passes (360/360, MX150, CUDA 6.6.0, Julia 1.13.4). FinancialCalibrator.jl#87 moves its resize test
-to Heston: merge it before that package takes the release. After the release: FinancialCalibrator's `bench/` and docs
+QuantLib. The first version was 1.4-1.5 times slower on the GPU at the same terms: `cos_put_device` counts the kernels (D-023,
+`references/gpu.md`) and is not slower than 0.11.1 on prices. FinancialCalibrator.jl#87 (merged) moved its resize test to Heston. After the release: FinancialCalibrator's `bench/` and docs
 settings (proposal 5 of its #66).
 
 0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
