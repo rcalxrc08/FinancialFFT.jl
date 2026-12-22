@@ -164,10 +164,7 @@ Which back-end to use:
 - Enzyme.jl differentiates every method and density on the CPU, in forward and reverse mode, through an extension
   on EnzymeCore that marks the constants of the methods inactive and gives the rules of the FFTs
   ([#62](https://github.com/rcalxrc08/FinancialFFT.jl/issues/62)). Pass the function to differentiate as `Const(f)`,
-  with its inputs indexed, not splatted (`x -> f(x...)` makes Enzyme look for a shadow of `f`). On Julia 1.10 (the
-  LTS) `CosDensityMethod` fails with Enzyme: that version does not infer the type of the coefficients of the density,
-  and Enzyme stops at the dynamic call ([#137](https://github.com/rcalxrc08/FinancialFFT.jl/issues/137)); from Julia
-  1.11 it works. In forward mode on 1.10, Enzyme also needs `set_runtime_activity`. On the GPU it does
+  with its inputs indexed, not splatted (`x -> f(x...)` makes Enzyme look for a shadow of `f`). On the GPU it does
   not work yet: with Enzyme 0.13.221 and CUDA.jl 6.5.1 both modes stop on every method at an assertion of Enzyme
   (`num_inline_roots == inline_roots_type(arg.typ)`,
   [Enzyme.jl#4094](https://github.com/EnzymeAD/Enzyme.jl/issues/4094)); behind it, reverse mode fails on broadcasts
