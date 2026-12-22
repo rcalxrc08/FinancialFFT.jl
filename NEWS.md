@@ -10,6 +10,9 @@
   the price and of its derivatives. Prices move within `ε`. `cos_fixed_method` always returns a `tail`.
 - `CosMethod(ε; gradient_tolerance)`: the number of terms also covers the first derivatives, whose series converges more
   slowly: the error of `θ ∂V/∂θ` stays below the tolerance, where `CosMethod(ε)` leaves up to 55 ε (#148).
+- `CosMethod(ε)` and `LewisMethod(ε)` choose their terms 5-12x faster: the characteristic function is evaluated at the
+  frequencies around the cutoff, about 150 instead of 2048, for the same terms. A 13-strike `CosMethod(1e-6)` smile takes
+  16 μs instead of 139 (Black Scholes), 40 instead of 276 (Kou), 94 instead of 494 (Heston).
 - One complex step, `sqrt(eps(s))`, in the Chernoff search of every model (#149).
 
 ## 0.11.0 (2026-12-19)
