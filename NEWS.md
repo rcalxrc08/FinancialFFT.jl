@@ -10,6 +10,9 @@
   parameters of the plan and grows them.
 - `CosMethod(ε)`: a number of terms too large for an `Int` throws the `ArgumentError` of `N_max`, not an `InexactError`: at a trial
   point it stopped the calibration of Variance Gamma to DAX with `CosMethod(1e-4)`.
+- Heston in `Float32`: the bound of the range search is a `Float32`, to a tolerance of that type (#159). It was found in
+  `Float64` to `1e-12`, with run-time dispatches in every `CosMethod(ε)` price. `LewisMethod(ε)` and
+  `CarrMadanLewisMethod(ε)` are inferred for binaries too, in every float type.
 - FinancialMonteCarlo 0.12.2 is required.
 
 ## 0.11.1 (2026-12-22)

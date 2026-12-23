@@ -101,12 +101,12 @@ function truncation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where
         j = max(i - 16, 1)
         term_j = term(j)
         if !(term_i < negligible && term_j < negligible)
-            for k = i:-1:(j + 1)
+            for k = i:-1:(j+1)
                 tail += k == i ? term_i : term(k)
                 # not tail > ε: a NaN term stops the sum too
                 if !(tail <= ε)
                     k == n && throw(frequency_bound_error(tolerance))
-                    return max(one(FT), exp(log_u[k + 1]))
+                    return max(one(FT), exp(log_u[k+1]))
                 end
             end
         end
@@ -161,7 +161,7 @@ end
 # scale / π ∫₀^∞ of it (up to terms that do not depend on the quadrature), so its modulus bounds the truncation, and the
 # quantities of the aliasing bounds.
 function lewis_error_setup(model, und, zero_rate, opt, ε)
-    FT, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(model, und, zero_rate, opt, ε)
+    _, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(model, und, zero_rate, opt, ε)
     drift = rT - dT
     correction = drift - corr
     den = lewis_denominator(opt)
@@ -169,7 +169,7 @@ function lewis_error_setup(model, und, zero_rate, opt, ε)
     modulus(v) = v_value_mod(exp_or_zero(real(correction * (1 // 2 + v * im) + FinancialFFT.characteristic_exponent_i(1 // 2 + v * im, model, T))) / den(sqrt(1 // 4 + v^2)))
     # the integral is exp(k / 2) times the binary, exp(-k / 2) (F0 - C) / S0 for a vanilla option
     scale = opt isa BinaryPayoff ? sqrt(S0 / K_min) * exp(-rT) : sqrt(S0 * K_max) * exp(-rT)
-    return (; FT, T, S0, rT, F0 = S0 * exp(-dT), K_min, K_max, corr, drift, ε, modulus, scale)
+    return (; T, S0, rT, F0 = S0 * exp(-dT), K_min, K_max, corr, drift, ε, modulus, scale)
 end
 
 # The smallest log-strike distance at which a copy of the transformed price function, with weight w, is below ε / 4.
@@ -177,10 +177,10 @@ end
 #   bound on the binary.
 # - vanilla: exp(-k / 2) (F0 - C) / S0, with F0 - C below F0 and K exp(-rT): closed forms on both sides, no model.
 function lewis_aliasing_distance(setup, model, opt, w)
-    (; FT, T, S0, rT, F0, K_min, K_max, corr, drift, ε) = setup
+    (; T, S0, rT, F0, K_min, K_max, corr, drift, ε) = setup
     if opt isa BinaryPayoff
         log_epss = log(ε / 4 / w / exp(-rT))
-        return max(-2 * log_epss, aliasing_chernoff_bound(model, T, zero(FT), one(FT) / 2, log(K_min / S0), drift, corr, log_epss))
+        return max(-2 * log_epss, aliasing_chernoff_bound(model, T, zero(ε), one(ε) / 2, log(K_min / S0), drift, corr, log_epss))
     end
     return 2 * log(4 * w * max(F0, K_max * exp(-rT)) / ε)
 end
@@ -188,6 +188,6 @@ end
 # The grid of CarrMadanLewisMethod(ε): trapezoidal copies at ±2b, weight 2 (covering the further ones).
 function fft_grid(grid::FFTTolerance, ::CarrMadanLewisMethod, model, und, zero_rate, opt)
     setup = lewis_error_setup(model, und, zero_rate, opt, grid.ε)
-    b_min = lewis_aliasing_distance(setup, model, opt, 2 * one(setup.FT)) / 2
+    b_min = lewis_aliasing_distance(setup, model, opt, 2 * one(setup.ε)) / 2
     return fft_grid_parameters(interpolation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε), b_min, grid.Npow_max, setup.ε)
 end

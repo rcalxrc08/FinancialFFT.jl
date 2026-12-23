@@ -90,6 +90,13 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
             @test FinancialFFT.exponential_moment_bound(heston, mul, 2 * T) < s
             @test isfinite(FinancialFFT.characteristic_exponent_i(mul * s * (1 - 1e-6), heston, T))
         end
+        # in the float type of the model and the maturity, on the finite side of the Float64 root (#159)
+        @testset "Heston, $M model and $D maturity" for (M, D) in ((Float32, Float32), (Float32, Float64), (Float64, Float32)), mul in (-1, 1)
+            s = @inferred FinancialFFT.exponential_moment_bound(HestonProcess(M(σ), M(σ₀), M(λ), M(κ), M(ρ), M(θ)), mul, D(0.5))
+            @test s isa promote_type(M, D)
+            exact = FinancialFFT.exponential_moment_bound(heston, mul, 0.5)
+            @test exact * (1 - 2e-3) < s < exact * (1 + 1e-6)
+        end
         # with ρ = 1 the discriminant stays positive: the upper moments explode and the lower ones never do
         σ, κ, ρ = 1.0, 0.5, 1.0
         perfect_correlation = HestonProcess(σ, σ₀, 0.0, κ, ρ, θ)
@@ -102,7 +109,7 @@ end
 # BigFloat central differences at two step sizes validate the real Heston derivative independently of the complex step.
 function big_heston_derivative(model, T, mul, s)
     setprecision(BigFloat, 256) do
-        model_big = HestonProcess((BigFloat(getfield(model, i)) for i in 1:fieldcount(typeof(model)))...)
+        model_big = HestonProcess((BigFloat(getfield(model, i)) for i = 1:fieldcount(typeof(model)))...)
         s_big = BigFloat(s)
         κ(x) = FinancialFFT.characteristic_exponent_i(BigFloat(mul) * x, model_big, BigFloat(T))
         h = BigFloat("1e-30") * max(one(s_big), abs(s_big))
