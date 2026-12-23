@@ -46,6 +46,16 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.01, 0.2]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-11
     end
+    # Enzyme over ForwardDiff, as in the implicit derivatives of FinancialCalibrator. In 0.11.2 the min and max of dual numbers
+    # in the COS payoff did not compile on Julia 1.10. A smile holds constant arrays: runtime activity.
+    @testset "Enzyme $mode_name over ForwardDiff, CosMethod(64), $shape" for shape in ("option", "smile"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
+        Ks = collect(70.0:10.0:130.0)
+        payoff = shape == "option" ? EuropeanOption(0.5, 105.0) : FinancialMonteCarlo.EuropeanOptionSmile(0.5, Ks, Ks .>= 100.0)
+        price(x) = sum(pricer(BlackScholesProcess(x[3]), Underlying(x[1], 0.01), ZeroRate(x[2]), CosMethod(64), payoff))
+        gradient_sum(x) = sum(ForwardDiff.gradient(price, x))
+        x0 = [100.0, 0.02, 0.2]
+        @test only(Enzyme.gradient(Enzyme.set_runtime_activity(mode), Const(gradient_sum), x0)) ≈ vec(sum(ForwardDiff.hessian(price, x0); dims = 1)) rtol = 1e-10
+    end
     # Float32 Heston (complex sqrt and inv of ComplexF32): wrong without an error until Enzyme 0.13.222
     # (EnzymeAD/Enzyme.jl#4108). Against ForwardDiff in Float32, so within the rounding of Float32.
     @testset "Float32 Heston $(nameof(typeof(method))) $mode_name (Enzyme#4108)" for method in (CosMethod(256), LewisMethod(1.0f-4)), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)

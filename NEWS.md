@@ -15,6 +15,11 @@
   `CarrMadanLewisMethod(ε)` are inferred for binaries too, in every float type.
 - FinancialMonteCarlo 0.12.2 is required.
 
+## 0.11.3 (2026-12-23)
+
+- `CosMethod` under Enzyme over ForwardDiff on Julia 1.10: 0.11.2 threw an `IllegalTypeAnalysisException`, where 0.11.1 worked
+  (Black-Scholes, as in the implicit derivatives of FinancialCalibrator). Prices do not change.
+
 ## 0.11.2 (2026-12-23)
 
 - `CosMethod` smiles: every strike has its own truncation range, at the cost of a shared one (#155, D-023). A smile gives the

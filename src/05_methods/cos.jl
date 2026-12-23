@@ -93,8 +93,12 @@ export CosMethod
 # A binary put has ∫ cos(u (y - a_j)) dy = sin(u l_j) / u: l_j / W + S_j with C_k = -i g_k / u_k and C_0 = 0.
 
 # The length l_j and the end h_j of the part of the range [a_j, a_j + W] of a strike where the put pays.
-cos_payoff_length(a_j, W) = max(min(-a_j, W), zero(W))
-cos_payoff_end(a_j, W) = min(a_j + W, zero(W))
+cos_payoff_length(a_j, W) = larger(smaller(-a_j, W), zero(W))
+cos_payoff_end(a_j, W) = smaller(a_j + W, zero(W))
+# min and max through <: those of dual numbers go through isless, which reads the bits of a float as an integer, and Enzyme
+# over ForwardDiff then fails to compile on Julia 1.10 (IllegalTypeAnalysisException). A NaN in x stays.
+smaller(x, y) = ifelse(y < x, y, x)
+larger(x, y) = ifelse(y > x, y, x)
 
 # g_k W for the exponent ψ_re + i ψ_im at u, x the distance of the drift from the start of the range; first flags k = 0.
 @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_or_zero(ψ_re) * cos(u * x + ψ_im))
