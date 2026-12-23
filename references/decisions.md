@@ -310,6 +310,35 @@ were set at the same time.
   series tail is a quadrature. A certified bound is #151.
 - **Status:** active; supersedes the tail floor of D-016.
 
+## D-023 (2026-12-22, #155) `CosMethod` smiles: one range per strike, of one width
+
+- **Decision:** every strike of a smile has the range `[a, b] + log(S0 / K)` it would have alone, instead of the union over the
+  strikes. The width `W` is the same, so the frequencies and the cosine coefficients of the density are shared; the strike
+  enters through the length `l_j` of the range where the put pays, as the point `θ_j = π l_j / W` of one cosine series with
+  shared coefficients, plus a sum common to the smile (formulas at the top of `cos.jl`). `l_j` is clamped to `[0, W]`, so one
+  formula, continuous in the parameters, covers strikes below and above their range. `CosMethod(ε)` sizes `N` on the range of
+  the largest strike, whose envelope times the strike bounds those of the others.
+- **Why:** the union widened the range by `log(K_max / K_min)`, and `N` grows with the width. Terms of `CosMethod(1e-6)`, 13
+  strikes from 70 to 130, T = 0.02 / 0.1 / 0.5 / 2: Black Scholes 53 → 20, 36 → 20, 28 → 21, 25 → 21; Variance Gamma 454 → 246,
+  59 → 37, 31 → 24, 26 → 22; Heston 58 → 22, 60 → 36, 87 → 71, 89 → 80; Kou with rare up jumps 3% fewer. Errors below
+  0.22 ε in 192 cases (eight models, four maturities, ε = 1e-3, 1e-6, 1e-9, vanilla and binary). The rounding floor is the
+  former one: 1e-12 or less against `LewisMethod(1e-12)`.
+- **Time** (2026-12-22, Xeon 2.30 GHz, one thread, 13 strikes, T = 0.1, minima in μs, before → after): Heston, fixed form of
+  `CosMethod(1e-6)`, price 11.8 → 8.7, gradient in 8 inputs ForwardDiff 44 → 31, Mooncake 51 → 31, Enzyme forward 45 → 27 and
+  reverse 31 → 28, Zygote 280 → 259; at 256 terms, price 38 → 31, ForwardDiff 143 → 123, Mooncake 184 → 149. Black Scholes at
+  256 terms 12.5 → 6.6, ForwardDiff 47 → 32. The coefficients are real (one `cos` per term, no `sincos` of a phase).
+- **FinancialCalibrator.jl#66**, Heston on DAX (104 quotes, 8 maturities): `CosMethod(75; tail = 1e-5)`, the terms of QuantLib's
+  `COSHestonEngine(model, 12, 75)`, errs by 3.3e-3 in price (QuantLib 8.3e-3; 1.1e-2 with the union) and calibrates in 17 ms.
+- **Derivatives:** the ends of the range of a strike follow S0 and K (the union took the extreme strikes as constants, and a
+  function for them is gone); the coefficients depend on neither, so ForwardDiff's delta of a smile has dual points only
+  (a method of `clenshaw_exp_sums_parts`: two plain smiles).
+- **Rejected:** the intrinsic value for a strike above its range (QuantLib): it jumps when a calibration moves the range across
+  a strike, and the call it drops is not bounded by the tail probability, as the periodic extension of the put is (D-022).
+- **Status:** active; supersedes the constant extreme strikes of D-016. The GPU path (`cos_put_device`) is
+  checked on the CPU outside `SerialMode` and by the GPU suite. At the same terms, on an MX150 (2026-12-22, 101 and 1001 strikes,
+  256 and 1024 terms, medians of alternated processes, over 0.11.1): prices 0.75-0.83 for one option and 0.79-1.04 for smiles,
+  ForwardDiff 0.81-1.07, Zygote 0.92-1.13 for one option (two runs, noisy) and 0.99-1.19 for smiles (four runs, #160).
+
 ## D-024 (2026-12-22, FinancialMonteCarlo.jl#94) Pricing plans: the exponent of a Lévy model shared by the maturities, the sizes of a tolerance kept
 
 - **Decision:** the methods with a given grid and those with a tolerance specialise the plans of FinancialMonteCarlo

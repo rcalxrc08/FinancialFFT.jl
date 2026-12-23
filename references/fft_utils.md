@@ -1,6 +1,6 @@
 # Stage 03: shared utilities
 
-_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/`: `types.jl`, `fft.jl`, `clenshaw.jl`, `clenshaw_smile.jl`, `phased_cos_sum.jl`, `interpolation.jl`, `payoffs.jl`)._
+_Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conversions (`src/03_utils/`: `types.jl`, `fft.jl`, `clenshaw.jl`, `clenshaw_smile.jl`, `phased_cos_sum.jl`, `cos_payoff_sums.jl`, `interpolation.jl`, `payoffs.jl`)._
 (Layer 3 reference.)
 
 ## `brfft_mod` and the FFT plans
@@ -55,7 +55,8 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   (NTuple lanes), when they share the form (plain or Reinsch's);
   the others, and other number types, one at a time with `clenshaw_exp_sum`. Float64 sums bit-identical on Julia 1.13, within rounding on
   1.11 (the lanes' muladds fused differently), Float32 within
-  a few ulps. Reverse rules (ChainRules, Mooncake) reuse the per-strike pullback kernel, adding into the cotangents.
+  a few ulps. Under ForwardDiff, dual points with plain coefficients (the delta of a COS smile, #155) are two plain smiles, S and
+  ∂S/∂θ, in the lanes (extension). Reverse rules (ChainRules, Mooncake) reuse the per-strike pullback kernel, adding into the cotangents.
 - The CPU callers (COS, Lewis smiles, `CosDensity`) start the recurrence at the last coefficient above `floatmin / eps`
   (`clenshaw_trim`, copies, once per series: views made the recurrence up to 30% slower in Float64; #96): the rest is zero after `exp_or_zero`. The threshold uses `floatmin`
   and `eps` of the type: `eps(v)` of a small value is subnormal, and dividing by it made the scan itself the slowest part
@@ -75,9 +76,9 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   `clenshaw_cos_sum` has its own pullback, `clenshaw_cos_sum_pullback`, without the imaginary terms (#74): 4-14% faster
   than the complex one with zero imaginary part (n = 65-2049, interleaved in one process). The other real multiply-adds
   (#100) were measured one kernel at a time, old and new interleaved in one process: fused where not slower
-  (`cos_binary_put_integral`, which `cos_put_integral` calls; the scalar, once-per-price conversions; the FFT grid; the
+  (the scalar, once-per-price conversions; the FFT grid; the
   range helpers), plain where `@muladd` measured slower (the Lewis binary integrand, the Lewis smile conversion,
-  `put_to_option` and the smile `call_to_put`, the rest of `cos_put_integral`).
+  `put_to_option` and the smile `call_to_put`).
 
 ## Interpolation at the strikes
 

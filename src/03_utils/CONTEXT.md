@@ -11,6 +11,7 @@ Grids and float types, the FFT functions, Clenshaw sums, interpolation at the st
 | `clenshaw.jl` | `clenshaw_trim`, `clenshaw_exp_sum`, `clenshaw_cos_sum` and their `rrule`s (`clenshaw_cos_sum_pullback` for the real series; the kernels `clenshaw_exp_sum_pullback!`, `clenshaw_cos_sum_pullback!` write or add the cotangents in place, the latter for Mooncake's rules, #111) |
 | `clenshaw_smile.jl` | `clenshaw_exp_sums`: the sums of a whole CPU smile, `clenshaw_lanes` (4, D-019) strikes per loop (#118, D-017), and its `rrule`; `clenshaw_cos_sums` (a real series at many points, `clenshaw_cos_lanes` = 8, #123, D-020) and its `rrule` |
 | `phased_cos_sum.jl` | `phased_cos_sum` and its `rrule` (#107, Zygote and Mooncake through `@from_rrule`; `cotangent_like` moves a lazy cotangent to the device), `column_sums` |
+| `cos_payoff_sums.jl` | the sums of `CosMethod` outside `SerialMode` besides `phased_cos_sum` (#155), each one reduction with an `rrule` (Mooncake through `@from_rrule`): `cos_payoff_sum` (one option), `cos_total` (left on the device) |
 | `interpolation.jl` | `grid_interpolate`, `lagrange_quintic`, the stencils |
 | `payoffs.jl` | `VanillaPayoff` and the other payoff unions, `call_to_put`, `put_to_option`, `adjust_price_adimensional` |
 | `references/fft_utils.md` | the FFT plans per back-end, float types and FFTA, Clenshaw and Reinsch, interpolation, payoff conversions |

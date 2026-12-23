@@ -78,36 +78,86 @@ CosMethod(ε::AbstractFloat; gradient_tolerance::Union{Nothing, Real} = nothing,
 export CosMethod
 # The expansion is on the put, whose payoff is bounded. The coefficients of a call grow like exp(b): they lose accuracy
 # to rounding when the range is wide, and the heavy right tail they need is beyond it when it is not. Parity needs neither.
-# Payoff of the put against cos(u (y - a)) for y = log(S_T / K) in [a, h], with k = 0 halved: adj flags that term.
-@muladd function cos_binary_put_integral(u, adj, a, h)
-    return (1 + !adj) * (adj * (h - a) + sin(u * (h - a)) / (adj + u))
-end
+#
+# Every strike has a range of its own at the cost of a shared one (#155, D-023). For y = log(S_T / K_j) it is the range
+# [a, b] of log(S_T / S0) moved by log(S0 / K_j): a_j = a + log(S0 / K_j), the same width W for every strike. So the
+# frequencies u_k = k π / W are shared, and the cosine coefficients of the density of y too,
+#   g_k = (2 / W) Re[φ(u_k) exp(i u_k (drift - a))]   (halved for k = 0: g_0 = 1 / W),
+# since the distance of the density from the start of its range does not depend on the strike. Only the payoff does,
+# through the length l_j = min(max(-a_j, 0), W) of the part of the range where the put pays and its end h_j = min(b_j, 0):
+#   ∫ (1 - e^y) cos(u (y - a_j)) dy = [e^(h_j - l_j) - e^h_j (cos(u l_j) - sin(u l_j) / u)] / (1 + u²)   for k >= 1
+# (sin(u l_j) = 0 where h_j < 0: there l_j = W). With C_k = -g_k (1 + i / u_k) / (1 + u_k²) and C_0 = -g_0 the price is
+#   P_j / (K_j e^{-rT}) = l_j / W + e^h_j S_j - e^(h_j - l_j) Σ_k Re C_k,   S_j = Re Σ_k C_k exp(i k θ_j),  θ_j = π l_j / W:
+# one series per strike with shared coefficients, a Clenshaw sum, and one sum for the smile. One formula covers a strike
+# inside its range, one below it (l_j = 0: the price is 0) and one above it (l_j = W), continuously.
+# A binary put has ∫ cos(u (y - a_j)) dy = sin(u l_j) / u: l_j / W + S_j with C_k = -i g_k / u_k and C_0 = 0.
 
-function cos_put_integral(u, adj, a, h)
-    sin_u, cos_u = sincos(u * (h - a))
-    return cos_binary_put_integral(u, adj, a, h) - (1 + !adj) * (exp(h) * (cos_u + u * sin_u) - exp(a)) / (1 + u^2)
-end
+# The length l_j and the end h_j of the part of the range [a_j, a_j + W] of a strike where the put pays.
+cos_payoff_length(a_j, W) = max(min(-a_j, W), zero(W))
+cos_payoff_end(a_j, W) = min(a_j + W, zero(W))
 
-cos_payoff_integral(::VanillaPayoff) = cos_put_integral
-cos_payoff_integral(::BinaryPayoff) = cos_binary_put_integral
+# g_k W for the exponent ψ_re + i ψ_im at u, x the distance of the drift from the start of the range; first flags k = 0.
+@muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_or_zero(ψ_re) * cos(u * x + ψ_im))
+# C_k from g_k: its real part (the weight of -cos(u l) in the payoff) and its imaginary part (that of sin(u l)).
+cos_series_re(::VanillaPayoff, g, u) = @. @muladd(-g / (1 + u * u))
+cos_series_re(::BinaryPayoff, g, _) = zero(g)
+cos_series_im(::VanillaPayoff, _, c_re, u, first) = @. c_re / (first + u)
+cos_series_im(::BinaryPayoff, g, _, u, first) = @. -g / (first + u)
 
-# Σ_k coefficient_k cos(u_k x + phase_k) for each x (a number or a vector, one per strike).
-# On the CPU it is the real part of Σ_k C_k exp(i k θ), with C_k = coefficient_k exp(i phase_k) and θ = π x / (b - a): the
-# Clenshaw recurrence costs a sincos per strike instead of a cos per term and strike, and the phases (which
-# do not depend on the strike) are folded into C_k once. Other modes (GPU) cannot index the coefficients, and keep one cos per term.
-function cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.SerialMode)
-    sin_cos = sincos_mod.(phase)
-    c_re = @. coefficient * last(sin_cos)
-    c_im = @. coefficient * first(sin_cos)
+# The put per unit of discounted strike, from the exponent at the frequencies: x is the distance of the drift from the start
+# of the range, a_K the start of the range of each strike (a number or a vector). On the CPU the Clenshaw recurrence costs
+# a sincos per strike instead of one per term and strike.
+function cos_put(opt, ψ, u, x, a_K, W, du, ::FinancialMonteCarlo.SerialMode)
+    first = cos_first_term_flags(length(u))
+    g = cos_density_coefficient.(FinancialFFT.real.(ψ), FinancialFFT.imag.(ψ), u, x, first) ./ W
+    c_re = cos_series_re(opt, g, u)
+    c_im = cos_series_im(opt, g, c_re, u, first)
+    l = cos_payoff_length.(a_K, W)
     c_re_sum, c_im_sum = clenshaw_trim(c_re, c_im)
-    θ = x .* (last(u) / (length(u) - 1))
     # the strikes four at a time (#118)
-    return cos_clenshaw_sums(c_re_sum, c_im_sum, θ)
+    S = cos_clenshaw_sums(c_re_sum, c_im_sum, l .* du)
+    return cos_put_sum(opt, S, c_re, l, cos_payoff_end.(a_K, W), W)
 end
-cos_phased_series(coefficient, phase, u, x, ::FinancialMonteCarlo.AbstractMode) = phased_cos_sum(coefficient, phase, u, x)
 # Re Σ_k (c_re_k + i c_im_k) exp(i k θ): one option (θ a number) by itself, a smile through clenshaw_exp_sums (#118).
 cos_clenshaw_sums(c_re, c_im, θ::Number) = clenshaw_exp_sum(c_re, c_im, θ, Val(true))
 cos_clenshaw_sums(c_re, c_im, θ) = clenshaw_exp_sums(c_re, c_im, θ, nothing)
+cos_put_sum(::VanillaPayoff, S, c_re, l, h, W) = (C = sum(c_re); @. @muladd(l / W + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
+cos_put_sum(::BinaryPayoff, S, _, l, _, W) = @. l / W + S
+
+# Other modes (GPU) cannot index the coefficients. There every array operation costs a kernel, 10-30 μs whatever it
+# computes, a number brought back to the host as much again, and on a smile the cost of a term counts too (terms × strikes).
+cos_put(opt, ψ, u, x, a_K, W, _, ::FinancialMonteCarlo.AbstractMode) = cos_put_device(cos_payoff_kind(opt), ψ, u, x, a_K, W)
+cos_payoff_kind(::VanillaPayoff) = Val(:vanilla)
+cos_payoff_kind(::BinaryPayoff) = Val(:binary)
+# The first term, k = 0, in closed form: 1 / W times the integral of the payoff over the range. The sums start at k = 1
+# (cos_term_indices), so no kernel divides by u_0 = 0: a guard on u, whatever its form, gave a wrong or a NaN derivative
+# with one of the back-ends.
+cos_first_term(::Val{:vanilla}, l, h, W) = (l + exp_or_zero(h - l) - exp_or_zero(h)) / W
+cos_first_term(::Val{:binary}, l, _, W) = l / W
+# g_k, over 1 + u_k² for a vanilla
+cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / (W * @muladd(1 + u * u))
+cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / W
+# One option: one reduction over the terms, each the density coefficient times the integral of the payoff.
+function cos_put_device(kind, ψ, u, x, a_K::Number, W)
+    l, h = cos_payoff_length(a_K, W), cos_payoff_end(a_K, W)
+    return cos_first_term(kind, l, h, W) + cos_payoff_sum(kind, cos_term_coefficient.(Ref(kind), ψ, u, x, W), u, l, h)
+end
+# A smile: S_j with one cos per term and strike, C_k = r_k exp(i p_k), whose modulus and phase have closed forms (no hypot
+# nor atan of two coefficients that underflow to zero together, where they have no derivative). Vanilla: C_k = Re C_k (1 + i / u_k);
+# binary: C_k = i Im C_k and cos(u l + π / 2) = -sin(u l).
+function cos_put_device(kind, ψ, u, x, a_K, W)
+    r = cos_modulus.(Ref(kind), ψ, u, x, W)
+    p = cos_phase.(Ref(kind), u)
+    l = cos_payoff_length.(a_K, W)
+    return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
+end
+cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * sqrt(@muladd(1 + u * u)) / u
+cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) / u
+cos_phase(::Val{:vanilla}, u) = atan(inv(u))
+cos_phase(::Val{:binary}, u) = oftype(u, pi) / 2
+cos_put_sums(::Val{:vanilla}, S, r, p, l, a_K, W) = cos_vanilla_sums.(S, cos_total(r, p), l, a_K, W)
+cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
+cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(cos_first_term(Val(:vanilla), l, h, W) + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
 # cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of
@@ -137,18 +187,19 @@ end
 cos_log_tail(::Nothing, FT) = log(scaled_tolerance(FT, 1e-14))
 cos_log_tail(tail, FT) = log(to_float_type(FT, tail))
 
-# Envelope of the cosine coefficients of the put on y = log(S_T / K) in [a, h] (cos_put_integral, cos_binary_put_integral,
-# k >= 1, the factor 2 included), at the frequency u, with L = h - a:
-# - vanilla: 2 [sin(uL) (1/u - e^h u / (1 + u²)) - (e^h cos(uL) - e^a) / (1 + u²)], below
-#   2 [min(1, uL) |1/u - e^h u / (1 + u²)| + (e^h + e^a) / (1 + u²)], decaying like 1/u²;
-# - binary: 2 sin(uL) / u, below 2 min(L, 1/u).
+# Envelope of the cosine coefficients of the put of a strike whose range pays on [a, h] = [h_j - l_j, h_j], per unit of
+# strike (k >= 1, the factor 2 included), at the frequency u:
+# - vanilla: 2 [e^a - e^h (cos(uL) - sin(uL) / u)] / (1 + u²), below 2 [e^a + e^h √(1 + 1/u²)] / (1 + u²): decays like 1/u²;
+# - binary: 2 sin(uL) / u, below 2 min(L, 1/u), L = h - a.
+# Times the strike K it grows with K (K e^a_j = S0 e^a for every strike, K e^h_j = min(K, S0 e^b)), and so does the binary
+# one: the envelope at the largest strike covers the smile.
 struct CosPayoffEnvelope{V, FT}
     a::FT
     h::FT
 end
 cos_payoff_envelope(::VanillaPayoff, a, h) = CosPayoffEnvelope{VanillaPayoff, typeof(a)}(a, h)
 cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, typeof(a)}(a, h)
-(e::CosPayoffEnvelope{VanillaPayoff})(u) = 2 * (min(one(u), u * (e.h - e.a)) * abs(inv(u) - exp(e.h) * u / (1 + u^2)) + (exp(e.h) + exp(e.a)) / (1 + u^2))
+(e::CosPayoffEnvelope{VanillaPayoff})(u) = 2 * @muladd(exp(e.h) * sqrt(1 + inv(u * u)) + exp(e.a)) / @muladd(1 + u * u)
 (e::CosPayoffEnvelope{BinaryPayoff})(u) = 2 * min(e.h - e.a, inv(u))
 
 # CosMethod(ε): the price is P Σ_k c_k cos(…) with P = K e^{-rT} (vanilla) or e^{-rT} (binary) and |c_k| below
@@ -163,14 +214,16 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 # With a gradient tolerance ε_g, the terms of the relative derivatives θ ∂/∂θ get ε_g / 2 in the same way: the derivative
 # brings down i u from the phase (the spot, the ends of the range) and θ ∂ψ/∂θ from the characteristic function, of the
 # size of 2 |ψ| (exact for σ in Black Scholes), so a term is weighted by u + 2 |ψ(u)|.
-# The range of log(S_T / S0) for a tail probability, its union on y = log(S_T / K) over the strikes, and the envelope of
-# the payoff coefficients on it.
-function cos_range_on_strikes(model, T, log_tail, drift, S0, K_min, K_max, opt)
+# The range of log(S_T / S0) for a tail probability, its width, and the envelope of the payoff coefficients on the range of
+# the largest strike.
+function cos_range_and_envelope(model, T, log_tail, drift, S0, K_max, opt)
     FT = typeof(log_tail)
     optima = chernoff_optima(model, T, log_tail, one(FT), sqrt(eps(FT)))
     lims = chernoff_range(model, T, drift, log_tail, optima...)
-    a, b = lims[1] + log(S0 / K_max), lims[2] + log(S0 / K_min)
-    return optima, b - a, cos_payoff_envelope(opt, a, max(a, min(zero(FT), b)))
+    W = lims[2] - lims[1]
+    a = lims[1] + log(S0 / K_max)
+    h = cos_payoff_end(a, W)
+    return optima, W, cos_payoff_envelope(opt, h - cos_payoff_length(a, W), h)
 end
 # |term| of the series at the frequency u, up to 1 / (b - a): a callable, not a closure over a reassigned envelope (a
 # boxed variable makes the pricer not inferred). gradient_weight: ε / ε_g for a gradient tolerance ε_g, so that one sum
@@ -199,13 +252,13 @@ function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
 end
 # The choice of CosMethod(ε): the optima of the range, its tail probability and N.
 function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
-    FT, T, S0, rT, dT, K_min, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
+    FT, T, S0, rT, dT, _, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
     # a constant: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes). Never above 1e-4:
     # a tolerance near the price itself would leave no range.
     tail = ignore_derivatives_mod(min(cos_range_tolerance(grid.gradient_tolerance, ε) / (4 * P), to_float_type(FT, 1e-4)))
-    optima, bma, envelope = cos_range_on_strikes(model, T, log(tail), drift, S0, K_min, K_max, opt)
+    optima, bma, envelope = cos_range_and_envelope(model, T, log(tail), drift, S0, K_max, opt)
     modulus = CosTermModulus(envelope, model, T, cos_gradient_weight(grid.gradient_tolerance, ε))
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int
@@ -231,33 +284,21 @@ end
 # The constants of the COS pricer, each in a function marked @non_differentiable and called without a closure: a
 # ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs (0.7.20) for the closure it traces (#98). ForwardDiff,
 # ReverseDiff, Mooncake and Enzyme do not read the mark: the values come through v_value_mod and ignore_derivatives_mod.
-# The range, the frequencies and the payoff coefficients follow the parameters (#64, D-016); N, the optima of the
-# Chernoff bound, the extreme strikes, the term indices and the flag of the halved first term do not.
+# The range, the frequencies and the coefficients follow the parameters (#64, D-016); N, the optima of the
+# Chernoff bound, the term indices and the flag of the halved first term do not.
 ChainRulesCore.@non_differentiable cos_bound_and_terms(::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable cos_fixed_method(::Any, ::Any, ::Any, ::Any, ::Any)
-# The extreme strikes of a smile (or the strike twice), constants: the range moves with S0, not with the strikes.
-function cos_strike_extrema(K)
-    K_min, K_max = extrema(K)
-    return ignore_derivatives_mod(K_min), ignore_derivatives_mod(K_max)
-end
-ChainRulesCore.@non_differentiable cos_strike_extrema(::Any)
-# The range of y = log(S_T / K) for every strike of a smile, from the range of log(S_T / S0).
-function cos_strike_range(a_S0, b_S0, S0, K)
-    K_min, K_max = cos_strike_extrema(K)
-    return a_S0 + log(S0 / K_max), b_S0 + log(S0 / K_min)
-end
 # The indices k = 0, …, N of the terms, on the device of the mode: integers, so that the frequencies k π / (b - a) are a
 # vector, not a float range (Enzyme has no derivative for the TwicePrecision of Base.floatrange, EnzymeAD/Enzyme.jl#4016,
-# FinancialCalibrator.jl#41), each rounded once.
-cos_term_indices(N, mode) = FinancialFFT.adapt_array(collect(0:N), mode)
+# FinancialCalibrator.jl#41), each rounded once. Outside SerialMode k = 1, …, N: cos_first_term is the term k = 0.
+cos_term_indices(N, ::FinancialMonteCarlo.SerialMode) = collect(0:N)
+cos_term_indices(N, mode) = FinancialFFT.adapt_array(collect(1:N), mode)
 ChainRulesCore.@non_differentiable cos_term_indices(::Any, ::Any)
-# The frequencies k π / (b - a), k = 0, …, N, from du = π / (b - a).
+# The frequencies k π / (b - a) of those indices, from du = π / (b - a).
 cos_frequencies(du, N, mode) = cos_term_indices(N, mode) .* du
-# The flag of the first term, halved, of the payoff coefficients.
+# The flag of the first term, k = 0.
 cos_first_term_flags(n) = PatternVector(n, InitialValuePattern(true, false))
 ChainRulesCore.@non_differentiable cos_first_term_flags(::Any)
-# The cosine coefficients of the put payoff on [a, min(0, b)], the first one halved.
-cos_payoff_coefficients(opt, u, a, b) = cos_payoff_integral(opt).(u, cos_first_term_flags(length(u)), a, max(a, min(0, b)))
 
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosMethod, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
@@ -267,22 +308,17 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     rT = FinancialMonteCarlo.integral(r.r, T)
     K = opt.K
-    # The limits are for log(S_T / S0): on y = log(S_T / K) they move with the strike, and the range covers all of them.
-    # Sharing it among the strikes shares the payoff coefficients: only the phase below depends on the strike.
-    # The range keeps its derivatives (#64); its constants come from functions marked @non_differentiable (#98).
-    a_S0, b_S0, N = cos_range_and_terms(method.grid, mcProcess, und, r, opt)
-    a, b = cos_strike_range(a_S0, b_S0, S0, K)
-    bma = b - a
-    du = pi / bma
+    # The range [a, b] of log(S_T / S0), which every strike moves by log(S0 / K): its width, the frequencies and the
+    # coefficients of the density are shared (#155). It keeps its derivatives (#64); its constants come from functions
+    # marked @non_differentiable (#98).
+    a, b, N = cos_range_and_terms(method.grid, mcProcess, und, r, opt)
+    W = b - a
+    du = pi / W
     u = cos_frequencies(du, N, mode)
-    payoff = cos_payoff_coefficients(opt, u, a, b)
-    driftT = rT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
+    drift = rT - dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
-    coefficient = @. payoff * exp_or_zero(FinancialFFT.real(v_char_exp)) / bma
-    phase = @. FinancialFFT.imag(v_char_exp)
-    S0_adj = S0 * exp(-dT)
-    x = @. log(S0_adj / K) + driftT - a
+    a_K = @. a + log(S0 / K)
     df = exp(-rT)
-    put_price = adjust_price_adimensional(cos_phased_series(coefficient, phase, u, x, mode), opt) .* df
-    return put_to_option(put_price, S0_adj, df, opt)
+    put_price = adjust_price_adimensional(cos_put(opt, v_char_exp, u, drift - a, a_K, W, du, mode), opt) .* df
+    return put_to_option(put_price, S0 * exp(-dT), df, opt)
 end

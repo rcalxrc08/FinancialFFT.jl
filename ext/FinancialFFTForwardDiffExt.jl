@@ -38,5 +38,15 @@ function FinancialFFT.clenshaw_exp_sums_parts(c_re::Vector{D}, c_im::Vector{D}, 
     chain(s, t) = ForwardDiff.Dual{Tg}(ForwardDiff.value(s), ntuple(j -> @muladd(ForwardDiff.partials(t, j) * ForwardDiff.partials(s, N + 1) + ForwardDiff.partials(s, j)), Val(N)))
     return chain.(first.(S), θ), chain.(last.(S), θ)
 end
+# Dual points only: the derivatives in the spot or the strikes of a COS smile, whose coefficients do not depend on them
+# (#155). S and ∂S/∂θ are two plain smiles, four strikes at a time.
+function FinancialFFT.clenshaw_exp_sums_parts(c_re::Vector{T}, c_im::Vector{T}, θ::Vector{D}) where {Tg, T <: Base.IEEEFloat, N, D <: ForwardDiff.Dual{Tg, T, N}}
+    k = eachindex(c_re) .- firstindex(c_re)
+    θ_v = ForwardDiff.value.(θ)
+    S_re, S_im = FinancialFFT.clenshaw_exp_sums_parts(c_re, c_im, θ_v)
+    dS_re, dS_im = FinancialFFT.clenshaw_exp_sums_parts((@. -k * c_im), (@. k * c_re), θ_v)
+    chain(s, ds, t) = ForwardDiff.Dual{Tg}(s, ds * ForwardDiff.partials(t))
+    return chain.(S_re, dS_re, θ), chain.(S_im, dS_im, θ)
+end
 
 end
