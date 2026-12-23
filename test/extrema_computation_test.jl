@@ -199,3 +199,13 @@ end
     direction = ones(length(x))
     @test mooncake_gradient(y -> ForwardDiff.derivative(t -> price(y + t * direction, maturities), 0.0), x) ≈ H * direction rtol = 1e-8
 end
+
+# A Float32 model with one Float64 parameter: the search gives a Float64 optimum and a Float32 exponential moment bound.
+@testset "Float32 Heston, λ in $L" for L in (Float32, Float64)
+    x = [0.3, 0.2, 1.5, -0.7, 0.04]
+    price(y, FT, λ) = sum(pricer(HestonProcess(y[1], y[2], λ, y[3], y[4], y[5]), Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), CosMethod(256), FinancialMonteCarlo.EuropeanOptionSmile(FT(1), FT[80, 100, 115], [false, true, true])))
+    price_64(y) = price(y, Float64, 0.0)
+    price_32(y) = price(y, Float32, zero(L))
+    @test price_32(Float32.(x)) ≈ price_64(x) rtol = 1e-4
+    @test ForwardDiff.gradient(price_32, Float32.(x)) ≈ ForwardDiff.gradient(price_64, x) rtol = 1e-3
+end

@@ -5,8 +5,8 @@
 - `CosMethod`: the second derivatives were wrong where the series has not converged, without an error. Its range follows the
   parameters, and the optimum of the bound that gives the range was held constant: exact for the first derivatives, not for the second ones. The implicit
   sensitivities of a calibration use them (FinancialCalibrator.jl#88: NIG with `CosMethod(256)` on DAX was off by about 100%,
-  with `CosMethod(1e-4)` by 1.2%; now 2e-5 and 1e-7). Prices are the same bit for bit, first derivatives to rounding; a ForwardDiff gradient takes up to 4% longer
-  with 64 terms, nothing measurable with 1024. It needs one level of dual numbers: a second derivative made of two reverse modes on
+  with `CosMethod(1e-4)` by 1.2%; now 2e-5 and 1e-7). Prices are the same bit for bit, first derivatives to rounding; a ForwardDiff gradient takes up to 5% longer
+  (NIG with 64 terms 5-16%). It needs one level of dual numbers: a second derivative made of two reverse modes on
   floats keeps the constant optimum.
 - `NormalInverseGaussianProcess` with `CosMethod` under Mooncake over ForwardDiff: it failed on the complex square root.
 

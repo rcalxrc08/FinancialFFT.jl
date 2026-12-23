@@ -217,7 +217,8 @@ end
 # (envelope theorem), so s* moving with θ would add nothing at first order; for the second ones see bound_at_optimum.
 function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
     s_opt, bound = chernoff_optimum_and_bound(TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss), s_min, toll)
-    return TailOptimum(ignore_derivatives_mod(s_opt), ignore_derivatives_mod(bound))
+    # one float type: a Float32 model with a Float64 parameter has a Float64 optimum and a Float32 bound
+    return TailOptimum(promote(ignore_derivatives_mod(s_opt), ignore_derivatives_mod(bound))...)
 end
 ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
