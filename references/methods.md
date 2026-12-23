@@ -151,7 +151,7 @@ Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model
 ## Lewis (`lewis.jl`)
 
 Evaluates the exponent on the nodes `v >= 0` only (the integrand is even: `ψ(1/2 - iv) = conj ψ(1/2 + iv)`), with weight
-2, 1 for the node 0 of an odd `N` (`LewisMethodResult.weights`), and uses the Clenshaw recurrence for smiles only
+2, 1 for the node 0 of an odd `N` (the weights of `lewis_nodes`), and uses the Clenshaw recurrence for smiles only
 (`lw_integrate` with the mode; a single option keeps the broadcast, as cheap, reduced by `dot(weights, integrand)`:
 PatternVectors' lazy `dot`, measured 2-10% faster than `sum(weights .* integrand)` on the price and most AD back-ends, none
 slower, 2026-11-30). Outside `SerialMode`, on the GPU, a smile

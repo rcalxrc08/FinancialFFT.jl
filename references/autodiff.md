@@ -108,9 +108,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `density_integration_grid`), and gives forward and reverse rules (batched) for `brfft_mod`. Keep constant
   setup in named functions that it can mark.
 - Mark inactive only a function whose result is not stored next to active data: a constant array kept in a struct with
-  active fields (the nodes of `LewisMethodResult`, the frequencies of `CosDensity`) makes Enzyme throw
-  `EnzymeRuntimeActivityError`. Such a function stays active (`lewis_nodes`, `cos_density_frequencies`); `cos_frequencies`
-  of the COS pricer, which stores nothing, is inactive (D-014).
+  active fields (the frequencies of `CosDensity`) makes Enzyme throw `EnzymeRuntimeActivityError`. Such a function stays
+  active (`cos_density_frequencies`); `cos_frequencies` of the COS pricer, which stores nothing, is inactive (D-014), and so are
+  `lewis_nodes` and `fft_nodes` since 0.11.4 (D-024): the kernels take the nodes, the weights and the exponent as separate arguments.
 - `exp_mod` has forward and reverse rules: one `exp` and one `sincos` per node, as ForwardDiff, where Enzyme's own rules
   call `exp`, `cos` and `sin` (D-014). The Clenshaw loops are `@inbounds`: Enzyme differentiates every bounds check. A
   reverse rule for `clenshaw_exp_sum` from its ChainRules pullback was slower than Enzyme's own adjoint of the loop

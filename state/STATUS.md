@@ -43,7 +43,7 @@ SPX tests, VibratoMonteCarlo 568 passed with either version; the costs on the de
 0.10.5 (2026-12-08): compat FinancialMonteCarlo 0.10, 0.11 (0.11.0: jump sizes by inversion, `subordinator_type`); the
 full suite passes against 0.11.0.
 
-Docs (2026-12-08, branch `docs-symbolics`, for review): `models.md` "Characteristic exponents" shows results derived with
+Docs (2026-12-08, merged): `models.md` "Characteristic exponents" shows results derived with
 Symbolics from `characteristic_exponent_i` (`docs/formulas.jl`): the martingale correction `ψ(1)` (checked against
 FinancialMonteCarlo's `compute_drift`), skewness and kurtosis and their decay in `T` (TaylorSeries), the moment strip
 (`exponential_moment_bound`) and Lee's wing slopes with the Carr-Madan damping caps; `ψ` is a column of the process
