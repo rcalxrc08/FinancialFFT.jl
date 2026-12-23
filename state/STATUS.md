@@ -5,6 +5,10 @@ the index an agent reads first._ Updated: 2026-12-23
 
 ## Current focus
 
+0.11.3 (2026-12-23, LocalRegistry): a regression of 0.11.2 on Julia 1.10, found by FinancialCalibrator's CI: `min` and `max` of dual
+numbers in the COS payoff did not compile under Enzyme; now through `<` (`smaller`, `larger`), tested in `test/enzyme_test.jl`.
+Before a release that touches a pricer, run FinancialCalibrator's suite on Julia 1.10 too.
+
 0.11.2 (2026-12-23, LocalRegistry): #155 (PR #157), a COS range per strike of a smile (D-023), 3-66% fewer terms, faster at the same
 terms on the CPU; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than QuantLib. GPU suite 360
 of 360, FinancialCalibrator 615 of 615 with its GPU tests. Zygote gradients of a smile on the GPU 0.99-1.19 of the
