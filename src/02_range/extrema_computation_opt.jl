@@ -243,15 +243,16 @@ function moving_optimum(_, optimum, exponent, log_epss)
     g_value = ignore_derivatives_mod(g)
     return @muladd s_opt - (g - g_value) * inverse_optimum_slope(optimum, g_value, exponent, log_epss)
 end
-# 1 / g'(s*), a constant: a difference of g towards the smaller s, away from its pole at the exponential moment bound, and with a step
-# small against the distance from it (the root of NIG is 4e-6 below the bound, relative, those of Heston can be closer): right to
-# about sqrt(eps). Zero where s* is not the root but an end of its interval, which does not move.
+# 1 / g'(s*), a constant: a central difference of g, whose pole is at the exponential moment bound, with a step scaled to the
+# distance from it (the root of NIG is 4e-6 below the bound, relative, those of Heston can be closer). A step sqrt(eps) of a one-sided
+# difference was too small for Heston, whose g has a relative noise of about 1e-10 there (the complex step): 0.5% on the
+# sensitivities of a calibration with CosMethod(256). Zero where s* is not the root but an end of its interval, which does not move.
 function inverse_optimum_slope(optimum::TailOptimum{FT}, g_value, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
     abs(g_value - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
-    step = sqrt(eps(FT)) * min(s, bound - s)
-    return ignore_derivatives_mod(convert(FT, step / (g_value - chernoff_g(s - step, exponent))))
+    step = cbrt(eps(FT)) * min(s, bound - s)
+    return ignore_derivatives_mod(convert(FT, 2 * step / (chernoff_g(s + step, exponent) - chernoff_g(s - step, exponent))))
 end
 ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any, ::Any)
 

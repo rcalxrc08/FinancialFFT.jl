@@ -361,7 +361,7 @@ were set at the same time.
 ## D-025 (2026-12-23, FinancialCalibrator.jl#88) The optimum of the Chernoff bound moves with the parameters, to first order
 
 - **Decision:** with dual numbers the end of a range is `t(s*(θ); θ)`, where `s*` carries its first derivatives (`moving_optimum`): `s*` solves
-  `g(s; θ) = L`, so `ds* = -∂θ g / g'(s*)`, one evaluation of the exponent for `∂θ g` and one for the slope `g'` (`inverse_optimum_slope`, a constant,
+  `g(s; θ) = L`, so `ds* = -∂θ g / g'(s*)`, one evaluation of the exponent for `∂θ g` and two for the slope `g'` (`inverse_optimum_slope`, a constant,
   with a step scaled to the distance from the exponential moment bound, which `chernoff_optimum_and_bound` returns). Floats keep `s*`.
 - **Why:** D-016 holds `s*` constant, exact for the first derivatives because `t'(s*) = 0`. The second ones lack
   `-(∂ₛ∂θ t)² / ∂²ₛ t`. The price depends on the range as far as the series has not converged, and there the Hessian of a calibration loss was wrong:
@@ -370,5 +370,6 @@ were set at the same time.
   differentiates the other; two reverse modes on floats keep the constant optimum. ForwardDiff gradients: 0-4% at 64 terms, nothing at 1024.
   Prices bit for bit the same.
 - **Rejected:** a difference of `t` in `s` with a step relative to `s` (the root of NIG is 4e-6 below the moment bound, those of Heston closer);
+  a one-sided difference with a step `sqrt(eps)` (rounding: 0.5% on the sensitivities of Heston with `CosMethod(256)` on DAX);
   differentiating the search (tens of evaluations with duals).
 - **Status:** active; completes D-016.
