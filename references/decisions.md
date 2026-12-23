@@ -357,3 +357,22 @@ were set at the same time.
   mixture are `ItoProcess <: LevyProcess` in FinancialMonteCarlo, with an exponent not linear in `T`); one COS range for
   every maturity (as many terms as the longest maturity asks at the shortest's decay).
 - **Status:** active
+
+## D-025 (2026-12-23, FinancialCalibrator.jl#88) The optimum of the Chernoff bound moves with the parameters, to first order
+
+- **Decision:** with dual numbers the end of a range is `t(s*(θ); θ)`, where `s*` carries its first derivatives (`bound_at_optimum`): `s*` solves
+  `g(s; θ) = L`, so `ds* = -∂θ g / g'(s*)`: one evaluation of the exponent with dual numbers and two on the values for the slope `g'`
+  (`polished_optimum`, constants). The steps are scaled to the distance from the exponential moment bound, which `chernoff_optimum_and_bound`
+  returns, and the root is first brought closer where the step of the search was too long for that distance. Floats keep the `s*` of the search.
+- **Why:** D-016 holds `s*` constant, exact for the first derivatives because `t'(s*) = 0`. The second ones lack
+  `-(∂ₛ∂θ t)² / ∂²ₛ t`. The price depends on the range as far as the series has not converged, and there the Hessian of a calibration loss was wrong:
+  NIG on DAX with `CosMethod(256)`, a negative eigenvalue and sensitivities off by about 100%.
+- **Consequences:** one level of dual numbers is enough, whatever differentiates the other; two reverse modes on floats keep the constant
+  optimum. The error of `ds*` enters squared. Prices bit for bit the same.
+- **Found by the tests:** close to the bound (NIG at a week, 1.5e-6 relative) `∂²θ t` and the missing term are 4e7 and leave 1e2, so a `t'(s*)` of
+  1e-6 times the second derivatives of the Newton step gave an error as large as the result, checked in BigFloat; and a step `sqrt(eps)` for the slope is below the noise
+  of Heston's `g` (0.5% on the sensitivities with `CosMethod(256)` on DAX).
+- **Rejected:** the term `-(δg)² / (2 s² g')` added to `t` at a constant `s*`: the errors of `∂θ g` and `g'` enter linearly there; subtracting what is left of
+  `t'(s*)`: it corrects the first derivatives for the tolerance of the search, and without it those of Heston were noisier; differentiating the search
+  (tens of evaluations with duals).
+- **Status:** active; completes D-016.

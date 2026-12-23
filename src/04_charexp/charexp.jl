@@ -94,7 +94,7 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.NormalInv
     κ = mcProcess.κ
     adj_σ = σ^2 * κ
     adj_θ = 2 * θ * κ
-    val_ = (1 - sqrt(1 - imv * (imv * adj_σ + adj_θ))) / κ
+    val_ = (1 - sqrt_mod(1 - imv * (imv * adj_σ + adj_θ))) / κ
 
     return val_
 end
@@ -104,7 +104,7 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.NormalIn
     κ = mcProcess.κ
     adj_σ = σ^2 * κ
     adj_θ = 2 * θ * κ
-    val_ = @. ((1 - sqrt(1 - imv * (imv * adj_σ + adj_θ))) / κ) * T
+    val_ = @. ((1 - sqrt_mod(1 - imv * (imv * adj_σ + adj_θ))) / κ) * T
 
     return val_
 end

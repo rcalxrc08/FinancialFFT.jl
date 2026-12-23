@@ -14,6 +14,7 @@ using Base: IEEEFloat
 EnzymeRules.inactive(::typeof(FinancialFFT.v_value_mod), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.ignore_derivatives_mod), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_and_bound), args...) = nothing
 # The truncation range of the densities as a whole (CosMethod differentiates its range, #64): on Julia 1.11 Enzyme inlines the hooks
 # broadcast over the tuple of its ends and differentiates them, which moves the grid of FFTDensityInverter and gives
 # wrong scores without an error.
@@ -22,6 +23,7 @@ EnzymeRules.inactive(::typeof(FinancialFFT.exponential_moment_bound), args...) =
 EnzymeRules.inactive(::typeof(FinancialFFT.fft_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.quadrature_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_constant), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.polished_optimum), args...) = nothing
 # CosMethod: N and the optima of its range; the range itself, the frequencies and the payoff coefficients are active (#64)
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_bound_and_terms), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_damping), args...) = nothing
