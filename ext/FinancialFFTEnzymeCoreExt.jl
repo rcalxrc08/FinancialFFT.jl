@@ -22,6 +22,7 @@ EnzymeRules.inactive(::typeof(FinancialFFT.exponential_moment_bound), args...) =
 EnzymeRules.inactive(::typeof(FinancialFFT.fft_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.quadrature_grid), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_constant), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.inverse_optimum_slope), args...) = nothing
 # CosMethod: N and the optima of its range; the range itself, the frequencies and the payoff coefficients are active (#64)
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_bound_and_terms), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_damping), args...) = nothing

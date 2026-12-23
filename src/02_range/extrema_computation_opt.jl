@@ -207,8 +207,8 @@ brent_in_coordinate(c, residual, s_lo, s_hi, r_lo, r_hi, toll) = to_s(c, brent_r
 
 # The optimum s* of one tail (mul = 1 the upper one), a constant for every back-end: chernoff_optimum runs on the values
 # (the exponent through v_value_mod), and ignore_derivatives_mod keeps Mooncake, ReverseDiff and Enzyme from
-# differentiating the search (#64). The end of the range t(s*; θ) then has its exact derivatives in θ: t'(s*) = 0
-# (envelope theorem), so s* moving with θ would add nothing at first order.
+# differentiating the search (#64). The end of the range t(s*; θ) then has its exact first derivatives in θ: t'(s*) = 0
+# (envelope theorem), so s* moving with θ would add nothing at first order; for the second ones see moving_optimum.
 function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
     s_opt = chernoff_optimum(TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss), s_min, toll)
     return ignore_derivatives_mod(s_opt)
@@ -218,7 +218,30 @@ ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any
 # The end of the range on the side mul at the optimum s_opt of its tail, in the number type of the model: t at the s
 # found, not κ'(s), which equals t(s*) at the optimum only and is not a bound elsewhere. mul = 1 is the upper tail: the
 # bound on E[exp(s X)] limits how far X goes above driftT.
-chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT) = @muladd driftT + mul * compute_ts(s_opt, Model, T, log_epss, mul)
+chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT) = @muladd driftT + mul * compute_ts(moving_optimum(driftT, s_opt, TailExponent(Model, T, mul), log_epss), Model, T, log_epss, mul)
+
+# The optimum s* with its first derivatives in the parameters, for the second derivatives of the end of the range: with s*
+# constant they lack the term -(∂ₛ∂θ t)² / ∂²ₛ t. A calibration needs them (the implicit derivatives of the calibrated
+# parameters): with few terms, where the price depends on the range, they were wrong by up to 7 times (FinancialCalibrator.jl#88). s* solves
+# g(s; θ) = L, so ds* = -∂θ g / g'(s*): a Newton step from the root, whose value is zero. With s* right to first order t(s*(θ); θ)
+# is right to third order. driftT has the number type of the parameters: floats keep s*, whose derivatives a first derivative
+# does not need. One level of dual numbers is enough, whatever differentiates the other.
+moving_optimum(::AbstractFloat, s_opt, exponent, log_epss) = s_opt
+function moving_optimum(_, s_opt, exponent, log_epss)
+    κ_s = exponent(@muladd s_opt + im * complex_step(s_opt, exponent))
+    g = @muladd s_opt * (FinancialFFT.imag(κ_s) / complex_step(s_opt, exponent)) - FinancialFFT.real(κ_s)
+    return @muladd s_opt - (g - ignore_derivatives_mod(v_value_mod(g))) * inverse_optimum_slope(s_opt, exponent, log_epss)
+end
+# 1 / g'(s*), a constant: central differences of g, with a step that stays below the exponential moment bound B, where g
+# has a pole (the root of NIG is 4e-6 below B, relative). Zero where s* is not the root but an end of its interval, which does not move.
+function inverse_optimum_slope(s_opt, exponent, log_epss)
+    FT = typeof(s_opt)
+    L = -v_value_mod(log_epss)
+    abs(chernoff_g(s_opt, exponent) - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
+    step = cbrt(eps(FT)) * min(s_opt, convert(FT, exponential_moment_bound(exponent)) - s_opt)
+    return ignore_derivatives_mod(convert(FT, 2 * step / (chernoff_g(s_opt + step, exponent) - chernoff_g(s_opt - step, exponent))))
+end
+ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any)
 
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
     s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
