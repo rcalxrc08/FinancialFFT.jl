@@ -91,7 +91,8 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 - `CosMethod(ε; gradient_tolerance = nothing, N_max = 2^20)` (#48, #101, #148): `CosTerms(N)` / `CosTolerance(ε, N_max, gradient_tolerance)` in the `grid` field (`cos.jl`),
   `cos_range_and_terms` resolves the range of log(S_T/S0) and `N`, its constants in `cos_bound_and_terms` (inactive for
   Enzyme), the range itself differentiated (#64, D-016). Series truncation: the terms are
-  below `|φ(u_k)|` times `cos_payoff_envelope` (vanilla `2[min(1, uL)|1/u - e^h u/(1+u²)| + (e^h+e^a)/(1+u²)]`, binary
+  below `|φ(u_k)|` times `cos_payoff_envelope` on the range of the largest strike, which covers the smile (#155; vanilla
+  `2[e^h √(1 + 1/u²) + e^a]/(1+u²)`, binary
   `2 min(L, 1/u)`), their tail beyond `u_N` estimated with `truncation_frequency_bound` (scale `K_max e^{-rT}`, or
   `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (4 P)` per side (at most `1e-4`; no
   `1e-14` floor since #148, D-022): the series with the whole `φ` prices the even `2(b-a)`-periodic extension of
@@ -130,14 +131,24 @@ Scholes control variate would lower it (#99).
 
 ## COS (`cos.jl`)
 
-- Range from `src/02_range/` (`range.md`). Sharing the range across a smile shares the payoff coefficients and the
-  phases of the characteristic function, so a strike costs only the series, against 3.5-4.5 times as much with a range
-  per strike; a smile that is wide with respect to the standard deviation needs a larger `N`.
-- The series (`cos_phased_series`) folds the strike-independent phases into complex coefficients once and, in
+- Range from `src/02_range/` (`range.md`), one per strike, all of the same width `W` (#155, D-023; derivation at the top of
+  `cos.jl`). The density starts at the same distance from the beginning of its range for every strike, so the frequencies and
+  the density coefficients `g_k` are shared, real, and free of S0 and K; the strike enters through the length `l_j` of the
+  range where the put pays (`cos_payoff_length`) and its end `h_j` (`cos_payoff_end`, below 0 only for a strike above the
+  range). Price per discounted strike: `l_j / W + e^h_j S_j - e^(h_j - l_j) Σ Re C_k` (`cos_put_sum`). The smile prices are
+  those of its options, and `N` does not depend on the spread of the strikes.
+- The series (`cos_put`, one method per mode) has complex coefficients `C_k` shared by the strikes and, in
   `SerialMode`, sums them per strike with a Clenshaw recurrence (`clenshaw_exp_sums`, four strikes per loop, #118):
   one `sincos` per strike instead of one `cos` per term and strike, 5-9 times faster for smiles of 100-500 strikes, no
-  gain on a single option, where the characteristic exponent dominates. Other modes (GPU) keep the N×K broadcast
-  `cos(u x + phase)`: the recurrence is sequential in `k` and indexes the coefficients element-wise.
+  gain on a single option, where the characteristic exponent dominates.
+- Other modes (GPU, `cos_put_device`) cannot run the recurrence, sequential in `k` and indexing the coefficients element-wise.
+  The term k = 0 is `cos_first_term` and the indices start at 1, so no kernel divides by `u_0 = 0` (`gpu.md`).
+  A smile keeps the N×K broadcast `r cos(u l + p)` (`phased_cos_sum`), modulus and phase of `C_k` in closed form
+  (`cos_modulus`, `cos_phase`), one broadcast each, and `Σ Re C_k` stays on the device (`cos_total`, a vector of one element); one option
+  is a single reduction (`cos_payoff_sum`). On an MX150 a kernel costs 10-30 μs whatever it computes and a number read back as much again: the
+  first version of #155, with separate broadcasts for `g_k`, its parts and the sum on the host, was 1.4-1.5 times slower than the
+  shared range at the same terms. A smile through one broadcast with the payoff in it (a `sincos` and two `exp` a term) was
+  2-4 times slower in Float64 and with 1001 strikes: there the cost of a term counts.
 - The COS nodes are `cos_term_indices(N, mode) .* du`, integer indices times `π / (b - a)`, not a float range (Enzyme,
-  `autodiff.md`); they follow the range, like the payoff coefficients (#64, D-016). #96: Float32 Heston is
+  `autodiff.md`); they follow the range, like the coefficients (#64, D-016). #96: Float32 Heston is
   2.2x slower than Float64 on the host.

@@ -53,6 +53,9 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.density_stencils)
 
 # The smile series outside SerialMode through its ChainRules rule (#107), in place of Mooncake's derivative of the broadcast.
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.phased_cos_sum), DenseVector{T}, DenseVector{T}, DenseVector{T}, DenseVector{T}} where {T <: IEEEFloat}
+# and the two sums of CosMethod there (#155)
+Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.cos_payoff_sum), Val{P}, DenseVector{T}, DenseVector{T}, T, T} where {P, T <: IEEEFloat}
+Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.cos_total), DenseVector{T}, DenseVector{T}} where {T <: IEEEFloat}
 # The Clenshaw sums of the CPU (COS and Lewis smiles, the CosDensityMethod density) in reverse mode (#111): derived by
 # Mooncake, the recurrence pushed every term of every strike on its stacks; these rules run the O(N) pullback of the
 # ChainRules rule, adding into the tangents of the coefficients (through @from_rrule, an array of N per strike).
