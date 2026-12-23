@@ -1,21 +1,20 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-22
+the index an agent reads first._ Updated: 2026-12-23
 
 ## Current focus
+
+0.11.2 (2026-12-23, LocalRegistry): #155 (PR #157), a COS range per strike of a smile (D-023), 3-66% fewer terms, faster at the same
+terms on the CPU; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than QuantLib. GPU suite 360
+of 360, FinancialCalibrator 615 of 615 with its GPU tests. Zygote gradients of a smile on the GPU 0.99-1.19 of the
+time: #160. Next: FinancialCalibrator's docs settings (proposal 5 of its #66).
 
 0.11.1 (2026-12-22, LocalRegistry): `CosMethod(ε)` without the 1e-14 tail floor and `gradient_tolerance` (#148,
 #141, D-022, PR #153), the terms of `CosMethod(ε)` and `LewisMethod(ε)` chosen 5-12x faster (PR #154), one Chernoff complex
 step (#149, PR #150). FinancialCalibrator on DAX: the same optima, `CosMethod(1e-6)` 3.8x faster (FinancialCalibrator.jl#66).
 Julia 1.10 is inferred, its workarounds removed, with PatternVectors 0.1.16 (#137, PR #156). Next: #140 (two dead
 functions), #151 (a certified bound of the differentiated series).
-
-Branch `claude/loving-maxwell-o6s349` (2026-12-22, for review): #155, a COS range per strike of a smile (D-023), 3-66% fewer
-terms, faster at the same terms; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than
-QuantLib. The first version was 1.4-1.5 times slower on the GPU at the same terms: `cos_put_device` counts the kernels (D-023,
-`references/gpu.md`) and is not slower than 0.11.1 on prices. FinancialCalibrator.jl#87 (merged) moved its resize test to Heston. After the release: FinancialCalibrator's `bench/` and docs
-settings (proposal 5 of its #66).
 
 0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
 CosMethod(ε) range tail ε/(4P) (#139, 1.5-1.8x faster), `v_value_mod` through FinancialToolbox's `innermost_value`

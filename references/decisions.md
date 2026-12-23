@@ -336,5 +336,5 @@ were set at the same time.
   a strike, and the call it drops is not bounded by the tail probability, as the periodic extension of the put is (D-022).
 - **Status:** active; supersedes the constant extreme strikes of D-016. The GPU path (`cos_put_device`) is
   checked on the CPU outside `SerialMode` and by the GPU suite. At the same terms, on an MX150 (2026-12-22, 101 and 1001 strikes,
-  256 and 1024 terms, medians of alternated processes, over 0.11.1): prices 0.60-0.98, ForwardDiff 0.64-1.03, Zygote 0.94-0.97
-  for one option and 1.02-1.08 for smiles.
+  256 and 1024 terms, medians of alternated processes, over 0.11.1): prices 0.75-0.83 for one option and 0.79-1.04 for smiles,
+  ForwardDiff 0.81-1.07, Zygote 0.92-1.13 for one option (two runs, noisy) and 0.99-1.19 for smiles (four runs, #160).
