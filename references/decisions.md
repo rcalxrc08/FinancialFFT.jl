@@ -376,3 +376,15 @@ were set at the same time.
   `t'(s*)`: it corrects the first derivatives for the tolerance of the search, and without it those of Heston were noisier; differentiating the search
   (tens of evaluations with duals).
 - **Status:** active; completes D-016.
+
+## D-026 (2026-12-24) The benchmarks run with AirspeedVelocity.jl
+
+- **Decision:** `benchmark/benchmarks.jl` defines `SUITE`, and AirspeedVelocity.jl's GitHub action compares it with the default branch on every
+  pull request, in one comment. The same layout and the same workflow file in every package of the author. The scripts whose numbers are in the
+  docs or in the references stay in `benchmark/`, run by hand.
+- **Why:** the packages had five runners of their own, each to be fixed by hand. An established library replaces them (the author's choice, 2026-12-24).
+- **Consequences:** one process for the whole suite (about 7 GB) instead of one per part; `CarrMadanMethod` is timed at `Npow = 14`, not 18, whose median followed the garbage
+  collector (#162); each version is measured once, in one process, on a shared runner, so a ratio beyond 20% is measured again in
+  alternating processes before it is believed (rcalxrc08/FinancialFFT.jl#162). No timings on the pushes to the default branch.
+- **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
+- **Status:** active

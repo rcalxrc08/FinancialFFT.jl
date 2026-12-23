@@ -1,24 +1,30 @@
 # Benchmarks
 
-The BenchmarkTools suite (Benchmark workflow) and the AD tables of the docs.
+The suite that AirspeedVelocity.jl compares on every pull request (D-026), the AD tables of the docs, and the lane count of the Clenshaw sums.
 
 ## Inputs
 
 | Load | Why |
 |:--|:--|
-| `benchmarks.jl` | the suite, built in parts: Black Scholes per method, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN, `CosMethod(ε)` chosen at every price, once, and with a gradient tolerance, nine smiles by `pricer` and on a plan |
-| `run.jl` | one part per process: `julia benchmark/run.jl OUT.json [PACKAGE_DIR]` |
-| `compare.jl` | `julia benchmark/compare.jl HEAD.json [BASE.json]` |
+| `benchmarks.jl` | `SUITE`: Black Scholes per method with its gradients, models, densities, the Chernoff range in Float64/ForwardDiff/TaylorN, `CosMethod(ε)` chosen at every price, once, and with a gradient tolerance, nine smiles by `pricer` and on a plan |
 | `ad.jl` | every back-end, every method, the Heston tasks, as multiples of a price (`docs/src/ad.md`) |
-| `lanes.jl` | the Clenshaw lane count (#120): the losses at `julia --project=benchmark benchmark/lanes.jl <lanes>`; `.github/workflows/Lanes.yml` runs it on `ubuntu-latest` and `ubuntu-24.04-arm` (by hand, or on a pull request labelled `lanes`) |
 | `ad_gpu.jl` | ForwardDiff, Zygote, Mooncake (Enzyme with `FFT_AD_ENZYME=1`) in `CudaMode`, every method, Float32 and Float64, one process per row (needs CUDA in the environment) |
+| `lanes.jl` | the Clenshaw lane count (#120): the losses at `julia --project=benchmark benchmark/lanes.jl <lanes>`; `.github/workflows/Lanes.yml` runs it on `ubuntu-latest` and `ubuntu-24.04-arm` (by hand, or on a pull request labelled `lanes`) |
+| `Project.toml` | the environment of all; its `[compat]` follows the package's (FinancialMonteCarlo) |
 | `references/performance.md` | where the numbers live, how to measure |
 
 ## Process
 
-- The benchmark `[compat]` follows the package's (FinancialMonteCarlo).
+- **On a pull request** (`.github/workflows/Benchmark.yml`, the same file in every package of the author) AirspeedVelocity runs the suite of the branch
+  on master and on the branch, one process each, and keeps one comment. Against any other version, by hand:
+  `gh workflow run Benchmark.yml --ref <branch> -f base=v0.11.5`, tables in the summary of the job.
+- **A ratio beyond 20%** is measured again before it is believed: a version is one process on a shared runner, and processes differ by up to a third on
+  the same code (#162). Locally `ab_bench.py` of the kaimon-workflow tools runs the same suite, or a part of it, on
+  two versions in alternating fresh processes.
+- On a breaking release keep the previous version in the package's own `[compat]` of `Project.toml` here: AirspeedVelocity installs both versions in it.
+- The whole suite needs about 7 GB in one process (the code of the gradients is never freed): not on a small machine next to other work.
 - A hot-loop change is timed before and after, old commit in a `git worktree`, fresh processes, idle machine.
 
 ## Outputs
 
-Benchmark workflow summaries and artifacts; the tables of `docs/src/ad.md`.
+The comment of the pull request; the tables of `docs/src/ad.md`.
