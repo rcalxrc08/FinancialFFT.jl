@@ -98,21 +98,22 @@ method (in brackets the relative error against the Float64 gradient on the CPU):
 | Method (GPU, Float32) | price | ForwardDiff | Zygote | Mooncake | Enzyme |
 |:--|--:|--:|--:|--:|:--|
 | `LewisMethod(400, 4001)` | 536 μs | **2.2** (3e-6) | 11 (1e-6) | 9.5 (4e-7) | fails |
-| `CosMethod(2^10)` | 623 μs | **1.5** (4e-6) | 8.6 (2e-6) | 8.4 (5e-6) | fails |
+| `CosMethod(2^10)` | 468 μs | **1.3** (6e-6) | 14 (4e-6) | 8.2 (8e-6) | fails |
 | `CarrMadanLewisMethod(400, 14)` | 1.4 ms | **3.3** (3e-6) | 6.9 (3e-6) | 8.2 (3e-6) | fails |
 | `CarrMadanMethod(400, 16)` | 1.9 ms | **7.9** (9e-6) | 8.7 (9e-6) | 18 (7e-6) | fails |
 | `CosDensityMethod()` | 742 μs | **1.4** (7e-6) | 8.0 (4e-6) | 7.2 (8e-6) | fails |
 | `FFTDensityInverter()` | 2.0 ms | **2.9** (8e-5) | 9.2 (7e-5) | 6.6 (7e-5) | fails |
 
-and the Heston tasks with `CosMethod(2^10)` (a price takes 388 μs, a smile 532 μs, mostly in kernel launches):
+and the Heston tasks with `CosMethod(2^10)` (a price takes 200 μs, a smile 396 μs, mostly in kernel launches):
 
 | Task (GPU, Float32) | ForwardDiff | Zygote |
 |:--|--:|--:|
-| gradient of a price, 7 inputs | **1.5** | 11 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | **1.8** | 11 |
-| Jacobian of a smile, 101 × 7 | **1.8** | 760 |
+| gradient of a price, 7 inputs | **1.2** | 21 |
+| gradient of the sum of a smile of 101 strikes, 7 inputs | **1.5** | 16 |
+| Jacobian of a smile, 101 × 7 | **1.4** | 1300 |
 
-Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
+The `CosMethod` numbers are of version 0.11.2 (2026-12-23): its prices are cheaper, which also makes the multiples of Zygote
+larger. Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
 what runs after it. `CosDensityMethod` prices with the Simpson sums in closed form
 ([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)): its gradients take about 1 MB on the device, where
 the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis, COS and the
@@ -131,7 +132,7 @@ Which back-end to use:
   fastest or close in every row with a few inputs, at 1.1 to 5 prices, and compiles in about the time of the price.
   Enzyme is as fast or faster on the costlier methods and on smiles (1.3 to 3.5 prices, reverse mode first on the
   Carr–Madan methods and on a smile), at the cost of a minute of compilation at the first call, and on the CPU only.
-  On the GPU ForwardDiff is the fastest for every method, at 1.4 to 8 prices
+  On the GPU ForwardDiff is the fastest for every method, at 1.3 to 8 prices
   in Float32, since the dual numbers ride in the kernels of the price; use Float32 there.
 - **A Jacobian with more outputs than inputs** (a smile in the parameters of the model, the step of a
   Levenberg–Marquardt calibration, see [Calibration](calibration.md)): ForwardDiff, which gets every output in one
