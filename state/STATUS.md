@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-23
 
 ## Current focus
 
+0.11.5 (2026-12-23, unreleased): the second derivatives of `CosMethod` with few terms (D-025, FinancialCalibrator.jl#88), NIG
+under Mooncake over ForwardDiff.
+
 0.11.4 (2026-12-23, LocalRegistry): the pricing plans (PR #158, D-024, FinancialMonteCarlo.jl#94), `init`, `solve`, `with_model`,
 `with_market` and `widen!` specialised for the given grids and the tolerances. FinancialCalibrator 0.7 builds its loss on
 them and drops its FinancialFFT extension; FinancialCalibrator 0.6.2, VibratoMonteCarlo and FinancialChebyshev pass with
