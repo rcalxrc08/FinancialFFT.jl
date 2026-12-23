@@ -183,8 +183,8 @@ end
 # range to move with the parameters (FinancialCalibrator.jl#88). ForwardDiff's Hessian in every parameter
 # of the model against central differences of its gradient, on each side of the money, with ForwardDiff inside Mooncake too.
 @testset "second derivatives with few terms, $name" for (name, model_of, x, N) in (("NIG", x -> NormalInverseGaussianProcess(x...), [0.16, -0.32, 0.27], 64), ("Variance Gamma", x -> VarianceGammaProcess(x...), [0.16, -0.3, 0.27], 64), ("Heston", x -> HestonProcess(x[1], x[2], 0.0, x[3], x[4], x[5]), [1.142757, 0.2078264, 6.101544, -0.691862, 0.05224394], 32), ("Kou", x -> KouProcess(x...), [0.12, 1.5, 0.3, 20.0, 9.0], 32), ("Merton", x -> MertonProcess(x...), [0.12, 0.75, -0.18, 0.12], 16))
-    # from a week, where the optimum of NIG is 1.5e-6 below its exponential moment bound (relative), to four years
-    surface = [FinancialMonteCarlo.EuropeanOptionSmile(T, [80.0, 100.0, 115.0], [false, true, true]) for T in (0.02, 0.1, 0.5, 1.5, 4.0)]
+    # from two days, where the optimum of NIG is 1e-7 below its exponential moment bound (relative), to four years
+    surface = [FinancialMonteCarlo.EuropeanOptionSmile(T, [80.0, 100.0, 115.0], [false, true, true]) for T in (0.005, 0.02, 0.1, 0.5, 1.5, 4.0)]
     price(y) = sum(smile -> sum(pricer(model_of(y), Underlying(100.0, 0.01), ZeroRate(0.02), CosMethod(N), smile)), surface)
     gradient(y) = ForwardDiff.gradient(price, y)
     H = ForwardDiff.hessian(price, x)

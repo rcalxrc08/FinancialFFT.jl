@@ -234,29 +234,35 @@ chernoff_extremum(Model, T, log_epss, optimum, mul, driftT) = @muladd driftT + m
 # derivative does not need. One level of dual numbers is enough, whatever differentiates the other.
 bound_at_optimum(::AbstractFloat, optimum, exponent, log_epss) = compute_ts(optimum.s, exponent, log_epss)
 function bound_at_optimum(_, optimum, exponent, log_epss)
-    (; s, bound) = optimum
-    # g as chernoff_g, with its derivatives, and a complex step short against the distance from the pole of g at the exponential
-    # moment bound: the optimum of NIG at T = 0.02 is 1.5e-6 below it (relative), and there ∂²θ t and the term above are 4e7 and leave 1e2
-    h = min(complex_step(s, exponent), cbrt(eps(s)) * (bound - s))
+    s, h, inverse_slope = polished_optimum(optimum, exponent, log_epss)
+    # g as chernoff_g, with its derivatives
     κ_s = exponent(@muladd s + im * h)
     g = @muladd s * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
-    g_value = ignore_derivatives_mod(g)
-    s_moving = @muladd s - (g - g_value) * inverse_optimum_slope(optimum, g_value, h, exponent, log_epss)
-    # t'(s), about 1e-6 there and not zero, times the second derivatives of the Newton step, about 1e5 and not those of s*
-    slope_of_t = (g_value + ignore_derivatives_mod(log_epss)) / s^2
-    return @muladd compute_ts(s_moving, exponent, log_epss) - slope_of_t * (s_moving - s)
+    return compute_ts(@muladd(s - (g + ignore_derivatives_mod(log_epss)) * inverse_slope), exponent, log_epss)
 end
-# 1 / g'(s*), a constant: a difference of g towards the smaller s, away from its pole, with a step scaled to the distance from it. Its
-# error enters squared, but a step sqrt(eps) was too small: the g of Heston has a relative noise of about 1e-8 (the complex
-# step). Zero where s* is not the root but an end of its interval, which does not move.
-function inverse_optimum_slope(optimum::TailOptimum{FT}, g_value, h, exponent, log_epss) where {FT}
+# The root of g(s) = L nearer than the search leaves it, the complex step h of g there and 1 / g'(s): constants. The step of the search is
+# long against the distance from the pole of g at the exponential moment bound when the optimum is close to it (NIG at T = 0.02: 1.5e-6 below,
+# relative): there ∂²θ t and the term that s* adds are 4e7 and leave 1e2, and what is left of t'(s*) multiplies the second derivatives of the Newton
+# step, about 1e5 and not those of s*. So h is cbrt(eps) of that distance at most, and s is brought to the root where it is
+# not within cbrt(eps) of L (one more step follows in bound_at_optimum). The slope is a difference towards the smaller s, its step scaled to the distance
+# too: sqrt(eps) would be below the noise of Heston's g, about 1e-8. Where s* is an end of its interval and not the root it does not move.
+function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
-    abs(g_value - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
-    step = cbrt(eps(FT)) * min(s, bound - s)
-    return ignore_derivatives_mod(convert(FT, step / (g_value - chernoff_g(s - step, exponent, h))))
+    h = min(complex_step(s, exponent), cbrt(eps(FT)) * (bound - s))
+    inverse_slope = zero(FT)
+    for _ = 1:5
+        g = chernoff_g(s, exponent, h)
+        abs(g - L) <= L / 16 || return optimum.s, h, zero(FT)
+        step = cbrt(eps(FT)) * min(s, bound - s)
+        inverse_slope = convert(FT, step / (g - chernoff_g(s - step, exponent, h)))
+        abs(g - L) <= cbrt(eps(FT)) * L && break
+        s = convert(FT, @muladd s - (g - L) * inverse_slope)
+        h = min(complex_step(s, exponent), cbrt(eps(FT)) * (bound - s))
+    end
+    return s, h, inverse_slope
 end
-ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable polished_optimum(::Any, ::Any, ::Any)
 
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
     s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
