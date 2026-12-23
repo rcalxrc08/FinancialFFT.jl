@@ -183,15 +183,19 @@ end
 # range to move with the parameters (FinancialCalibrator.jl#88). ForwardDiff's Hessian in every parameter
 # of the model against central differences of its gradient, on each side of the money, with ForwardDiff inside Mooncake too.
 @testset "second derivatives with few terms, $name" for (name, model_of, x, N) in (("NIG", x -> NormalInverseGaussianProcess(x...), [0.16, -0.32, 0.27], 64), ("Variance Gamma", x -> VarianceGammaProcess(x...), [0.16, -0.3, 0.27], 64), ("Heston", x -> HestonProcess(x[1], x[2], 0.0, x[3], x[4], x[5]), [1.142757, 0.2078264, 6.101544, -0.691862, 0.05224394], 32), ("Kou", x -> KouProcess(x...), [0.12, 1.5, 0.3, 20.0, 9.0], 32), ("Merton", x -> MertonProcess(x...), [0.12, 0.75, -0.18, 0.12], 16))
-    # from two days, where the optimum of NIG is 1e-7 below its exponential moment bound (relative), to four years
-    surface = [FinancialMonteCarlo.EuropeanOptionSmile(T, [80.0, 100.0, 115.0], [false, true, true]) for T in (0.005, 0.02, 0.1, 0.5, 1.5, 4.0)]
-    price(y) = sum(smile -> sum(pricer(model_of(y), Underlying(100.0, 0.01), ZeroRate(0.02), CosMethod(N), smile)), surface)
-    gradient(y) = ForwardDiff.gradient(price, y)
-    H = ForwardDiff.hessian(price, x)
+    price(y, maturities) = sum(T -> sum(pricer(model_of(y), Underlying(100.0, 0.01), ZeroRate(0.02), CosMethod(N), FinancialMonteCarlo.EuropeanOptionSmile(T, [80.0, 100.0, 115.0], [false, true, true]))), maturities)
+    hessian(maturities) = ForwardDiff.hessian(y -> price(y, maturities), x)
     step(i, h) = [j == i ? h * max(abs(x[i]), 0.1) : 0.0 for j in eachindex(x)]
-    differences = reduce(hcat, [(gradient(x + step(i, 1e-5)) - gradient(x - step(i, 1e-5))) / (2e-5 * max(abs(x[i]), 0.1)) for i in eachindex(x)])
-    @test H ≈ differences rtol = 1e-6
+    function differences(maturities)
+        gradient(y) = ForwardDiff.gradient(z -> price(z, maturities), y)
+        return reduce(hcat, [(gradient(x + step(i, 1e-5)) - gradient(x - step(i, 1e-5))) / (2e-5 * max(abs(x[i]), 0.1)) for i in eachindex(x)])
+    end
+    # a week to four years; at two days the optimum of NIG is 1e-7 below its exponential moment bound (relative), and terms of 6e8 leave 1e2
+    maturities = (0.02, 0.1, 0.5, 1.5, 4.0)
+    H = hessian(maturities)
+    @test H ≈ differences(maturities) rtol = 1e-6
+    @test hessian(0.005) ≈ differences(0.005) rtol = 1e-3
     # another back-end outside: one level of dual numbers is enough
     direction = ones(length(x))
-    @test mooncake_gradient(y -> ForwardDiff.derivative(t -> price(y + t * direction), 0.0), x) ≈ H * direction rtol = 1e-8
+    @test mooncake_gradient(y -> ForwardDiff.derivative(t -> price(y + t * direction, maturities), 0.0), x) ≈ H * direction rtol = 1e-8
 end

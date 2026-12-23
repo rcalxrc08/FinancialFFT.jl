@@ -238,8 +238,13 @@ function bound_at_optimum(_, optimum, exponent, log_epss)
     # g as chernoff_g, with its derivatives
     κ_s = exponent(@muladd s + im * h)
     g = @muladd s * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
-    return compute_ts(@muladd(s - (g + ignore_derivatives_mod(log_epss)) * inverse_slope), exponent, log_epss)
+    s_moving = @muladd s - (g + ignore_derivatives_mod(log_epss)) * inverse_slope
+    return @muladd inv(s_moving) * (real_exponent(exponent, s_moving) - log_epss)
 end
+# The exponent at a real argument that carries derivatives. DualNumbers, HyperDualNumbers and TaylorSeries have numbers that are not Real: Heston,
+# whose γ is imaginary there, takes them as complex ones, as the frequencies of the pricers.
+real_exponent(exponent, s::Real) = exponent(s)
+real_exponent(exponent, s) = FinancialFFT.real(exponent(s + im * 0.0))
 # The root of g(s) = L nearer than the search leaves it, the complex step h of g there and 1 / g'(s): constants. The complex step of the search is
 # long against the distance from the pole of g at the exponential moment bound when the optimum is close to it (NIG at T = 0.02: 1.5e-6 below,
 # relative): there ∂²θ t and the term that s* adds are 4e7 and leave 1e2, and what is left of t'(s*) multiplies the second derivatives of the Newton
