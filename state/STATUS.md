@@ -5,10 +5,10 @@ the index an agent reads first._ Updated: 2026-12-23
 
 ## Current focus
 
-Pricing plans (2026-12-22, branch `claude/ecstatic-einstein-pxb4xu`, version 0.11.4, D-024, FinancialMonteCarlo.jl#94): `init`, `solve`,
-`with_model`, `with_market` and `widen!` specialised for the given grids and the tolerances. Needs FinancialMonteCarlo 0.12.2
-registered first; FinancialCalibrator 0.7 builds its loss on them and drops its FinancialFFT extension. The GPU path of
-the plans (`CudaMode`) is written as that of `pricer` but not run yet: `test_args = ["gpu"]` before the release.
+0.11.4 (2026-12-23, LocalRegistry): the pricing plans (PR #158, D-024, FinancialMonteCarlo.jl#94), `init`, `solve`, `with_model`,
+`with_market` and `widen!` specialised for the given grids and the tolerances. FinancialCalibrator 0.7 builds its loss on
+them and drops its FinancialFFT extension; FinancialCalibrator 0.6.2, VibratoMonteCarlo and FinancialChebyshev pass with
+0.11.4 on Julia 1.10 and 1. The GPU suite passes with the plans in `CudaMode`.
 
 0.11.3 (2026-12-23, LocalRegistry): a regression of 0.11.2 on Julia 1.10, found by FinancialCalibrator's CI: `min` and `max` of dual
 numbers in the COS payoff did not compile under Enzyme; now through `<` (`smaller`, `larger`), tested in `test/enzyme_test.jl`.
