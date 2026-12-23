@@ -133,20 +133,20 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   `kπ / (b - a)` move with the range of each maturity: nothing is shared.
 - A payoff whose floating-point type is not that of the plan is priced by `pricer`.
 
-Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model(plan, model), surface)`, minima in μs (cloud container
-with other processes running, Julia 1.13.5, one thread; `benchmark/benchmarks.jl` part "Plans"):
+Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model(plan, model), surface)`, minima of three runs in μs
+(2026-12-23, on 0.11.2, cloud container, Julia 1.13.5, one thread; `benchmark/benchmarks.jl` part "Plans"):
 
 | Method | Variance Gamma | Kou | NIG | Merton | Heston |
 |:--|--:|--:|--:|--:|--:|
-| `LewisMethod(400, 8001)`, price | 2569 → 1269 | 2176 → 900 | 1366 → 1024 | 1362 → 839 | 4273 → 4193 |
-| gradient (ForwardDiff) | 6046 → 4371 | 8139 → 4520 | 6358 → 3387 | 4611 → 2643 | 15259 → 14393 |
-| `CarrMadanMethod(400, 12)`, price | 2923 → 1070 | 2687 → 1005 | 1640 → 975 | 1961 → 955 | 4726 → 4191 |
-| gradient | 9977 → 3895 | 10723 → 6231 | 7414 → 3957 | 8127 → 4820 | 23988 → 21684 |
-| `CarrMadanLewisMethod(400, 12)`, price | 2626 → 1110 | 3076 → 1171 | 1772 → 1306 | 2540 → 1310 | 4404 → 4051 |
-| `CosMethod(1e-6)`, price | 4285 → 4120 | 189 → 82 | 259 → 130 | 95 → 33 | 357 → 139 |
-| gradient | 16241 → 15724 | 581 → 297 | 635 → 268 | 289 → 103 | 1292 → 589 |
-| `CarrMadanMethod(1e-4)`, price | 5252 → 1463 | 3792 → 257 | 3074 → 218 | 2877 → 167 | 4774 → 619 |
-| `LewisMethod(1e-6)`, price | 16486 → 15968 | 241 → 149 | 282 → 281 | 160 → 109 | 649 → 457 |
+| `LewisMethod(400, 8001)`, price | 2347 → 1172 | 2230 → 987 | 1520 → 1090 | 1451 → 897 | 4182 → 4150 |
+| gradient (ForwardDiff) | 6386 → 3995 | 8133 → 4314 | 6404 → 3263 | 4104 → 2578 | 14795 → 14868 |
+| `CarrMadanMethod(400, 12)`, price | 2815 → 1124 | 2532 → 923 | 1891 → 992 | 2097 → 891 | 4754 → 4398 |
+| gradient | 7158 → 5280 | 11262 → 6005 | 8298 → 4620 | 8383 → 5428 | 20248 → 19106 |
+| `CarrMadanLewisMethod(400, 12)`, price | 2647 → 1016 | 2394 → 848 | 1739 → 1054 | 1643 → 791 | 4434 → 4077 |
+| `CosMethod(1e-6)`, price | 2340 → 2065 | 136 → 49 | 133 → 57 | 85 → 27 | 322 → 111 |
+| gradient | 6970 → 6427 | 393 → 180 | 412 → 195 | 204 → 80 | 987 → 390 |
+| `CarrMadanMethod(1e-4)`, price | 5272 → 1514 | 3762 → 235 | 3195 → 241 | 2843 → 151 | 4776 → 538 |
+| `LewisMethod(1e-6)`, price | 14311 → 14517 | 246 → 152 | 274 → 186 | 156 → 107 | 650 → 444 |
 
 ## Lewis (`lewis.jl`)
 

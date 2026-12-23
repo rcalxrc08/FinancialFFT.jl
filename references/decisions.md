@@ -345,9 +345,9 @@ were set at the same time.
   (`init`, `solve`, `with_model`, `with_market`, `widen!`). The structure (nodes, weights, FFTW plans, the sizes chosen
   from a tolerance) is a constant for every back-end; the values are the exponent at the nodes for a maturity of 1. `pricer` and
   `solve` call the same kernels (`lewis_price`, `carr_madan_price`, `carr_madan_lewis_price`), which take the exponent as an argument.
-- **Why:** a surface evaluated the exponent of a Lévy model once per maturity, where it is `T ψ₁` on the same nodes: 1.3-2.7x
-  faster prices and 1.4-2.6x faster gradients on nine maturities. `CosMethod(ε)`, `CarrMadanMethod(ε)` and the others chose their sizes at
-  every price: 2-2.9x (COS) and 8-17x (Carr-Madan) faster on Kou, NIG, Merton and Heston. The table is in `methods.md`. FinancialCalibrator
+- **Why:** a surface evaluated the exponent of a Lévy model once per maturity, where it is `T ψ₁` on the same nodes: 1.4-2.8x
+  faster prices and 1.2-2x faster gradients on nine maturities. `CosMethod(ε)`, `CarrMadanMethod(ε)` and the others chose their sizes at
+  every price: 2.3-3.2x (COS) and 9-19x (Carr-Madan) faster on Kou, NIG, Merton and Heston. The table is in `methods.md`. FinancialCalibrator
   had the second part in an extension of its own.
 - **Consequences:** a price on a plan is equal to that of `pricer`, not only close, while the sizes are those of the same parameters;
   at others `widen!` restores the tolerance. The sizes are chosen at the first price, because they need the maturity and the strikes: a dictionary behind

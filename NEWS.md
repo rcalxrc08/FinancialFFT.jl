@@ -4,8 +4,8 @@
 
 - Pricing plans (FinancialMonteCarlo.jl#94): `plan = init(method, model, underlying, zero_rate)`, `solve(plan, payoff)`,
   `with_model(plan, model)`. The same prices as `pricer`, with the work that the payoffs share done once: for a given
-  grid, the characteristic exponent of a Lévy model (nine maturities 1.3-2.7x faster, their gradients 1.4-2.6x); for a tolerance, the choice of the
-  grid (2-2.9x for `CosMethod(1e-6)`, 8-17x for `CarrMadanMethod(1e-4)`, but for Variance Gamma, whose series is long); and
+  grid, the characteristic exponent of a Lévy model (nine maturities 1.4-2.8x faster, their gradients 1.2-2x); for a tolerance, the choice of the
+  grid (2.3-3.2x for `CosMethod(1e-6)`, 9-19x for `CarrMadanMethod(1e-4)`, but for Variance Gamma, whose series is long); and
   the FFTW plans. Every AD back-end goes through them. `FinancialMonteCarlo.widen!(plan, payoff)` checks the sizes at the
   parameters of the plan and grows them.
 - `CosMethod(ε)`: a number of terms too large for an `Int` throws the `ArgumentError` of `N_max`, not an `InexactError`: at a trial
