@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## 0.11.2 (unreleased)
+## 0.11.3 (unreleased)
 
 - Pricing plans (FinancialMonteCarlo.jl#94): `plan = init(method, model, underlying, zero_rate)`, `solve(plan, payoff)`,
   `with_model(plan, model)`. The same prices as `pricer`, with the work that the payoffs share done once: for a given

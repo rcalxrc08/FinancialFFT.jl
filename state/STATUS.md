@@ -5,7 +5,7 @@ the index an agent reads first._ Updated: 2026-12-22
 
 ## Current focus
 
-Pricing plans (2026-12-22, branch `claude/ecstatic-einstein-pxb4xu`, version 0.11.2, D-024, FinancialMonteCarlo.jl#94): `init`, `solve`,
+Pricing plans (2026-12-22, branch `claude/ecstatic-einstein-pxb4xu`, version 0.11.3, D-024, FinancialMonteCarlo.jl#94): `init`, `solve`,
 `with_model`, `with_market` and `widen!` specialised for the given grids and the tolerances. Needs FinancialMonteCarlo 0.12.2
 registered first; FinancialCalibrator 0.7 builds its loss on them and drops its FinancialFFT extension. The GPU path of
 the plans (`CudaMode`) is written as that of `pricer` but not run yet: `test_args = ["gpu"]` before the release.
