@@ -228,20 +228,24 @@ chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT) = @muladd driftT + mul
 # does not need. One level of dual numbers is enough, whatever differentiates the other.
 moving_optimum(::AbstractFloat, s_opt, exponent, log_epss) = s_opt
 function moving_optimum(_, s_opt, exponent, log_epss)
-    κ_s = exponent(@muladd s_opt + im * complex_step(s_opt, exponent))
-    g = @muladd s_opt * (FinancialFFT.imag(κ_s) / complex_step(s_opt, exponent)) - FinancialFFT.real(κ_s)
-    return @muladd s_opt - (g - ignore_derivatives_mod(v_value_mod(g))) * inverse_optimum_slope(s_opt, exponent, log_epss)
+    # g as chernoff_g, with its derivatives
+    h = complex_step(s_opt, exponent)
+    κ_s = exponent(@muladd s_opt + im * h)
+    g = @muladd s_opt * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
+    g_value = ignore_derivatives_mod(g)
+    return @muladd s_opt - (g - g_value) * inverse_optimum_slope(s_opt, g_value, exponent, log_epss)
 end
-# 1 / g'(s*), a constant: central differences of g, with a step that stays below the exponential moment bound B, where g
-# has a pole (the root of NIG is 4e-6 below B, relative). Zero where s* is not the root but an end of its interval, which does not move.
-function inverse_optimum_slope(s_opt, exponent, log_epss)
+# 1 / g'(s*), a constant: a difference of g towards the smaller s, away from its pole at the exponential moment bound, and with a step
+# small against the distance from it (the root of NIG is 4e-6 below the bound, relative): right to about sqrt(eps). The bound of
+# the Lévy models only, which has a closed form. Zero where s* is not the root but an end of its interval, which does not move.
+function inverse_optimum_slope(s_opt, g_value, exponent, log_epss)
     FT = typeof(s_opt)
     L = -v_value_mod(log_epss)
-    abs(chernoff_g(s_opt, exponent) - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
-    step = cbrt(eps(FT)) * min(s_opt, convert(FT, exponential_moment_bound(exponent)) - s_opt)
-    return ignore_derivatives_mod(convert(FT, 2 * step / (chernoff_g(s_opt + step, exponent) - chernoff_g(s_opt - step, exponent))))
+    abs(g_value - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
+    step = sqrt(eps(FT)) * min(s_opt, convert(FT, exponential_moment_bound(exponent.model, exponent.mul)) - s_opt)
+    return ignore_derivatives_mod(convert(FT, step / (g_value - chernoff_g(s_opt - step, exponent))))
 end
-ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any, ::Any)
 
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
     s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
