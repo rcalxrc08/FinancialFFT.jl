@@ -14,8 +14,9 @@ FinancialMonteCarlo.jl. All of them price every payoff and model of the package.
 <a href="#Choosing-a-method"><b>01</b>Choosing a method</a>
 <a href="#Truncation-range"><b>02</b>Truncation range</a>
 <a href="#Parameters-from-a-tolerance"><b>03</b>Parameters from a tolerance</a>
-<a href="#Floating-point-types"><b>04</b>Floating-point types</a>
-<a href="#Densities"><b>05</b>Densities</a>
+<a href="#Many-prices-of-one-model"><b>04</b>Many prices of one model</a>
+<a href="#Floating-point-types"><b>05</b>Floating-point types</a>
+<a href="#Densities"><b>06</b>Densities</a>
 </nav>
 </div>
 ```
@@ -316,10 +317,54 @@ maximum(abs.(pricer(model, und, zero_rate, CarrMadanMethod(1e-8), smile) .- blsp
 ```
 
 The parameters of all three methods are constants for differentiation. Choosing them costs about one price, at every
-price: when the same model and strikes are priced many times (a calibration), compute them once with the tolerance
-(`FinancialFFT.quadrature_grid` for Lewis, `FinancialFFT.cos_range_and_terms` for COS, `FinancialFFT.fft_grid` for
-Carr-Madan) and pass them to `LewisMethod(A, N)`, `CosMethod(N)` or `CarrMadanMethod(A, Npow)`. The bounds do not cover the rounding: `ε` must stay above the floating-point floor of the
+price: when the same strikes are priced many times (a calibration), a [plan](#Many-prices-of-one-model) chooses them once. The bounds do not cover the rounding: `ε` must stay above the floating-point floor of the
 formula (about `eps() * max(S0, K)` for Lewis).
+
+## Many prices of one model
+
+A calibration prices the same smiles again and again while the parameters move. Part of that work is the same every
+time, and a plan keeps it. `init` builds the plan before any payoff is known, `solve` prices with it, and the result is
+the price of [`pricer`](@ref):
+
+```@example methods
+levy, grid = KouProcess(σ, 0.5, 0.4, 10.0, 15.0), LewisMethod(400.0, 8001)
+smile_at(t) = FinancialMonteCarlo.EuropeanOptionSmile(t, [90.0, 100.0, 110.0], [false, true, true])
+plan = init(grid, levy, und, zero_rate)
+solve(plan, smile_at(0.5)) == pricer(levy, und, zero_rate, grid, smile_at(0.5))
+```
+
+`with_model(plan, model)` gives the plan for other parameters, in any number type, so a gradient goes through it with
+every back-end; `with_market(plan, underlying, zero_rate)` gives it for another market:
+
+```@example methods
+using ForwardDiff
+
+smile_value(p) = sum(solve(with_model(plan, KouProcess(p[1], p[2], 0.4, 10.0, 15.0)), smile_at(1.0)))
+ForwardDiff.gradient(smile_value, [σ, 0.5])
+```
+
+What a plan keeps depends on the method:
+
+- **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the nodes, the FFT
+  plans, and the characteristic exponent of a Lévy model. That exponent is `T` times the one at a maturity of 1, so all
+  the maturities share one evaluation. Nine smiles of 13 strikes are priced 1.3 to 2.7 times faster, their gradients 1.4 to 2.6 times. In
+  Heston and in the lognormal mixture the exponent is not linear in `T`: it is computed for each maturity, and a plan
+  saves 2-13%.
+- **A tolerance** (`LewisMethod(ε)`, `CosMethod(ε)`, …): the size chosen for each smile, at the first price. Choosing it
+  costs more than the price itself for `CarrMadanMethod(ε)`, so the later prices are 8 to 17 times faster there and 2 to
+  2.9 times for `CosMethod(1e-6)`, in Kou, NIG, Merton and Heston. Variance Gamma needs so many terms that the choice hardly counts.
+- `CosMethod(N)` and the density methods keep nothing: their range, and so their frequencies, change with the maturity.
+
+A size is chosen for the parameters of the first price. Where the parameters have moved far since, as at the end of a calibration,
+`FinancialMonteCarlo.widen!(plan, payoff)` checks it, makes it larger if it no longer meets the tolerance, and returns
+whether it did:
+
+```@example methods
+tolerance_plan = init(CosMethod(1e-6), levy, und, zero_rate)
+solve(tolerance_plan, smile_at(1.0))
+calm = with_model(tolerance_plan, KouProcess(0.05, 0.5, 0.4, 10.0, 15.0))
+FinancialMonteCarlo.widen!(calm, smile_at(1.0)), FinancialMonteCarlo.widen!(calm, smile_at(1.0))
+```
 
 ## Floating-point types
 

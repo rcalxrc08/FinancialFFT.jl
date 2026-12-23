@@ -23,6 +23,8 @@
         exact = payoff == :vanilla ? blsprice.(S0, Ks, r, T, sigma, d, iscall) : blsbin.(S0, Ks, r, T, sigma, d, iscall)
         @test maximum(abs.(pricer(model, und, zero_rate, ctor(ε), opt) .- exact)) < ε
     end
+    # a number of terms that does not fit an Int (a trial point of a calibration) is an ArgumentError too, not an InexactError
+    @test_throws ArgumentError pricer(VarianceGammaProcess(0.01, -1.0, 1e12), und, zero_rate, CosMethod(1e-4), EuropeanOption(0.07, 100.0))
     reference = LewisMethod(2000.0, 200000)
     @testset "$model_name, $name, $payoff" for (model_name, model) in model_cases(), (name, ctor) in constructors, (payoff, opt) in smiles(1.0)
         ε = 1e-7

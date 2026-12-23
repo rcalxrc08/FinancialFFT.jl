@@ -79,6 +79,7 @@ inv_denominator(z) = conj(z) * inv(abs2(z))
 # errs 2^6 times less (40-60 times measured on Black-Scholes and Variance Gamma). Each c_j, j > 0, carries half the
 # weight dx of the rule on [0, A), its conjugate the other half; c_0 is real and keeps its dx / 2: dx / 2 on every node.
 hermitian_trapezoid_signs(N1) = PatternVector(N1, EvenOddPattern(Int8(1), Int8(-1))), PatternVector(N1, FinalValuePattern(Int8(1), Int8(0)))
+ChainRulesCore.@non_differentiable hermitian_trapezoid_signs(::Any)
 # The constant weights of the Carr-Madan transform on the N + 1 nodes v: signs (-1)^j, dx / 2 (0 at the dropped end) and
 # 1 / ((α + iv) (1 + α + iv)), with α + iv dropped by den = one for a binary. In a loop of their own, which vectorises:
 # faster, as measured, than computing them in the broadcast of the exponential.
@@ -88,39 +89,57 @@ function carr_madan_weights(v, alfa, dx, den)
     return @. one_minus_one * dropped_end * dx_2 * inv_denominator(den(v * im + alfa) * (alfa + 1 + v * im))
 end
 
+# The N + 1 nodes k dx of the Hermitian half, the last one (A) with weight 0. A vector, not a float range: Enzyme, which
+# ignores @ignore_derivatives, fails on the TwicePrecision of a float range even with constant inputs
+# (EnzymeAD/Enzyme.jl#4016; Mooncake with active ones, see fft_density.jl). k * dx is rounded once, as the range is.
+function fft_nodes(A, N, mode)
+    dx = A / N
+    return adapt_array([k * dx for k = 0:N], mode)
+end
+ChainRulesCore.@non_differentiable fft_nodes(::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable fft_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable carr_madan_damping(::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable carr_madan_weights(::Any, ::Any, ::Any, ::Any)
+# The floating-point type of the grid of the Carr-Madan methods for a payoff of maturity T.
+fft_float_type(und, zero_rate, T) = float_type(und.S0, FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T), T)
+ChainRulesCore.@non_differentiable fft_float_type(::Any, ::Any, ::Any)
+
 function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanMethod, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     # the strikes of a smile go to the device of the mode, wherever they are
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
+    A_grid, Npow = fft_grid(method.grid, method, mcProcess, und, zero_rate, opt)
+    FT = fft_float_type(und, zero_rate, opt.T)
+    A = to_float_type(FT, A_grid)
+    v = fft_nodes(A, 2^Npow, mode)
+    alfa = carr_madan_damping(mcProcess, opt.T, to_float_type(FT, method.α))
+    return carr_madan_price(mcProcess, und, zero_rate, opt, carr_madan_exponent(v, alfa, mcProcess, opt.T), v, alfa, A, 2 * 2^Npow)
+end
+# The exponent in 1 + α + iv at the nodes v.
+carr_madan_exponent(v, alfa, mcProcess, T) = @. FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T)
+# The price from the exponent ψ at the nodes v = 0, dx, …, A: the kernel of pricer and of a plan (plans.jl). transform is
+# the length 2N of the FFT, or its kept plans (RealTransform).
+function carr_madan_price(mcProcess, und, zero_rate, opt, ψ, v, alfa, A, transform)
+    N = transform_length(transform) ÷ 2
     T = opt.T
-    A_grid, Npow = ChainRulesCore.@ignore_derivatives fft_grid(method.grid, method, mcProcess, und, zero_rate, opt)
-    N = 2^Npow
     S0 = und.S0
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
-    FT = float_type(S0, rT, dT, T)
-    A = to_float_type(FT, A_grid)
-    dx = A / N
-    # A vector, not a float range: Enzyme, which ignores @ignore_derivatives, fails on the TwicePrecision of a float range even
-    # with constant inputs (EnzymeAD/Enzyme.jl#4016; Mooncake with active ones, see fft_density.jl). k * dx is rounded once, as the range is.
-    # The N + 1 nodes of the Hermitian half, the last one (A) with weight 0.
-    v = ChainRulesCore.@ignore_derivatives adapt_array([k * dx for k = 0:N], mode)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     # the strike step of the transform of length 2N
     dk = pi / A
     # not pi * N / A: an irrational times an integer is a Float64
     b = N * (pi / A)
     drift_rd = rT - dT
-    alfa = ChainRulesCore.@ignore_derivatives carr_madan_damping(mcProcess, T, to_float_type(FT, method.α))
     # transform of exp(α k) C(k): E[exp((1 + α + iv) X)] / ((α + iv) (1 + α + iv)), i.e. the exponent evaluated in
     # 1 + α + iv. The factors that do not depend on the model are constant weights (the signs (-1)^j that centre the strike
     # grid, dx / 2, the inverse of the denominator with one real division), on floats even when the exponent is a dual.
-    weights = ChainRulesCore.@ignore_derivatives carr_madan_weights(v, alfa, dx, carr_madan_factor(opt))
+    weights = carr_madan_weights(v, alfa, A / N, carr_madan_factor(opt))
     # exponent ψ(1 + α + iv) - (1 + α + iv) corr + i v drift: its real constant -(1 + α) corr leaves the FFT (which is
     # linear) and joins the factor of the prices
     drift_corr = drift_rd - corr
     # brfft_mod has the sign +i: the conjugate entries give the DFT, which is real
-    y = brfft_mod((@. conj(weights * exp_or_zero(FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T) + v * im * drift_corr))), 2 * N)
+    y = brfft_mod((@. conj(weights * exp_or_zero(ψ + v * im * drift_corr))), transform)
     z_T = @. y * invπ
 
     # prices on the log-strike grid -b + dk j, j = 0, …, 2N - 1

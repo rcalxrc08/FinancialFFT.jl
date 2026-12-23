@@ -18,6 +18,11 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   tape; a single transform per call (Zygote, Mooncake's reverse rules, ForwardDiff's batch) has nothing to reuse. The
   ReverseDiff `brfft_mod` returns its `TrackedArray`, not a vector of tracked reals: the broadcasts after it are one
   instruction each (ReverseDiff 52-64% faster).
+- A pricing plan (`05_methods/plans.jl`, D-024) keeps the FFTW plans of its length in a `RealTransform` (`brfft` and `rfft`,
+  Float32/Float64 in `SerialMode`), which `brfft_mod` takes in place of the length: 26 → 3 µs at 2^10, 53 → 28 at 2^12,
+  148 → 113 at 2^14. Every extension accepts it: those that transform components or tape use its plans; ForwardDiff's batch
+  is another transform, planned by its length. FFTW and CUFFT plans of other modes and FFTA's are made at each call, as before
+  (`real_transform` returns the length). An FFTW plan can run on several threads at once.
 - The only transform of the pricers and densities is `brfft_mod` (the Carr-Madan methods since #43, the FFT density
   since #44); its overloads take vectors. The complex `fft`/`fft!` overloads of the AD extensions, `plan_fft_mod!`,
   `fft_mod!` and `InPlaceFFTPlan` were dead after #43 and were removed (2026-12-18; codecov showed them uncovered).

@@ -10,19 +10,20 @@ using Base: IEEEFloat
 const ComplexVector = DenseVector{<:Complex{<:IEEEFloat}}
 
 # brfft_mod is linear: the tangent is brfft of the tangent, the adjoint brfft_adjoint (the output is real).
-Mooncake.@is_primitive DefaultCtx ForwardMode Tuple{typeof(FinancialFFT.brfft_mod), ComplexVector, Int}
-function Mooncake.frule!!(::Dual{typeof(FinancialFFT.brfft_mod)}, x::Dual{<:ComplexVector}, n::Dual{Int})
-    plan = plan_brfft(primal(x), primal(n))
+const Transform = Union{Int, FinancialFFT.RealTransform}
+Mooncake.@is_primitive DefaultCtx ForwardMode Tuple{typeof(FinancialFFT.brfft_mod), ComplexVector, Transform}
+function Mooncake.frule!!(::Dual{typeof(FinancialFFT.brfft_mod)}, x::Dual{<:ComplexVector}, transform::Dual{<:Transform})
+    plan = FinancialFFT.brfft_plan(primal(x), primal(transform))
     return Dual(plan * primal(x), plan * tangent(x))
 end
 
-Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.brfft_mod), ComplexVector, Int}
-function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.brfft_mod)}, x::CoDual{<:ComplexVector}, n::CoDual{Int})
-    y = brfft(primal(x), primal(n))
+Mooncake.@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialFFT.brfft_mod), ComplexVector, Transform}
+function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.brfft_mod)}, x::CoDual{<:ComplexVector}, transform::CoDual{<:Transform})
+    y = FinancialFFT.brfft_mod(primal(x), primal(transform))
     dy = zero(y)
     dx = tangent(x)
     function brfft_pullback!!(::NoRData)
-        dx .+= FinancialFFT.brfft_adjoint(dy, primal(n))
+        dx .+= FinancialFFT.brfft_adjoint(dy, FinancialFFT.transform_length(primal(transform)), FinancialFFT.rfft_plan(dy, primal(transform)))
         return NoRData(), NoRData(), NoRData()
     end
     return CoDual(y, dy), brfft_pullback!!
@@ -45,6 +46,9 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_density_strik
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.chernoff_optimum_constant), Any, Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_bound_and_terms), Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.log_moneyness_value), Any, Any}
+# The size a plan chose for a payoff, and the FFT of its length (FinancialMonteCarlo.jl#94): a dictionary behind a lock.
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_method), Any, Any, Any, Any, Any, Any}
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_transform), Any, Any}
 # The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
 # primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU
 # fails in floor(Int, ·) (#63).

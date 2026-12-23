@@ -338,3 +338,22 @@ were set at the same time.
   checked on the CPU outside `SerialMode` and by the GPU suite. At the same terms, on an MX150 (2026-12-22, 101 and 1001 strikes,
   256 and 1024 terms, medians of alternated processes, over 0.11.1): prices 0.75-0.83 for one option and 0.79-1.04 for smiles,
   ForwardDiff 0.81-1.07, Zygote 0.92-1.13 for one option (two runs, noisy) and 0.99-1.19 for smiles (four runs, #160).
+
+## D-024 (2026-12-22, FinancialMonteCarlo.jl#94) Pricing plans: the exponent of a Lévy model shared by the maturities, the sizes of a tolerance kept
+
+- **Decision:** the methods with a given grid and those with a tolerance specialise the plans of FinancialMonteCarlo
+  (`init`, `solve`, `with_model`, `with_market`, `widen!`). The structure (nodes, weights, FFTW plans, the sizes chosen
+  from a tolerance) is a constant for every back-end; the values are the exponent at the nodes for a maturity of 1. `pricer` and
+  `solve` call the same kernels (`lewis_price`, `carr_madan_price`, `carr_madan_lewis_price`), which take the exponent as an argument.
+- **Why:** a surface evaluated the exponent of a Lévy model once per maturity, where it is `T ψ₁` on the same nodes: 1.4-2.8x
+  faster prices and 1.2-2x faster gradients on nine maturities. `CosMethod(ε)`, `CarrMadanMethod(ε)` and the others chose their sizes at
+  every price: 2.3-3.2x (COS) and 9-19x (Carr-Madan) faster on Kou, NIG, Merton and Heston. The table is in `methods.md`. FinancialCalibrator
+  had the second part in an extension of its own.
+- **Consequences:** a price on a plan is equal to that of `pricer`, not only close, while the sizes are those of the same parameters;
+  at others `widen!` restores the tolerance. The sizes are chosen at the first price, because they need the maturity and the strikes: a dictionary behind
+  a lock, a zero-derivative function for every back-end. A `RealTransform` stands for the length in `brfft_mod`, in every
+  extension.
+- **Rejected:** `T ψ₁` inside `pricer` (one maturity: nothing to share); a trait on the type hierarchy (Heston and the
+  mixture are `ItoProcess <: LevyProcess` in FinancialMonteCarlo, with an exponent not linear in `T`); one COS range for
+  every maturity (as many terms as the longest maturity asks at the shortest's decay).
+- **Status:** active

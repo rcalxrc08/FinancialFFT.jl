@@ -114,12 +114,16 @@ end
 # Its end solves T / τ(s) = 1 for the explosion time τ, written with the rate 1 / τ (zero before the s where τ becomes
 # finite): T / τ - 1 is continuous, -1 before that s and increasing after, so the doubling
 # from s = 1 brackets the root and Brent's method solves it: 0.7 µs against 4.3 µs for a bisection to the same tolerance,
-# which was half the Heston range after issue #38. Returns an s where the moments are still finite.
-function exponential_moment_bound(model::FinancialMonteCarlo.HestonProcess, mul, T, max_doublings = 60, toll = 1e-12)
+# which was half the Heston range after issue #38. Returns an s where the moments are still finite, in the float type of the
+# model and the maturity, to a tolerance of that type (scaled_tolerance): a Float64 1e-12 made the search of a Float32 model
+# not inferred, and is far below what Float32 resolves (#159).
+function exponential_moment_bound(model::FinancialMonteCarlo.HestonProcess, mul, T, max_doublings = 60, toll = scaled_tolerance(float_type(model.κ, T), 1e-12))
     κ_s, ρσ, σ² = v_value_mod(model.κ + model.λ), v_value_mod(model.ρ * model.σ), v_value_mod(model.σ^2)
     residual(s) = T * heston_explosion_rate(mul * s, κ_s, ρσ, σ²) - 1
-    s_low, s_high = zero(κ_s), one(κ_s)
-    f_low, f_high = -one(κ_s), residual(s_high)
+    FT = float_type(κ_s, T)
+    s_low, s_high = zero(FT), one(FT)
+    f_low, f_high = -one(FT), residual(s_high)
+    xtol = FT(toll)
     n = 0
     while signbit(f_high)
         n == max_doublings && return oftype(s_high, Inf)
@@ -127,10 +131,10 @@ function exponential_moment_bound(model::FinancialMonteCarlo.HestonProcess, mul,
         f_high = residual(s_high)
         n += 1
     end
-    s = brent_root(residual, s_low, s_high, f_low, f_high, toll * s_high)
+    s = brent_root(residual, s_low, s_high, f_low, f_high, xtol * s_high)
     # Brent's estimate is within its tolerance of the root, on either side: step back to the finite side
     while !signbit(residual(s))
-        s -= 2 * eps(s) + toll * s
+        s -= 2 * eps(s) + xtol * s
     end
     return s
 end

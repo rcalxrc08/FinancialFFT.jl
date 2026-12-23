@@ -29,7 +29,8 @@ its figure `chernoff` must stay in step with this file.)
 - The Heston `exponential_moment_bound` solves `T / τ(s) - 1 = 0` for the explosion time `τ` with the same
   `brent_root`, written with the rate `heston_explosion_rate` = `1 / τ` (zero where the moments never explode,
   continuous through `D = 0`: no `Inf`, and type stable in Float32, where returning `Inf` made it a `Union`; the inverse
-  has no closed form) (0.7 µs against 4.3 µs for the bisection), stepping back to the finite side.
+  has no closed form) (0.7 µs against 4.3 µs for the bisection), stepping back to the finite side. Everything in the float
+  type of the model and the maturity, the tolerance too (`scaled_tolerance`, #159): `1e-12` in Float64, 5e-4 in Float32.
 - The search never evaluates beyond `B (1 - sqrt(eps))`, with `B = exponential_moment_bound(process, mul[, T])`, where
   `E[exp(mul s X)]` stops being finite (Kou `λ₊`/`λ₋`, VG/NIG from the log/sqrt argument, Heston from the moment
   explosion time, hence the `T`; `Inf` otherwise): past it `characteristic_exponent_i` returns meaningless finite

@@ -4,7 +4,7 @@ _Why each dependency exists, hard or weak, and its compat floor._ (Layer 3 refer
 
 | Package | Hard/weak | Why | Compat floor and why |
 |:--|:--|:--|:--|
-| `FinancialMonteCarlo` | hard | processes, options, `pricer`, modes, `to_mode`, curves | 0.7, 0.8, 0.9 (0.9: `SVector` curves, only `integral` is called) |
+| `FinancialMonteCarlo` | hard | processes, options, `pricer`, modes, `to_mode`, curves | 0.12.2 (the pricing plans: `init`, `solve`, `plan_structure`, …, FinancialMonteCarlo.jl#94) |
 | `FFTW` | hard | Float32/Float64 FFTs | 1 |
 | `FFTA` | hard | FFTs of other floats (#50) | 0.3 |
 | `PatternVectors` | hard (LocalRegistry) | quadrature weights | 0.1.9 (GPU `dot`, unthunked cotangents, out-of-line error) |

@@ -1,5 +1,20 @@
 # FinancialFFT.jl release notes
 
+## 0.11.4 (2026-12-23)
+
+- Pricing plans (FinancialMonteCarlo.jl#94): `plan = init(method, model, underlying, zero_rate)`, `solve(plan, payoff)`,
+  `with_model(plan, model)`. The same prices as `pricer`, with the work that the payoffs share done once: for a given
+  grid, the characteristic exponent of a Lévy model (nine maturities 1.4-2.8x faster, their gradients 1.2-2x); for a tolerance, the choice of the
+  grid (2.3-3.2x for `CosMethod(1e-6)`, 9-19x for `CarrMadanMethod(1e-4)`, but for Variance Gamma, whose series is long); and
+  the FFTW plans. Every AD back-end goes through them. `FinancialMonteCarlo.widen!(plan, payoff)` checks the sizes at the
+  parameters of the plan and grows them.
+- `CosMethod(ε)`: a number of terms too large for an `Int` throws the `ArgumentError` of `N_max`, not an `InexactError`: at a trial
+  point it stopped the calibration of Variance Gamma to DAX with `CosMethod(1e-4)`.
+- Heston in `Float32`: the bound of the range search is a `Float32`, to a tolerance of that type (#159). It was found in
+  `Float64` to `1e-12`, with run-time dispatches in every `CosMethod(ε)` price. `LewisMethod(ε)` and
+  `CarrMadanLewisMethod(ε)` are inferred for binaries too, in every float type.
+- FinancialMonteCarlo 0.12.2 is required.
+
 ## 0.11.3 (2026-12-23)
 
 - `CosMethod` under Enzyme over ForwardDiff on Julia 1.10: 0.11.2 threw an `IllegalTypeAnalysisException`, where 0.11.1 worked

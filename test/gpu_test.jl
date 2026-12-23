@@ -49,6 +49,30 @@ end
             end
         end
 
+        # The pricing plans (FinancialMonteCarlo.jl#94), their nodes and weights on the device.
+        @testset "Plans" begin
+            und, zero_rate, T, K = Underlying(100.0, 0.01), ZeroRate(0.02), 1.0, 105.0
+            tolerances = (LewisMethod(1e-6), CosMethod(1e-6), CarrMadanMethod(1e-4), CarrMadanLewisMethod(1e-4))
+            methods = [FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode()) for method in (Any[case.method for case in METHOD_CASES]..., tolerances...)]
+            for (model_name, model) in model_cases(), method in methods
+                plan = init(method, model, und, zero_rate)
+                @testset "$model_name $(nameof(typeof(method))) $kind" for kind in (:european_smile, :binary_smile)
+                    payoff = gpu_payoff(kind, T, K, true)
+                    @test sum(solve(with_model(plan, model), payoff)) ≈ sum(pricer(model, und, zero_rate, method, payoff)) rtol = 1e-12
+                end
+            end
+            # The derivatives on a plan made for the same model: on that of another one a tolerance keeps the sizes chosen there
+            # (widen!), and the derivatives agree with those of pricer only as far as the tolerance goes.
+            for method in methods
+                plan = init(method, BlackScholesProcess(0.2), und, zero_rate)
+                @testset "ForwardDiff, Black Scholes $(nameof(typeof(method))) $kind" for kind in (:european_smile, :binary_smile)
+                    payoff = gpu_payoff(kind, T, K, true)
+                    gradient(price) = ForwardDiff.derivative(s -> sum(price(BlackScholesProcess(s))), 0.2)
+                    @test gradient(m -> solve(with_model(plan, m), payoff)) ≈ gradient(m -> pricer(m, und, zero_rate, method, payoff)) rtol = 1e-9
+                end
+            end
+        end
+
         # The characteristic exponents of the other models, evaluated on the device.
         @testset "Other models, GPU vs CPU" begin
             S0, r, d, T, K = 100.0, 0.02, 0.01, 1.0, 105.0

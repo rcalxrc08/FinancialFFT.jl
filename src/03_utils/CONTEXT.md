@@ -7,7 +7,7 @@ Grids and float types, the FFT functions, Clenshaw sums, interpolation at the st
 | Load | Why |
 |:--|:--|
 | `types.jl` | `adapt_array`, `float_type`, `zero_promoted`, `to_float_type`, `scaled_tolerance` |
-| `fft.jl` | `brfft_mod`, `brfft_adjoint` and its `rrule`, `plan_fft_mod!`/`fft_mod!`, `InPlaceFFTPlan`, `mul_mod!` |
+| `fft.jl` | `brfft_mod` of a length or of a `RealTransform` (the FFTW plans of one length, kept by a pricing plan), `brfft_adjoint` and its `rrule`, `mul_mod!` |
 | `clenshaw.jl` | `clenshaw_trim`, `clenshaw_exp_sum`, `clenshaw_cos_sum` and their `rrule`s (`clenshaw_cos_sum_pullback` for the real series; the kernels `clenshaw_exp_sum_pullback!`, `clenshaw_cos_sum_pullback!` write or add the cotangents in place, the latter for Mooncake's rules, #111) |
 | `clenshaw_smile.jl` | `clenshaw_exp_sums`: the sums of a whole CPU smile, `clenshaw_lanes` (4, D-019) strikes per loop (#118, D-017), and its `rrule`; `clenshaw_cos_sums` (a real series at many points, `clenshaw_cos_lanes` = 8, #123, D-020) and its `rrule` |
 | `phased_cos_sum.jl` | `phased_cos_sum` and its `rrule` (#107, Zygote and Mooncake through `@from_rrule`; `cotangent_like` moves a lazy cotangent to the device), `column_sums` |
