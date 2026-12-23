@@ -42,7 +42,7 @@ its figure `chernoff` must stay in step with this file.)
 - Derivatives: `chernoff_optima` returns the optima `s*` as constants (`chernoff_optimum_constant`), `chernoff_range` the
   ends `driftT ± t(s*)` in the number type of the model. `CosMethod` keeps their derivatives (#64, D-016: exact, since
   `t'(s*) = 0`); the densities strip them (`ignore_derivatives_mod`).
-  For second derivatives the optimum moves with the parameters to first order (`moving_optimum`, D-025).
+  For second derivatives the optimum moves with the parameters to first order (`bound_at_optimum`, D-025).
 - The search (`chernoff_optimum`) takes the exponent as a callable (`TailExponent(model, T, mul)` here) with
   `complex_step` and `exponential_moment_bound` methods, so other bounds reuse it (`AliasingExponent` of
   `fft_parameters.jl`).

@@ -44,7 +44,7 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_density_strik
 # The optimum of a tail of the Chernoff range and the constants of CosMethod (N, the optima and the tail of its range):
 # primitives, so that Mooncake runs the search on the values instead of differentiating it and dropping the result (#64).
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.chernoff_optimum_constant), Any, Any, Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.inverse_optimum_slope), Any, Any, Any, Any}
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.inverse_optimum_slope), Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_bound_and_terms), Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.log_moneyness_value), Any, Any}
 # The size a plan chose for a payoff, and the FFT of its length (FinancialMonteCarlo.jl#94): a dictionary behind a lock.

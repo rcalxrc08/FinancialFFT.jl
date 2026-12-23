@@ -25,8 +25,7 @@ complex_step(s, e::TailExponent) = complex_step(s, e.model)
 # t'(s) = (g(s) - L) / s², with g(s) = s κ'(s) - κ(s) for the exponent κ and L = -log ε. For a convex κ, g'(s) = s κ''(s) > 0:
 # g - L changes sign at most once, from negative to positive, at the only stationary point of t, its minimum. g comes from
 # one complex step, κ(s + ih) = κ(s) + ih κ'(s) + O(h²): the real part is κ(s), the imaginary one over h is κ'(s).
-function chernoff_g(s, exponent)
-    h = complex_step(s, exponent)
+function chernoff_g(s, exponent, h = complex_step(s, exponent))
     κ_s = exponent(@muladd s + im * h)
     κ = v_value_mod(FinancialFFT.real(κ_s))
     dκ = v_value_mod(FinancialFFT.imag(κ_s)) / h
@@ -215,7 +214,7 @@ end
 # The optimum s* of one tail (mul = 1 the upper one), a constant for every back-end: chernoff_optimum runs on the values
 # (the exponent through v_value_mod), and ignore_derivatives_mod keeps Mooncake, ReverseDiff and Enzyme from
 # differentiating the search (#64). The end of the range t(s*; θ) then has its exact first derivatives in θ: t'(s*) = 0
-# (envelope theorem), so s* moving with θ would add nothing at first order; for the second ones see moving_optimum.
+# (envelope theorem), so s* moving with θ would add nothing at first order; for the second ones see bound_at_optimum.
 function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
     s_opt, bound = chernoff_optimum_and_bound(TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss), s_min, toll)
     return TailOptimum(ignore_derivatives_mod(s_opt), ignore_derivatives_mod(bound))
@@ -225,36 +224,39 @@ ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any
 # The end of the range on the side mul at the optimum s_opt of its tail, in the number type of the model: t at the s
 # found, not κ'(s), which equals t(s*) at the optimum only and is not a bound elsewhere. mul = 1 is the upper tail: the
 # bound on E[exp(s X)] limits how far X goes above driftT.
-chernoff_extremum(Model, T, log_epss, optimum, mul, driftT) = @muladd driftT + mul * compute_ts(moving_optimum(driftT, optimum, TailExponent(Model, T, mul), log_epss), Model, T, log_epss, mul)
+chernoff_extremum(Model, T, log_epss, optimum, mul, driftT) = @muladd driftT + mul * bound_at_optimum(driftT, optimum, TailExponent(Model, T, mul), log_epss)
 
-# The optimum s* with its first derivatives in the parameters, for the second derivatives of the end of the range: with s*
-# constant they lack the term -(∂ₛ∂θ t)² / ∂²ₛ t. A calibration needs them (the implicit derivatives of the calibrated
+# t at the optimum s*, which carries its first derivatives in the parameters, for the second derivatives of the end of the range:
+# with s* constant they lack the term -(∂ₛ∂θ t)² / ∂²ₛ t. A calibration needs them (the implicit derivatives of the calibrated
 # parameters): with few terms, where the price depends on the range, they were wrong by up to 7 times (FinancialCalibrator.jl#88). s* solves
-# g(s; θ) = L, so ds* = -∂θ g / g'(s*): a Newton step from the root, whose value is zero. With s* right to first order t(s*(θ); θ)
-# is right to third order. driftT has the number type of the parameters: floats keep s*, whose derivatives a first derivative
-# does not need. One level of dual numbers is enough, whatever differentiates the other.
-moving_optimum(::AbstractFloat, optimum, exponent, log_epss) = optimum.s
-function moving_optimum(_, optimum, exponent, log_epss)
-    s_opt = optimum.s
-    # g as chernoff_g, with its derivatives
-    h = complex_step(s_opt, exponent)
-    κ_s = exponent(@muladd s_opt + im * h)
-    g = @muladd s_opt * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
+# g(s; θ) = L, so ds* = -∂θ g / g'(s*): a Newton step from the root, whose value is zero. An error ε in ds* moves the second derivatives by
+# ε² only, since t is stationary in s. driftT has the number type of the parameters: floats keep s*, whose derivatives a first
+# derivative does not need. One level of dual numbers is enough, whatever differentiates the other.
+bound_at_optimum(::AbstractFloat, optimum, exponent, log_epss) = compute_ts(optimum.s, exponent, log_epss)
+function bound_at_optimum(_, optimum, exponent, log_epss)
+    (; s, bound) = optimum
+    # g as chernoff_g, with its derivatives, and a complex step short against the distance from the pole of g at the exponential
+    # moment bound: the optimum of NIG at T = 0.02 is 1.5e-6 below it (relative), and there ∂²θ t and the term above are 4e7 and leave 1e2
+    h = min(complex_step(s, exponent), cbrt(eps(s)) * (bound - s))
+    κ_s = exponent(@muladd s + im * h)
+    g = @muladd s * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
     g_value = ignore_derivatives_mod(g)
-    return @muladd s_opt - (g - g_value) * inverse_optimum_slope(optimum, g_value, exponent, log_epss)
+    s_moving = @muladd s - (g - g_value) * inverse_optimum_slope(optimum, g_value, h, exponent, log_epss)
+    # t'(s), about 1e-6 there and not zero, times the second derivatives of the Newton step, about 1e5 and not those of s*
+    slope_of_t = (g_value + ignore_derivatives_mod(log_epss)) / s^2
+    return @muladd compute_ts(s_moving, exponent, log_epss) - slope_of_t * (s_moving - s)
 end
-# 1 / g'(s*), a constant: a central difference of g, whose pole is at the exponential moment bound, with a step scaled to the
-# distance from it (the root of NIG is 4e-6 below the bound, relative, those of Heston can be closer). A step sqrt(eps) of a one-sided
-# difference was too small for Heston, whose g has a relative noise of about 1e-10 there (the complex step): 0.5% on the
-# sensitivities of a calibration with CosMethod(256). Zero where s* is not the root but an end of its interval, which does not move.
-function inverse_optimum_slope(optimum::TailOptimum{FT}, g_value, exponent, log_epss) where {FT}
+# 1 / g'(s*), a constant: a difference of g towards the smaller s, away from its pole, with a step scaled to the distance from it. Its
+# error enters squared, but a step sqrt(eps) was too small: the g of Heston has a relative noise of about 1e-8 (the complex
+# step). Zero where s* is not the root but an end of its interval, which does not move.
+function inverse_optimum_slope(optimum::TailOptimum{FT}, g_value, h, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
     abs(g_value - L) <= sqrt(sqrt(eps(FT))) * L || return zero(FT)
     step = cbrt(eps(FT)) * min(s, bound - s)
-    return ignore_derivatives_mod(convert(FT, 2 * step / (chernoff_g(s + step, exponent) - chernoff_g(s - step, exponent))))
+    return ignore_derivatives_mod(convert(FT, step / (g_value - chernoff_g(s - step, exponent, h))))
 end
-ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any, ::Any)
+ChainRulesCore.@non_differentiable inverse_optimum_slope(::Any, ::Any, ::Any, ::Any, ::Any)
 
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
     s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
