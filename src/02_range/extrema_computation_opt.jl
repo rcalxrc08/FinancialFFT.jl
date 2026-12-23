@@ -155,7 +155,7 @@ end
 # tails) on the models of the tests against 102-115 of a bisection to 1e-14 in [1, 50]. A tolerance toll on u is one
 # on log s, since d log s = du (B - s) / B.
 chernoff_optimum(exponent, log_epss, s_min, toll) = first(chernoff_optimum_and_bound(exponent, log_epss, s_min, toll))
-# With the exponential moment bound B, which the slope of g at s* needs too (inverse_optimum_slope).
+# With the exponential moment bound B, which polished_optimum needs too.
 function chernoff_optimum_and_bound(exponent, log_epss, s_min, toll, max_steps = 60)
     FT = typeof(s_min)
     L = -log_epss
@@ -240,25 +240,26 @@ function bound_at_optimum(_, optimum, exponent, log_epss)
     g = @muladd s * (FinancialFFT.imag(κ_s) / h) - FinancialFFT.real(κ_s)
     return compute_ts(@muladd(s - (g + ignore_derivatives_mod(log_epss)) * inverse_slope), exponent, log_epss)
 end
-# The root of g(s) = L nearer than the search leaves it, the complex step h of g there and 1 / g'(s): constants. The step of the search is
+# The root of g(s) = L nearer than the search leaves it, the complex step h of g there and 1 / g'(s): constants. The complex step of the search is
 # long against the distance from the pole of g at the exponential moment bound when the optimum is close to it (NIG at T = 0.02: 1.5e-6 below,
 # relative): there ∂²θ t and the term that s* adds are 4e7 and leave 1e2, and what is left of t'(s*) multiplies the second derivatives of the Newton
-# step, about 1e5 and not those of s*. So h is cbrt(eps) of that distance at most, and s is brought to the root where it is
-# not within cbrt(eps) of L (one more step follows in bound_at_optimum). The slope is a difference towards the smaller s, its step scaled to the distance
-# too: sqrt(eps) would be below the noise of Heston's g, about 1e-8. Where s* is an end of its interval and not the root it does not move.
+# step, about 1e5 and not those of s*. So h is cbrt(eps) of that distance at most, and s is brought to the root where it is not on it already;
+# one more step follows in bound_at_optimum. Slope and value of g from g on both sides, at a thousandth of the distance: a step cbrt(eps) of it
+# is within the rounding of s at T = 0.005, and sqrt(eps) of s below the noise of Heston's g, about 1e-8. Where s* is an end of its
+# interval and not the root it does not move.
 function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
-    h = min(complex_step(s, exponent), cbrt(eps(FT)) * (bound - s))
-    inverse_slope = zero(FT)
+    h, inverse_slope = complex_step(s, exponent), zero(FT)
     for _ = 1:5
-        g = chernoff_g(s, exponent, h)
-        abs(g - L) <= L / 16 || return optimum.s, h, zero(FT)
-        step = cbrt(eps(FT)) * min(s, bound - s)
-        inverse_slope = convert(FT, step / (g - chernoff_g(s - step, exponent, h)))
-        abs(g - L) <= cbrt(eps(FT)) * L && break
-        s = convert(FT, @muladd s - (g - L) * inverse_slope)
-        h = min(complex_step(s, exponent), cbrt(eps(FT)) * (bound - s))
+        distance = min(s, bound - s)
+        h = min(complex_step(s, exponent), cbrt(eps(FT)) * distance)
+        g_lower, g_upper = chernoff_g(s - distance / 1024, exponent, h), chernoff_g(s + distance / 1024, exponent, h)
+        residual = (g_lower + g_upper) / 2 - L
+        abs(residual) <= L / 16 || return optimum.s, h, zero(FT)
+        inverse_slope = convert(FT, distance / 512 / (g_upper - g_lower))
+        abs(residual) <= 1024 * sqrt(eps(FT)) * L && break
+        s = convert(FT, @muladd s - residual * inverse_slope)
     end
     return s, h, inverse_slope
 end
