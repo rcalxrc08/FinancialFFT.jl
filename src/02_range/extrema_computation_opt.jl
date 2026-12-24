@@ -252,7 +252,8 @@ real_exponent(exponent, s) = FinancialFFT.real(exponent(s + im * 0.0))
 # step, about 1e5 and not those of s*. So h is cbrt(eps) of that distance at most, and s is brought to the root where it is not on it already;
 # one more step follows in bound_at_optimum. Slope and value of g from g on both sides, at a thousandth of the distance: a step cbrt(eps) of it
 # is within the rounding of s at T = 0.005, and sqrt(eps) of s below the noise of Heston's g, about 1e-8. Where s* is an end of its
-# interval and not the root it does not move.
+# interval and not the root it does not move, nor where rounding leaves no slope (g not increasing across the two points, or a step beyond the
+# distance from the ends of the interval): a zero slope made the range NaN in Float32, for floats and dual numbers of the same parameters apart.
 function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
@@ -264,6 +265,7 @@ function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {F
         residual = (g_lower + g_upper) / 2 - L
         abs(residual) <= L / 16 || return optimum.s, h, zero(FT)
         inverse_slope = convert(FT, distance / 512 / (g_upper - g_lower))
+        (inverse_slope > 0 && abs(residual) * inverse_slope < distance) || return optimum.s, h, zero(FT)
         abs(residual) <= 1024 * sqrt(eps(FT)) * L && break
         s = convert(FT, @muladd s - residual * inverse_slope)
     end
