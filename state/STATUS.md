@@ -8,9 +8,9 @@ the index an agent reads first._ Updated: 2026-12-24
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-026): a comment on every pull request compares the suite with master, the same workflow in every
 package of the author.
 
-Unreleased, for 0.11.6: #168, a regression of 0.11.5 in `Float32`. The range of the COS methods with dual numbers could be wrong or `NaN` where the slope of
+0.11.6: #168 (PR #169), a regression of 0.11.5 in `Float32`. The range of the COS methods with dual numbers could be wrong or `NaN` where the slope of
 D-025 is rounding; found by the benchmark of FinancialCalibrator (its #98). A scan of dual numbers against floats on random parameters finds such points, the tests on
-usual parameters did not.
+usual parameters did not. GPU suite 480 of 480 (2026-12-24).
 
 0.11.5 (2026-12-23, LocalRegistry): the second derivatives of `CosMethod` with few terms (PR #163, D-025, FinancialCalibrator.jl#88), NIG
 under Mooncake over ForwardDiff. Tests 3666 of 3666 on Julia 1.10 and 1, the GPU suite 480 of 480. FinancialCalibrator 0.7.1 follows, with a warning

@@ -1,5 +1,11 @@
 # FinancialFFT.jl release notes
 
+## 0.11.6 (2026-12-24)
+
+- `CosMethod` in `Float32` with dual numbers: 0.11.5 could give a wrong range, or `NaN`, where the slope that moves the optimum of its bound is only rounding
+  (#168; 8 of 5000 random Heston models were off by more than 1%, up to 1.6 times the width of the range). A price with ForwardDiff's numbers was then not that of the floats.
+  The optimum stays constant there, as in 0.11.4. `Float64` is unchanged.
+
 ## 0.11.5 (2026-12-23)
 
 - `CosMethod`: the second derivatives were wrong where the series has not converged, without an error. Its range follows the
