@@ -208,4 +208,17 @@ end
     price_32(y) = price(y, Float32, zero(L))
     @test price_32(Float32.(x)) ≈ price_64(x) rtol = 1e-4
     @test ForwardDiff.gradient(price_32, Float32.(x)) ≈ ForwardDiff.gradient(price_64, x) rtol = 1e-3
+    # The optimum moves with dual parameters (D-025): in Float32 the slope it divides by can be rounding, and at this model of large volatility of the
+    # variance it was negative or zero: a range with other values than with floats, no size for the tolerance, or NaN prices (#168)
+    @testset "The range with dual numbers, Float32, T = $T" for T in (0.5f0, 1.0f0, 1.5f0, 2.0f0)
+        und = Underlying(10514.2f0, 0.0266f0)
+        strikes = collect(range(0.6f0 * und.S0, 1.6f0 * und.S0; length = 100))
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .> und.S0)
+        parameters = (7.5349846f0, 0.7356252f0, 0.0f0, 0.14235678f0, -0.9973077f0, 0.24036321f0)
+        duals = ntuple(j -> ForwardDiff.Dual(parameters[j], ntuple(k -> Float32(j == k), 6)), 6)
+        @testset "$method" for method in (CosMethod(1.0f-3), CosMethod(1024))
+            prices = pricer(HestonProcess(parameters...), und, ZeroRate(0.0f0), method, smile)
+            @test ForwardDiff.value.(pricer(HestonProcess(duals...), und, ZeroRate(0.0f0), method, smile)) ≈ prices atol = 1.0f-4 * und.S0 norm = x -> maximum(abs, x)
+        end
+    end
 end
