@@ -134,7 +134,7 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 - A payoff whose floating-point type is not that of the plan is priced by `pricer`.
 
 Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model(plan, model), surface)`, minima of three runs in μs
-(2026-12-23, on 0.11.2, cloud container, Julia 1.13.5, one thread; `benchmark/benchmarks.jl` part "Plans"):
+(2026-12-23, on 0.11.2, cloud container, Julia 1.13.5, one thread; `benchmark/benchmarks.jl` group "Plans"):
 
 | Method | Variance Gamma | Kou | NIG | Merton | Heston |
 |:--|--:|--:|--:|--:|--:|

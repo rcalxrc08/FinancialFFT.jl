@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-23
+the index an agent reads first._ Updated: 2026-12-24
 
 ## Current focus
+
+Benchmarks on AirspeedVelocity.jl (2026-12-24, D-026): a comment on every pull request compares the suite with master, the same workflow in every
+package of the author.
 
 0.11.5 (2026-12-23, LocalRegistry): the second derivatives of `CosMethod` with few terms (PR #163, D-025, FinancialCalibrator.jl#88), NIG
 under Mooncake over ForwardDiff. Tests 3666 of 3666 on Julia 1.10 and 1, the GPU suite 480 of 480. FinancialCalibrator 0.7.1 follows, with a warning

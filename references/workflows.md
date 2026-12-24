@@ -18,17 +18,16 @@ _How to run, test, benchmark, document and release._ (Layer 3 reference.)
 julia --project=. -e 'using Pkg; Pkg.test()'
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["extrema_computation", "multiple_options"])'  # selected suites
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["gpu"])'  # GPU suite, needs a CUDA GPU (not in SUITES, not run by CI)
-julia benchmark/run.jl OUT.json [PACKAGE_DIR]   # the BenchmarkTools suite, one part per process
-julia benchmark/compare.jl HEAD.json [BASE.json]
+gh workflow run Benchmark.yml --ref <branch> -f base=v0.11.5     # the suite against any version (benchmark/CONTEXT.md)
 julia --project=docs docs/make.jl
 julia -e 'using JuliaFormatter; format(".")'   # .JuliaFormatter.toml (margin=1200)
 ```
 
 ## CI
 
-`CI.yml`: Julia `lts` (1.10, the lowest supported) and `1` (the latest release), ubuntu. `Benchmark.yml` compares a pull request with its base, reports master alone on
-push, and compares with any ref on demand: `gh workflow run Benchmark.yml --ref master -f base=v0.5.0` (results in the
-job summary and the `benchmarks` artifact). `DeployPage.yml` (docs), `TagBot.yml`, `CompatHelper.yml`. CI uses the
+`CI.yml`: Julia `lts` (1.10, the lowest supported) and `1` (the latest release), ubuntu. `Benchmark.yml`: AirspeedVelocity.jl compares the
+suite with master on every pull request, in one comment, and with any ref on demand, in the job summary (D-026).
+ `DeployPage.yml` (docs), `TagBot.yml`, `CompatHelper.yml`. CI uses the
 custom registry `rcalxrc08/LocalRegistry` for `PatternVectors`, a dependency registered only there (FinancialMonteCarlo
 is in General); add it when setting up a fresh environment. Default branch `master`.
 
