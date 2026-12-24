@@ -369,6 +369,10 @@ were set at the same time.
   NIG on DAX with `CosMethod(256)`, a negative eigenvalue and sensitivities off by about 100%.
 - **Consequences:** one level of dual numbers is enough, whatever differentiates the other; two reverse modes on floats keep the constant
   optimum. The error of `ds*` enters squared. Prices bit for bit the same.
+- **Where the slope is rounding (#168, 2026-12-24):** `s*` stays constant (`resolved_step`). 0.11.5 divided by any slope: in `Float32` it could be negative or zero, and
+  the range with dual numbers was then not that of the floats (8 of 5000 random Heston models beyond 1%, up to 1.6 times the width; one Merton `NaN`). Against `Float64`, the gradients of
+  the range in `Float32` are off by more than 10% as rarely as with a constant `s*` (Heston 29 and 31 of 8000, against 29 and 29; 0.11.5: 91), and their median error is 1.4e-5
+  against 1.4e-4 (second derivatives 0.03 against 4). A stricter slope or step gained nothing.
 - **Found by the tests:** close to the bound (NIG at a week, 1.5e-6 relative) `∂²θ t` and the missing term are 4e7 and leave 1e2, so a `t'(s*)` of
   1e-6 times the second derivatives of the Newton step gave an error as large as the result, checked in BigFloat; and a step `sqrt(eps)` for the slope is below the noise
   of Heston's `g` (0.5% on the sensitivities with `CosMethod(256)` on DAX).

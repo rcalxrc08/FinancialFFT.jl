@@ -252,7 +252,9 @@ real_exponent(exponent, s) = FinancialFFT.real(exponent(s + im * 0.0))
 # step, about 1e5 and not those of s*. So h is cbrt(eps) of that distance at most, and s is brought to the root where it is not on it already;
 # one more step follows in bound_at_optimum. Slope and value of g from g on both sides, at a thousandth of the distance: a step cbrt(eps) of it
 # is within the rounding of s at T = 0.005, and sqrt(eps) of s below the noise of Heston's g, about 1e-8. Where s* is an end of its
-# interval and not the root it does not move.
+# interval and not the root it does not move. Nor where the slope is only rounding, in Float32 mostly (resolved_step): the optimum of the search is kept,
+# with the first derivatives of a constant optimum. A negative slope moved the range of a Heston model in Float32 by up to 1.6 times its width, with
+# dual numbers only (#168).
 function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {FT}
     (; s, bound) = optimum
     L = -v_value_mod(log_epss)
@@ -262,13 +264,19 @@ function polished_optimum(optimum::TailOptimum{FT}, exponent, log_epss) where {F
         h = min(complex_step(s, exponent), cbrt(eps(FT)) * distance)
         g_lower, g_upper = chernoff_g(s - distance / 1024, exponent, h), chernoff_g(s + distance / 1024, exponent, h)
         residual = (g_lower + g_upper) / 2 - L
-        abs(residual) <= L / 16 || return optimum.s, h, zero(FT)
         inverse_slope = convert(FT, distance / 512 / (g_upper - g_lower))
+        abs(residual) <= L / 16 && resolved_step(residual, inverse_slope, s, distance, L) || return optimum.s, h, zero(FT)
         abs(residual) <= 1024 * sqrt(eps(FT)) * L && break
         s = convert(FT, @muladd s - residual * inverse_slope)
     end
+    # the step of bound_at_optimum, from g at s itself
+    resolved_step(chernoff_g(s, exponent, h) - L, inverse_slope, s, min(s, bound - s), L) || return optimum.s, h, zero(FT)
     return s, h, inverse_slope
 end
+# Whether the slope of g is resolved and the Newton step short against the distance from the ends of the interval. g increases (κ is convex), with the
+# slope 2L / s at the root for a Gaussian and more next to a pole: a quarter of that is the least accepted. On 4000 random parameters of each model
+# in Float32 the gradients of the range are then off by more than 10% as rarely as with a constant optimum, and in the median 10 to 500 times closer.
+resolved_step(residual, inverse_slope, s, distance, L) = 0 < inverse_slope <= 2 * s / L && 16 * abs(residual) * inverse_slope <= distance
 ChainRulesCore.@non_differentiable polished_optimum(::Any, ::Any, ::Any)
 
 function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
