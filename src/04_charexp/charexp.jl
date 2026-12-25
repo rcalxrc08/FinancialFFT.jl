@@ -113,8 +113,8 @@ end
 # methods above; a process that is not Lévy defines these ones instead. The vectorised exponents above multiply by T
 # inside their broadcast (the default `true` is exact): `.* T` after it made a second complex array per call (#111); the
 # fallback below serves a Lévy process without that argument.
-characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
-characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
+characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
 
 # Formulation of Albrecher et al. ("The little Heston trap"), where the principal branches of sqrt and log are continuous.
 # It is even in γ, and exp(-γ * T) does not overflow.

@@ -353,10 +353,10 @@ were set at the same time.
   at others `widen!` restores the tolerance. The sizes are chosen at the first price, because they need the maturity and the strikes: a dictionary behind
   a lock, a zero-derivative function for every back-end. A `RealTransform` stands for the length in `brfft_mod`, in every
   extension.
-- **Rejected:** `T ψ₁` inside `pricer` (one maturity: nothing to share); a trait on the type hierarchy (Heston and the
-  mixture are `ItoProcess <: LevyProcess` in FinancialMonteCarlo, with an exponent not linear in `T`); one COS range for
+- **Rejected:** `T ψ₁` inside `pricer` (one maturity: nothing to share); one COS range for
   every maturity (as many terms as the longest maturity asks at the shortest's decay).
-- **Status:** active
+- **Status:** active. The models that share their exponent were a list here until FinancialMonteCarlo 0.12.4, where Heston and the mixture are no
+  longer a `LevyProcess` (its #145): now it is that type, as for the exponent at `T`.
 
 ## D-025 (2026-12-23, FinancialCalibrator.jl#88) The optimum of the Chernoff bound moves with the parameters, to first order
 

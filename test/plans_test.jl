@@ -2,6 +2,13 @@
 # methods of this package: the prices and derivatives of pricer, whatever the plan keeps.
 using Enzyme: Enzyme
 
+# A Lévy model of a user, Black-Scholes by its variance: with the supertype, the exponent for a unit of time is all it needs
+struct VarianceProcess{num <: Number} <: FinancialMonteCarlo.LevyProcess{num}
+    v::num
+end
+FinancialFFT.characteristic_exponent_i(imv, model::VarianceProcess) = imv * imv * (model.v / 2)
+FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 * (model.v / 2)
+
 @testset "Plans" begin
     und, zero_rate = Underlying(100.0, 0.01), ZeroRate(0.02)
     Ks, iscall = [80.0, 95.0, 100.0, 120.0], [false, false, true, true]
@@ -24,6 +31,12 @@ using Enzyme: Enzyme
         # payoffs of any maturities
         options = [EuropeanOption(T, 105.0) for T in (0.25, 1.0)]
         @test solve.(plan, options) == pricer.(model, und, zero_rate, method, options)
+    end
+
+    @testset "a model of a user, $(name(method))" for method in (grids..., tolerances_...)
+        model = VarianceProcess(0.04)
+        @test solve(init(method, model, und, zero_rate), surface) == pricer(model, und, zero_rate, method, surface)
+        @test reduce(vcat, pricer(model, und, zero_rate, method, surface)) ≈ reduce(vcat, pricer(BlackScholesProcess(0.2), und, zero_rate, method, surface)) rtol = 1e-9
     end
 
     @testset "another model and another market, $(name(method))" for method in grids
