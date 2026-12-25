@@ -18,6 +18,8 @@ using Enzyme: EnzymeRules
     enzyme_extension = Base.get_extension(FinancialFFT, :FinancialFFTEnzymeCoreExt)
     inactive = [rule_function(m, 2) for m in methods(EnzymeRules.inactive) if m.module === enzyme_extension]
     @test Set(inactive) == Set(setdiff(constants, FinancialFFT.NOT_ENZYME))
+    # Enzyme asks whether a rule applies to the arguments and never calls it: called here, for any number and type of them.
+    @test all(f -> isnothing(EnzymeRules.inactive(f)) && isnothing(EnzymeRules.inactive(f, 1.0, [1.0], "")), setdiff(constants, FinancialFFT.NOT_ENZYME))
     is_primitive(f, mode) = Mooncake.is_primitive(Mooncake.DefaultCtx, mode, Tuple{typeof(f), Float64}, Base.get_world_counter())
     @testset "Mooncake, $mode" for mode in (Mooncake.ForwardMode, Mooncake.ReverseMode)
         @test Set(filter(f -> is_primitive(f, mode), constants)) == Set(setdiff(constants, FinancialFFT.NOT_MOONCAKE))
