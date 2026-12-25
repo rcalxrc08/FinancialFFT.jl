@@ -15,6 +15,7 @@ The suites, how to select them, what CI runs.
 | `black_scholes_test.jl` | every method against FinancialToolbox |
 | `gradients_test.jl` | every back-end against the closed-form Greeks |
 | `enzyme_test.jl` | Enzyme forward and reverse (loads Enzyme itself) |
+| `constants_test.jl` | the list of constants for differentiation against the `@non_differentiable` marks and the rules of Enzyme and Mooncake (#166) |
 | `other_models_test.jl` | Merton, Kou, VG, NIG, Heston against `LewisMethod` |
 | `multiple_options_test.jl` | smiles |
 | `density_test.jl` | densities and their prices |

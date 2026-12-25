@@ -34,27 +34,12 @@ end
 # Complex{<:Dual} here (FinancialCalibrator.jl#41).
 Mooncake.@mooncake_overlay FinancialFFT.sqrt_mod(z::Complex{<:Real}) = sqrt(sqrt(abs2(z))) * cis(angle(z) / 2)
 
-# Mooncake ignores ChainRulesCore.@ignore_derivatives: the quantities that must stay constants go through this hook.
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), IEEEFloat}
-# On an array too: its broadcast of the scalar method is differentiated as the identity on the GPU (#106: the strike
-# offsets of the CosDensityMethod price and the integration grids lost their derivative in S0).
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.ignore_derivatives_mod), AbstractArray{<:IEEEFloat}}
-# The strike sums of the CosDensityMethod price, a constant (#106).
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_density_strike_sums), Any, Any, Any, Any, Any, Any}
-# The optimum of a tail of the Chernoff range and the constants of CosMethod (N, the optima and the tail of its range):
-# primitives, so that Mooncake runs the search on the values instead of differentiating it and dropping the result (#64).
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.chernoff_optimum_constant), Any, Any, Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.polished_optimum), Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.cos_bound_and_terms), Any, Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.log_moneyness_value), Any, Any}
-# The size a plan chose for a payoff, and the FFT of its length (FinancialMonteCarlo.jl#94): a dictionary behind a lock.
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_method), Any, Any, Any, Any, Any, Any}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_transform), Any, Any}
-# The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
-# primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU
-# fails in floor(Int, ·) (#63).
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.lagrange_stencils), AbstractArray, Integer}
-Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.density_stencils), AbstractArray, Integer}
+# Mooncake ignores ChainRulesCore.@ignore_derivatives and the marks of ChainRules: the constants for differentiation of the
+# package are zero-derivative primitives, which it runs on the values instead of tracing them. The list, and what is left
+# out of it here, is in src/01_hooks/constants.jl (#166).
+for f in setdiff(FinancialFFT.CONSTANTS, FinancialFFT.NOT_MOONCAKE)
+    @eval Mooncake.@zero_derivative DefaultCtx Tuple{$(typeof(f)), Vararg}
+end
 
 # The smile series outside SerialMode through its ChainRules rule (#107), in place of Mooncake's derivative of the broadcast.
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.phased_cos_sum), DenseVector{T}, DenseVector{T}, DenseVector{T}, DenseVector{T}} where {T <: IEEEFloat}

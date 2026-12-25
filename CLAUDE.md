@@ -31,7 +31,8 @@ Rules for every change (details in `references/conventions.md` and `references/a
 - Prices keep the float type of the inputs: no Float64 literals, no `pi * N`, no float ranges (Enzyme).
 - Numeric kernels go through the hooks (`sqrt_mod`, `v_value_mod`, `ignore_derivatives_mod`, `adapt_array`, …);
   a decaying `exp` (of `ψ`, `-γT`, a jump term) through `exp_or_zero`, never subnormal (#96);
-  constants for AD in a named function marked `ChainRulesCore.@non_differentiable`, its values through
+  constants for AD in a named function marked `ChainRulesCore.@non_differentiable` and listed in
+  `src/01_hooks/constants.jl` (the rules of Enzyme and Mooncake come from the list, #166), its values through
   `v_value_mod`/`ignore_derivatives_mod`, not a `@ignore_derivatives` block (D-013, #98); a range or grid through
   `ignore_derivatives_mod` (`v_value_mod` is the identity for Mooncake, D-015); the exception is the range of `CosMethod`,
   which keeps its derivatives at constant Chernoff optima (D-016).

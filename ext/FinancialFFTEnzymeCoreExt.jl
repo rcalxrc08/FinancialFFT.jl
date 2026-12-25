@@ -7,52 +7,12 @@ using EnzymeCore
 using EnzymeCore: EnzymeRules, Annotation, Const, Active, Duplicated, BatchDuplicated
 using Base: IEEEFloat
 
-# Enzyme, like ReverseDiff and Mooncake, ignores ChainRulesCore.@ignore_derivatives. The quantities that the package keeps
-# constant for differentiation come from these functions, which are inactive: the hooks that strip derivatives, the search
-# of the Chernoff truncation range (whose value at the optimum is differentiated, the optimum itself is a constant), the
-# exponential moment bounds, the parameters of the Carr-Madan methods chosen from a tolerance, their damping and weights.
-EnzymeRules.inactive(::typeof(FinancialFFT.v_value_mod), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.ignore_derivatives_mod), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_and_bound), args...) = nothing
-# The truncation range of the densities as a whole (CosMethod differentiates its range, #64): on Julia 1.11 Enzyme inlines the hooks
-# broadcast over the tuple of its ends and differentiates them, which moves the grid of FFTDensityInverter and gives
-# wrong scores without an error.
-EnzymeRules.inactive(::typeof(FinancialFFT.compute_chernorff_limits), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.exponential_moment_bound), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.fft_grid), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.quadrature_grid), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.chernoff_optimum_constant), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.polished_optimum), args...) = nothing
-# CosMethod: N and the optima of its range; the range itself, the frequencies and the payoff coefficients are active (#64)
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_bound_and_terms), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_damping), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.carr_madan_weights), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.density_integration_grid), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.fft_density_nodes), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.inside_range), args...) = nothing
-# The constants of the pricers in functions of their own (#98, D-013): inactive, so that Enzyme neither differentiates
-# them nor keeps shadows for the grids, nodes and payoff coefficients they return.
-EnzymeRules.inactive(::typeof(FinancialFFT.lewis_nodes), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.lewis_float_type), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.fft_nodes), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.fft_float_type), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.plan_float_type), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.planned_method), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.planned_transform), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_term_indices), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_first_term_flags), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_series_weights), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.constant_integration_grid), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_strike_sums), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.log_moneyness_value), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.clenshaw_last_index), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencil), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.lagrange_stencils), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.density_stencils), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.float_type), args...) = nothing
-EnzymeRules.inactive(::typeof(FinancialFFT.to_float_type), args...) = nothing
+# Enzyme, like ReverseDiff and Mooncake, ignores ChainRulesCore.@ignore_derivatives and the marks of ChainRules: the
+# constants for differentiation of the package are inactive, so that Enzyme neither differentiates them nor keeps shadows
+# for the arrays they return. The list, and what is left out of it here, is in src/01_hooks/constants.jl (#166).
+for f in setdiff(FinancialFFT.CONSTANTS, FinancialFFT.NOT_ENZYME)
+    @eval EnzymeRules.inactive(::$(typeof(f)), args...) = nothing
+end
 
 # exp_mod(z) = exp(Re z) cos(Im z), the integrand of the Lewis options, with one exp and one sincos per node for the value
 # and the derivatives, as ForwardDiff computes them: Enzyme's own rules call exp, cos and sin separately. The derivative
