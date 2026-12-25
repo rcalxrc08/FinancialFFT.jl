@@ -18,7 +18,7 @@ _How to run, test, benchmark, document and release._ (Layer 3 reference.)
 julia --project=. -e 'using Pkg; Pkg.test()'
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["extrema_computation", "multiple_options"])'  # selected suites
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["gpu"])'  # GPU suite, needs a CUDA GPU (not in SUITES, not run by CI)
-gh workflow run Benchmark.yml --ref <branch> -f base=v0.11.6     # the suite against any version (benchmark/CONTEXT.md)
+gh workflow run Benchmark.yml --ref <branch> -f base=v0.11.7     # the suite against any version (benchmark/CONTEXT.md)
 julia --project=docs docs/make.jl
 julia -e 'using JuliaFormatter; format(".")'   # .JuliaFormatter.toml (margin=1200)
 ```

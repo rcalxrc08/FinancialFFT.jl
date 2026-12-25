@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.11.7 (2026-12-25)
 
 - A new Lévy model says so with its supertype, `FinancialMonteCarlo.LevyProcess` (FinancialMonteCarlo.jl#145): its exponent for a unit of time is then
   multiplied by the maturity, and a pricing plan shares it among the maturities, which only the five built-in models had. A model with another supertype and
