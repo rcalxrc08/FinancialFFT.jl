@@ -1,5 +1,11 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- A new Lévy model says so with its supertype, `FinancialMonteCarlo.LevyProcess` (FinancialMonteCarlo.jl#145): its exponent for a unit of time is then
+  multiplied by the maturity, and a pricing plan shares it among the maturities, which only the five built-in models had. A model with another supertype and
+  no exponent at a maturity `T` is now a `MethodError`; it was priced as a Lévy process. Needs FinancialMonteCarlo 0.12.4.
+
 ## 0.11.6 (2026-12-24)
 
 - `CosMethod` in `Float32` with dual numbers: 0.11.5 could give a wrong range, or `NaN`, where the slope that moves the optimum of its bound is only rounding

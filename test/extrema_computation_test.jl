@@ -218,7 +218,8 @@ end
         duals = ntuple(j -> ForwardDiff.Dual(parameters[j], ntuple(k -> Float32(j == k), 6)), 6)
         @testset "$method" for method in (CosMethod(1.0f-3), CosMethod(1024))
             prices = pricer(HestonProcess(parameters...), und, ZeroRate(0.0f0), method, smile)
-            @test ForwardDiff.value.(pricer(HestonProcess(duals...), und, ZeroRate(0.0f0), method, smile)) ≈ prices atol = 1.0f-4 * und.S0 norm = x -> maximum(abs, x)
+            # not ≈ with norm: Julia 1.13.4 measures the difference with the Euclidean norm whatever the keyword (JuliaLang/LinearAlgebra.jl#1675)
+            @test maximum(abs, ForwardDiff.value.(pricer(HestonProcess(duals...), und, ZeroRate(0.0f0), method, smile)) - prices) <= 1.0f-4 * und.S0
         end
     end
 end

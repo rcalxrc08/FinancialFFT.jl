@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-24
 
 ## Current focus
 
+FinancialMonteCarlo.jl#145 (unreleased): the Lévy models are the subtypes of `LevyProcess` of FinancialMonteCarlo 0.12.4, the list `linear_in_maturity` is
+gone. Older versions of FinancialMonteCarlo have Heston under `LevyProcess`: never lower the compat below 0.12.4.
+
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-026): a comment on every pull request compares the suite with master, the same workflow in every
 package of the author.
 

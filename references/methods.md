@@ -122,7 +122,7 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 
 - **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): `FixedGrid` keeps
   the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
-  models with an exponent linear in the maturity (`linear_in_maturity`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
+  models with an exponent linear in the maturity (`FinancialMonteCarlo.LevyProcess`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
   Each maturity costs `T ψ₁` instead of logs and exponentials. Heston and the mixture evaluate their exponent at every
   maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
 - **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
