@@ -61,7 +61,7 @@ so their last bit moves with `N`, the CPU and the Julia version:
 - `LewisMethod` and `CosMethod` are the most accurate. Every method is differentiable with every back-end, Zygote included, see [Automatic differentiation](@ref).
 - `CosMethod` has no range parameter: its range comes from the tails of the model (see [Truncation range](#Truncation-range)). Each strike of a smile has the range it would have alone, of the same width for all of them, and they still share the characteristic function and the coefficients of the series ([One range per strike](@ref)): a smile needs no more terms than one of its options, and gives the same prices. It expands the put and recovers the call by parity, so calls stay accurate on models with a heavy right tail. On the CPU each strike sums the series with a Clenshaw recurrence ([Summing the series of a smile](@ref)), at the cost of one `sincos` instead of one `cos` per term: in Black Scholes with `N = 2^12`, a smile of 100 strikes costs about 3.5 times a single option, rather than about 18. On the GPU the series stays one broadcast over terms and strikes.
 - `LewisMethod` evaluates the characteristic function on the nodes in `[0, A]` only, since the integrand is even. It prices the strikes of a smile from one set of these evaluations: on the CPU each strike sums the quadrature with a Clenshaw recurrence (in Reinsch's form, which stays accurate at the money), at the cost of one `sincos` per strike instead of an `exp` and a `cos` per node, about 6 times faster for smiles of 100-500 strikes with `N = 20000`.
-- `CarrMadanLewisMethod` and `CarrMadanMethod` run one FFT for all strikes, so their cost does not grow with the number of strikes; prices between the nodes of the strike grid come from Lagrange polynomials on six nodes, of order `h⁶` in the step `h = 2π / A` of the grid, which is what limits their accuracy. The interpolant is continuous but its derivatives in the strike jump at the nodes, by about 1e-8 for `CarrMadanLewisMethod(600, 16)`.
+- `CarrMadanLewisMethod` and `CarrMadanMethod` run one FFT for all strikes, so their cost does not grow with the number of strikes; prices between the nodes of the strike grid come from Lagrange polynomials on six nodes, of order `h⁶` in the step `h = π / A` of the grid, which is what limits their accuracy. The interpolant is continuous but its derivatives in the strike jump at the nodes, by about 1e-8 for `CarrMadanLewisMethod(600, 16)`.
 - `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the exponential moments of the model (see [Moments and the wings of the smile](@ref)). Both Carr-Madan methods can choose `A` and `Npow` from a price tolerance, `LewisMethod` its `A` and `N`, and `CosMethod` its `N`, see [below](#Parameters-from-a-tolerance).
 - `CosDensityMethod` and `FFTDensityInverter` price with their [`density`](@ref), the cosine expansion and the FFT inversion: they need no range parameter, and the strikes of a smile share the density, so a smile costs one density and one Simpson's rule per strike. Their error is the one of Simpson's rule on `M` intervals (about `1e-9` with the default `M = 2^10`), and they are slower than `CosMethod`, which integrates the payoff exactly against the cosine expansion: their purpose is to price with the densities that other estimators use.
 
@@ -185,6 +185,9 @@ exponent, a few microseconds, against about 110 for a bisection. The tolerance o
 
 ## Parameters from a tolerance
 
+How each method reads a tolerance, in words and with examples. The bounds, their proofs and what is only an estimate are in
+[Error control](error_control.md).
+
 ### LewisMethod
 
 `LewisMethod(ε)` chooses the half-width `A` and the number of nodes `N` at pricing time, for the model, the maturity and
@@ -272,8 +275,8 @@ to three times the terms at short maturities, where that spread is many standard
 A price accurate to `ε` does not have a gradient accurate to `ε`. Differentiating the term `k` of the series brings down a
 factor of about its frequency `u_k`, so the terms beyond `N`, small in the price, weigh more in its derivatives: on the
 models of the package, at maturities from 0.01 to 5 years, the relative derivatives `θ ∂V/∂θ` of `CosMethod(ε)` err by
-0.3 to 55 times `ε`. The range is not the reason: it follows the parameters (its derivatives are part of those of the
-price), and its tails add less than `ε / 100`.
+0.3 to 55 times `ε`. The range is not the main reason: it follows the parameters (its derivatives are part of those of the
+price), and its tails add at most about `7 ε`.
 
 With `gradient_tolerance`, `N` covers the first derivatives too. A term is weighted by `u + 2 |ψ(u)|`, where `ψ` is the
 characteristic exponent: `u` is the derivative of the phase (the spot, the ends of the range), `2 |ψ|` the size of the
@@ -308,7 +311,7 @@ of the payoff (an option or a smile), so that the error of the prices is below `
 FFT methods:
 
 - **Interpolation and truncation:** the FFT samples the integral up to the frequency `A` on a strike grid of step
-  `2π / A`, and the six-point Lagrange interpolation errs on a frequency `v` by at most `L₆ (2π v / A)⁶`. Weighting the
+  `π / A`, and the six-point Lagrange interpolation errs on a frequency `v` by at most `L₆ (π v / A)⁶`. Weighting the
   modulus of the integrand with this error (with a cap, and with 1 beyond `A`) gives a bound decreasing in `A`, solved for `A`.
 - **Aliasing:** the result is periodic in the log-strike, with period `2b`, twice the half-width `b = π 2^Npow / A` of
   the strike grid: the trapezoidal rule adds copies of the damped price at `±2b`, so `2b` must reach the distance at which

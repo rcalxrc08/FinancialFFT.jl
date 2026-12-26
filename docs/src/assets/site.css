@@ -444,6 +444,11 @@ html:root .content table th {
   color: var(--muted);
 }
 
+/* capitals would change the symbols: ε is not E */
+html:root .content table th .katex {
+  text-transform: none;
+}
+
 html:root .content table td[style*="right"] {
   font-family: var(--mono);
   font-size: .88rem;

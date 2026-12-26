@@ -61,11 +61,13 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 
 ## Parameters from a tolerance (`fft_parameters.jl`, #41, suite `fft_parameters`)
 
+The derivations are in `docs/src/error_control.md`: keep it in step.
+
 - `CarrMadanMethod(ε; α, Npow_max)` and `CarrMadanLewisMethod(ε; Npow_max)` choose `A`, `Npow` at pricing time: the
   pricers call `fft_grid(method.grid, method, process, zero_rate, payoff)`, inside `@ignore_derivatives`, with `A_min`,
   `b_min` through `ignore_derivatives_mod` (ReverseDiff would track the Chernoff bound, Mooncake would differentiate
   `A`): the parameters are constants on every back-end (tested).
-- Interpolation and truncation: `scale/π ∫ |ψ(v)| w(2πv/A) dv` with `w = min(L₆ θ⁶, 1 + Λ₆)` below `A` and 1 above (L₆,
+- Interpolation and truncation: `scale/π ∫ |ψ(v)| w(πv/A) dv` with `w = min(L₆ θ⁶, 1 + Λ₆)` below `A` and 1 above (L₆,
   Λ₆ of the six-point stencil at t = 1/2), trapezoid in log v (PatternVectors weights 1, 2, …, 2, 1 times `du / 2`,
   #95: no grid of the `fft_parameters` suite moved), `≤ ε/2`, bisection for `A_min`; measured it binds the
   error, not the truncation, which this weight bounds too.
