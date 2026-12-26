@@ -20,6 +20,8 @@ _The suites, the case tables, known failures._ (Layer 3 reference.)
   against `Dictionaries.DictionaryStyle`, is explained in `aqua_test.jl`); `types` also checks with `@inferred` that
   every pricer and density is type stable, and that prices keep the float type (BigFloat through FFTA).
 - `fft_parameters` checks the tolerance-chosen grids and that the parameters are constants on every back-end.
+- `constants` compares the list of constants for differentiation with the `@non_differentiable` marks and the rules of the
+  extensions (#166): a function marked and not listed fails there.
 - `plans` checks that a plan gives exactly the prices of `pricer` (`==`) for every method, model and payoff, and the
   same derivatives on every back-end (relative 1e-9), Enzyme without runtime activity (D-024).
 - Coverage (#78): `density_test.jl` reaches the broadcast kernel of `CosDensity` on the CPU (a range, a view, a

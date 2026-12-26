@@ -393,6 +393,24 @@ were set at the same time.
 - **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
 - **Status:** active
 
+## D-027 (2026-12-25, #166) One list of the constants for differentiation
+
+- **Decision:** `CONSTANTS` in `src/01_hooks/constants.jl` (included last) names every function whose result is a constant for differentiation. The
+  extensions of Enzyme and Mooncake define their rules in a loop over it. What a back-end leaves out is in `NOT_CHAINRULES`, `NOT_ENZYME` and `NOT_MOONCAKE`,
+  with the reason. The `@non_differentiable` of ChainRules stays next to each function (D-013), and the suite `constants` compares the marks, the list and the
+  rules.
+- **Why:** three lists by hand (41, 36 and 10 functions, 9 in all three), and nothing said which differences were meant. A missing entry can give a wrong
+  derivative without an error, or cost time without one: `fft_grid` and `quadrature_grid` were not constants for Mooncake, which differentiated the
+  choice of the grid and dropped the result.
+- **Mooncake for any arguments:** its rules were one per signature, now `Tuple{typeof(f), Vararg}` for every constant but `v_value_mod`. Heston and Variance Gamma,
+  every method, smile and option, both modes: the errors against ForwardDiff are the same. Gradient of a Heston smile of 11 strikes (Julia 1.13, Mooncake
+  0.5.81, alternating fresh processes): `CarrMadanMethod(1e-4)` 6.0-7.0 → 1.0 ms, `CarrMadanLewisMethod(1e-4)` 6.4-7.0 → 0.9 ms, `LewisMethod(1e-6)`
+  0.39-0.41 → 0.26 ms, the others unchanged within noise; `CarrMadanMethod(1e-4)` compiles in less than half the time.
+- **Consequences:** a new constant is a mark and a name in the list; without the name the suite fails. Enzyme gets one rule more, `cos_fixed_method`.
+- **Alternatives:** the marks of ChainRules from the list too (`f(::Any...)`): they would be away from the functions, where they say why; the
+  exceptions in the extensions, away from the list.
+- **Status:** active; completes D-013. A macro shared with the other packages (point 3 of the issue) would go to FinancialMonteCarlo.
+
 ## D-029 (2026-12-26, #99) A control variate on top of any method, two prices on the same nodes
 
 - **Decision:** `ControlVariate(method; reference)` prices the model and the reference with `method` on the same nodes and adds the difference to the
@@ -405,4 +423,4 @@ were set at the same time.
 - **Rejected:** a wrapped model whose exponent is `log(φ - φ_ref)` (no derivative where the two are equal, and the constant terms of each method to undo); kernels that sum
   `φ - φ_ref` in one pass (up to 40% faster, code in every method); choosing the nodes by comparison with a fine grid (fewer still, from `ψ` alone, but far off at strikes in between);
   finding the moments from `ψ` on circles (`state/2026-12-26-fewer-terms.md`: works, 110 μs a side).
-- **Status:** active. D-027 and D-028 are left to the open work of #172.
+- **Status:** active. D-028 is left to the open work of #172.

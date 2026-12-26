@@ -7,10 +7,12 @@ the index an agent reads first._ Updated: 2026-12-26
 
 Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of
 the time value. Implemented as `ControlVariate(method)` (D-029): about a third of the terms of `CosMethod(ε)`, on any method, from `exponential_moment_bound`.
-Next: the GPU suite (not run on it), a release, FinancialCalibrator with it. COS alone could halve its terms with a tighter range (#174).
+Next: the GPU suite (not run on it), a release, FinancialCalibrator with it. A shorter range for `CosMethod(ε)` alone is #174, in a pull request of its own.
 
 #151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
 the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
+#166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
+`CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.
 
 0.11.7 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #170): the Lévy models are the subtypes of `LevyProcess` of FinancialMonteCarlo 0.12.4, the list `linear_in_maturity` is
 gone. Older versions of FinancialMonteCarlo have Heston under `LevyProcess`: never lower the compat below 0.12.4.

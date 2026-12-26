@@ -16,6 +16,7 @@ The suites, how to select them, what CI runs.
 | `black_scholes_test.jl` | every method against FinancialToolbox |
 | `gradients_test.jl` | every back-end against the closed-form Greeks |
 | `enzyme_test.jl` | Enzyme forward and reverse (loads Enzyme itself) |
+| `constants_test.jl` | the list of constants for differentiation against the `@non_differentiable` marks and the rules of Enzyme and Mooncake (#166) |
 | `other_models_test.jl` | Merton, Kou, VG, NIG, Heston against `LewisMethod` |
 | `multiple_options_test.jl` | smiles |
 | `density_test.jl` | densities and their prices |
@@ -33,8 +34,8 @@ The suites, how to select them, what CI runs.
   when fixed).
 - Select suites with `test_args` in the fast loop; the full suite takes ~50 minutes locally.
 - Coverage through the public API only (#140): tests reach code through `pricer`, `density`, `density_values` and
-  `f(y)`, not by calling internals, so that uncovered code shows dead code. Uncovered but live: the Enzyme `inactive`
-  declarations and code folded at compile time, GPU-only methods, and rules Mooncake compiles into its own closures.
+  `f(y)`, not by calling internals, so that uncovered code shows dead code. Exception: the suite `constants` calls the Enzyme
+  `inactive` rules, which Enzyme only looks up (#166). Uncovered but live: code folded at compile time, GPU-only methods, and rules Mooncake compiles into its own closures.
 
 ## Outputs
 
