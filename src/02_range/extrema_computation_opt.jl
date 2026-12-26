@@ -222,6 +222,65 @@ function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
 end
 ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
+# The optimum of a tail at some parameters, kept by a pricing plan as the start of the search at others (D-028): with
+# r(u) = log(g / L) in the coordinate u of Brent's method, |r| there and r'(u), NaN for an optimum that is an end of its interval and not a root.
+struct KeptOptimum{FT}
+    s::FT
+    bound::FT
+    residual::FT
+    slope::FT
+end
+log_ratio_g(s, exponent, L) = log(max(chernoff_g(s, exponent), eps(L)) / L)
+function kept_optimum(::Type{FT}, mul, optimum, Model, T, log_epss) where {FT}
+    s, bound = convert(FT, optimum.s), convert(FT, optimum.bound)
+    exponent, L = TailExponent(Model, v_value_mod(T), mul), convert(FT, -v_value_mod(log_epss))
+    residual = convert(FT, abs(log_ratio_g(s, exponent, L)))
+    # a root found by the search: r is of the order of its tolerance
+    residual <= 16 * sqrt(eps(FT)) || return KeptOptimum(s, bound, residual, convert(FT, NaN))
+    return KeptOptimum(s, bound, residual, isfinite(bound) ? search_slope(BoundedCoordinate(bound), s, exponent, L) : search_slope(UnboundedCoordinate(), s, exponent, L))
+end
+function search_slope(c, s::FT, exponent, L) where {FT}
+    u, h = to_u(c, s), cbrt(eps(FT))
+    return convert(FT, (log_ratio_g(to_s(c, u + h), exponent, L) - log_ratio_g(to_s(c, u - h), exponent, L)) / (2 * h))
+end
+# The optimum from a kept one, in 2-4 evaluations of the exponent instead of 7: a Newton step with the kept slope, then secant
+# steps; the search of chernoff_optimum_and_bound where they do not converge. At the parameters of the kept optimum it is that one, bit for bit.
+function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul, kept::KeptOptimum)
+    exponent, log_tail = TailExponent(Model, v_value_mod(T), mul), v_value_mod(log_epss)
+    FT = typeof(s_min)
+    B = convert(FT, exponential_moment_bound(exponent))
+    s = isfinite(B) ? secant_root(BoundedCoordinate(B), BoundedCoordinate(convert(FT, kept.bound)), exponent, -log_tail, kept, toll, B) : secant_root(UnboundedCoordinate(), UnboundedCoordinate(), exponent, -log_tail, kept, toll, B)
+    # nor below the lower end of the search, which keeps that end where the root is below it (long maturities, large volatilities)
+    s >= min(s_min, B * (1 - sqrt(eps(FT))) / 2) || return chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
+    return TailOptimum(promote(ignore_derivatives_mod(s), ignore_derivatives_mod(B))...)
+end
+ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
+# The root, or NaN. A secant step errs by about the product of the last two (an eighth of toll for the models where g grows
+# like exp(s²)), and an error toll in u moves the end of the range by its rounding.
+function secant_root(c, c_kept, exponent, L, kept, toll, B::FT) where {FT}
+    failed = convert(FT, NaN)
+    (isfinite(B) == isfinite(kept.bound) && !isnan(kept.slope)) || return failed
+    s = B == kept.bound ? convert(FT, kept.s) : to_s(c, to_u(c_kept, convert(FT, kept.s)))
+    r = log_ratio_g(s, exponent, L)
+    # the parameters of the kept optimum, or as good a root at others
+    abs(r) <= max(convert(FT, kept.residual), toll) && return s
+    # never at the bound, as in chernoff_optimum_and_bound
+    u, u_max = to_u(c, s), isfinite(B) ? to_u(c, B * (1 - sqrt(eps(FT)))) : B
+    step = -r / convert(FT, kept.slope)
+    for _ = 1:6
+        abs(step) < 1 || return failed
+        u_new = u + step
+        u_new < u_max || return failed
+        r_new = log_ratio_g(to_s(c, u_new), exponent, L)
+        abs(r_new) < abs(r) || return failed
+        abs(r_new) <= toll && return convert(FT, to_s(c, u_new))
+        new_step = -r_new * (u_new - u) / (r_new - r)
+        8 * abs(new_step * step) <= toll && u_new + new_step < u_max && return convert(FT, to_s(c, u_new + new_step))
+        u, r, step = u_new, r_new, new_step
+    end
+    return failed
+end
+
 # The end of the range on the side mul at the optimum s_opt of its tail, in the number type of the model: t at the s
 # found, not κ'(s), which equals t(s*) at the optimum only and is not a bound elsewhere. mul = 1 is the upper tail: the
 # bound on E[exp(s X)] limits how far X goes above driftT.

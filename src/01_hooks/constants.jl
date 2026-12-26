@@ -41,6 +41,9 @@ const CONSTANTS = (
     quadrature_grid,
     lewis_nodes,
     lewis_float_type,
+    # the arguments of the exponent at the nodes of a plan
+    lewis_arguments,
+    carr_madan_arguments,
     cos_bound_and_terms,
     cos_fixed_method,
     cos_term_indices,

@@ -123,10 +123,12 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 - **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): `FixedGrid` keeps
   the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
   models with an exponent linear in the maturity (`FinancialMonteCarlo.LevyProcess`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
-  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston and the mixture evaluate their exponent at every
+  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston keeps the part of its exponent without the maturity
+  (`HestonGridValues`, D-028, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
   maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
 - **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
+  For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-028, `range.md`).
   `widen!` checks them at the parameters of the plan and grows those that miss the tolerance (`covers`, `grid_union`; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
@@ -147,6 +149,27 @@ Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model
 | gradient | 6970 → 6427 | 393 → 180 | 412 → 195 | 204 → 80 | 987 → 390 |
 | `CarrMadanMethod(1e-4)`, price | 5272 → 1514 | 3762 → 235 | 3195 → 241 | 2843 → 151 | 4776 → 538 |
 | `LewisMethod(1e-6)`, price | 14311 → 14517 | 246 → 152 | 274 → 186 | 156 → 107 | 650 → 444 |
+
+With D-028, the same surface at parameters 5% away from those of `init`, 0.11.7 → after, minima of three alternated fresh processes each (2026-12-25, cloud
+container, Julia 1.13.5, one thread, μs). "DAX" is `HestonProcess(3.36, 0.442, 0, 15.66, -0.512, 0.0746)`, "mild" `HestonProcess(0.3, 0.2, 0, 1.5, -0.7, 0.04)`,
+where `exp(-γT)` decays at higher frequencies. `pricer` in the Lévy models, which the change does not touch, moved by 2% at most.
+
+| Plan, nine maturities | price | gradient (ForwardDiff) |
+|:--|--:|--:|
+| `LewisMethod(400, 8001)`, Heston DAX | 4245 → 1752 | 15720 → 8713 |
+| mild | 4364 → 2730 | 16003 → 13001 |
+| `CarrMadanMethod(400, 12)`, Heston DAX | 4468 → 1749 | 18407 → 10912 |
+| mild | 4538 → 2728 | 20200 → 14472 |
+| `CarrMadanLewisMethod(400, 12)`, Heston DAX | 4216 → 1528 | 17834 → 10441 |
+| mild | 4202 → 2482 | 17600 → 12552 |
+| `CosMethod(1e-6)`, Variance Gamma | 36.7 → 27.9 | 93 → 73 |
+| NIG | 30.9 → 20.5 | 96 → 81 |
+| Merton | 26.5 → 19.4 | 88 → 83 |
+| Kou | 112 → 106 | 452 → 425 |
+| Heston DAX | 190 → 163 | 676 → 595 |
+
+A plan for one smile costs as much as before or less. The gradient of the first row in the other back-ends, minima of two alternated processes, ms: Zygote 28.3 → 14.7,
+Mooncake 30.7 → 17.4, Enzyme reverse 14.9 → 9.6 and forward 9.4 → 5.9.
 
 ## Lewis (`lewis.jl`)
 
