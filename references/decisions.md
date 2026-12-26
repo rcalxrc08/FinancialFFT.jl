@@ -308,7 +308,7 @@ were set at the same time.
   where `Σ u |φ(u)| / u²` converges too slowly though the price does); a bound of `B` in `src` with no caller.
 - **Consequences:** an estimate, not a certificate: the weight is the size of `θ ∂ψ/∂θ`, not a bound for every model, and the
   series tail is a quadrature. A certified bound is #151.
-- **Status:** active; supersedes the tail floor of D-016.
+- **Status:** active; supersedes the tail floor of D-016. Its tail `ε / (4P)` is superseded by D-030.
 
 ## D-023 (2026-12-22, #155) `CosMethod` smiles: one range per strike, of one width
 
@@ -441,3 +441,21 @@ were set at the same time.
   `φ - φ_ref` in one pass (up to 40% faster, code in every method); choosing the nodes by comparison with a fine grid (fewer still, from `ψ` alone, but far off at strikes in between);
   finding the moments from `ψ` on circles (`state/2026-12-26-fewer-terms.md`: works, 110 μs a side).
 - **Status:** active.
+
+## D-030 (2026-12-26, #174) `CosMethod(ε)`: the range from the cost of the mirrored paths
+
+- **Decision:** each end of the range of `CosMethod(ε)` is where a Chernoff bound of the error of the periodic extension is `ε / 4`, with the payoff inside the bound,
+  instead of the strike for every path outside. The end is kept as a tail probability, one a side (`CosMethod(N; tail = (lower, upper))`), so the range stays a Chernoff bound with
+  its derivatives (D-016, D-025). With a gradient tolerance `ε_g` the range uses `ε_g / 2L`, `L = log(4P / ε_g)`.
+- **Why:** the series mirrors a path outside back into the range. On the right the put and its mirror are both 0 up to `2b - log(K / S0)`; on the left they differ by
+  `2 S0 e^a sinh(t)`. Terms, medians of 400 random cases a family (nine of six models, T from 0.02 to 5, ε from 1e-7 to 1e-2): 15-35% fewer for vanillas, 0-25% for
+  binaries. No price above 0.31 ε in about 6400 cases.
+- **Derivatives** (S0, r, d, T, 9-40 cases a family): without a gradient tolerance as before, medians 0.4-4.7 ε against 0.4-4.8. The range alone, below 0.05 ε before for vanillas, now
+  leaves up to 7 ε, which `gradient_tolerance` has to cover: with `ε_g = ε` at most 0.29 ε, where the reference has converged. This replaces the tail of D-022, not its series.
+- **Cost:** two more searches, 2-7 μs. One price of a smile of 8 strikes is 5-20% slower on most models, a price that reuses the choice up to 20% faster: the gain is in the plans, the fixed forms
+  and many strikes.
+- **Rejected:** the same rule on the characteristic function of the model minus Black–Scholes (a control variate, #99): the tails and the last terms are those of the model, no fewer terms;
+  a Fourier series on the same range (4-30% fewer terms in hindsight, a second expansion to maintain).
+- **Consequences:** the range of a binary smile depends on its smallest strike too, so its `N` is no longer that of its last option (D-023); that of a vanilla smile still is.
+- **Limits:** fewer than 3.5 finite negative moments (heavy lower tails) keep the cost of the strike on that side. A model without `exponential_moment_bound` is trusted, as before.
+- **Status:** active; supersedes the tail `ε / 4P` of D-022.

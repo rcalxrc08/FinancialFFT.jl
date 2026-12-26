@@ -216,7 +216,7 @@ FinancialFFT.quadrature_grid(lewis.grid, lewis, model, und, zero_rate, smile), m
 
 ### CosMethod
 
-`CosMethod(ε)` chooses the number of terms `N` and the tail probability of the [truncation range](#Truncation-range), so
+`CosMethod(ε)` chooses the number of terms `N` and the tail probabilities of the [truncation range](#Truncation-range), so
 that the error of the prices is below `ε`. It has two errors, both set by the characteristic function `φ`:
 
 - **Series truncation, `N`:** the term `k` of the cosine series is `|φ(u_k)|`, at the frequency `u_k = k π / (b - a)`,
@@ -226,9 +226,15 @@ that the error of the prices is below `ε`. It has two errors, both set by the c
   rare up jumps the range grows to about `L / λ₊`, and a fixed `N` that was accurate at the start of a calibration is not
   at its end.
 - **Range:** the coefficients are computed with `φ`, the transform of the whole density, so the mass outside `[a, b]`
-  enters every term. The series then prices exactly a periodic extension of the put, which stays between `0` and the
-  discounted strike, as the put does: the error of the range is at most the discounted strike times the probability
-  outside `[a, b]`, for any model. Each tail gets `ε / 4` of that.
+  enters every term. The series then prices exactly a periodic extension of the put, which mirrors a path outside back into
+  the range. Such a path costs the difference of the two payoffs, not the strike:
+    - above the range nothing is lost until the mirror image reaches the strike, at `2b - log(K / S_0)`: `b` only has to be halfway between the
+      highest strike and the end of the tail. Beyond, the cost grows from zero;
+    - below the range, a path at `a - t` is priced as one at `a + t`, which costs at most ``2 S_0 e^a \sinh t``: little, since `S_0 e^a` is
+      already a low price. For a binary the lower end is as the upper one.
+
+  Markov's inequality on these costs, as for the [truncation range](#Truncation-range), gives the ends where they are `ε / 4` each, for any model.
+  That takes 15-35% fewer terms than a range outside which every path costs the strike.
 
 On the same smiles:
 
@@ -346,7 +352,7 @@ The tolerance is that of the prices. Their derivatives err more, as with the oth
 
 Fewer evaluations are not always a faster price. Choosing the nodes costs several prices, so a one-off price is usually slower than with `CosMethod(ε)`: 1.3 to 2.3
 times for Heston, Merton and Variance Gamma. It is about even, or a little faster, only where COS needs hundreds of terms (Kou at a maturity of 0.1).
-A [plan](#Many-prices-of-one-model) chooses them once, for each maturity. With it the control variate can be faster than `CosMethod(ε)` for the models whose COS needs many terms, such as Heston, and stays slower where COS needs about 20 (Merton, Variance Gamma).
+A [plan](#Many-prices-of-one-model) chooses them once, for each maturity. With it the control variate can be faster than `CosMethod(ε)` for the models whose COS needs many terms, such as Heston, or Variance Gamma at short maturities, and stays slower where COS needs about 20 (Merton, Variance Gamma at long maturities).
 
 The parameters of all these methods are constants for differentiation. Choosing them costs about one price, at every
 price: when the same strikes are priced many times (a calibration), a [plan](#Many-prices-of-one-model) chooses them once. The bounds do not cover the rounding: `ε` must stay above the floating-point floor of the
