@@ -214,9 +214,10 @@ function cos_range(model, T, drift, log_tail, optima)
     return chernoff_extremum(model, T, log_tail[1], optima[1], -1, driftT), chernoff_extremum(model, T, log_tail[2], optima[2], 1, driftT)
 end
 # The log of the tail probability of each side of the fixed form: that of compute_chernorff_limits by default, or the ones given.
-cos_log_tail(::Nothing, FT) = cos_log_tail(scaled_tolerance(FT, 1e-14), FT)
-cos_log_tail(tail::Real, FT) = cos_log_tail((tail, tail), FT)
-cos_log_tail(tail::Tuple, FT) = map(t -> log(to_float_type(FT, t)), tail)
+# ::Type{FT}: a type that a closure captures as a value is not inferred on Julia 1.10.
+cos_log_tail(::Nothing, ::Type{FT}) where {FT} = cos_log_tail(scaled_tolerance(FT, 1e-14), FT)
+cos_log_tail(tail::Real, ::Type{FT}) where {FT} = cos_log_tail((tail, tail), FT)
+cos_log_tail(tail::Tuple, ::Type{FT}) where {FT} = map(t -> log(to_float_type(FT, t)), tail)
 
 # Envelope of the cosine coefficients of the put of a strike whose range pays on [a, h] = [h_j - l_j, h_j], per unit of
 # strike (k >= 1, the factor 2 included), at the frequency u:
