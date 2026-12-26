@@ -6,6 +6,9 @@
   form is added back. `ControlVariate(LewisMethod(ε))` needs 0.3-0.5 of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
   2-16 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
   `LewisMethod(ε)` keeps the step that is safe for every model. Nothing changes for the other methods. New dependency: FinancialClosedForms.jl.
+
+## 0.11.8 (2026-12-26)
+
 - Pricing plans of Heston on a given grid (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the part of its exponent that
   does not depend on the maturity is computed once. Nine maturities are priced 1.6-2.8x faster, their ForwardDiff gradients 1.2-1.8x, and 1.5-1.9x
   with Zygote, Mooncake and Enzyme (Lewis, one set of parameters). `pricer` is up to 1.2x faster too: `exp(-γT)` is not computed where it is below rounding. Heston prices change by rounding only.
@@ -15,6 +18,7 @@
   about 1.5x (Heston, a smile of 11 strikes; #166). Mooncake differentiated the choice of the grid and dropped the result. Same derivatives.
 - The constants for differentiation are one list, from which the rules for Enzyme and Mooncake are defined (#166). `FinancialFFT.cos_fixed_method` is now a
   constant for them too, as it was for Zygote.
+- FinancialMonteCarlo 0.13 is required. A Lévy model of your own is a `<: FinancialMonteCarlo.LevyProcess`, without the number type in braces.
 
 ## 0.11.7 (2026-12-25)
 

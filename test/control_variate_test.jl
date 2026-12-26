@@ -2,7 +2,7 @@
 using Random: Xoshiro
 
 # A model of a user that declares no moment bound: the exponent of another one.
-struct UndeclaredProcess{num <: Number, M <: FinancialMonteCarlo.BaseProcess{num}} <: FinancialMonteCarlo.BaseProcess{num}
+struct UndeclaredProcess{M <: FinancialMonteCarlo.BaseProcess} <: FinancialMonteCarlo.BaseProcess
     model::M
 end
 FinancialFFT.characteristic_exponent_i(imv, process::UndeclaredProcess, T) = FinancialFFT.characteristic_exponent_i(imv, process.model, T)
@@ -56,7 +56,7 @@ FinancialFFT.characteristic_exponent_vi(imv, process::UndeclaredProcess, T) = Fi
         # a model without a closed form cannot be one
         @test_throws MethodError pricer(heston, und, zero_rate, ControlVariate(LewisMethod(1e-6); reference = heston), EuropeanOption(1.0, 100.0))
         # curves, whose integrals the closed form takes as average rates
-        rates, dividends = ZeroRate(FinancialMonteCarlo.Curve([0.01, 0.03], 2.0)), Underlying(100.0, FinancialMonteCarlo.Curve([0.0, 0.02], 2.0))
+        rates, dividends = ZeroRate(FinancialMonteCarlo.RateCurve([0.01, 0.03], 2.0)), Underlying(100.0, FinancialMonteCarlo.RateCurve([0.0, 0.02], 2.0))
         for payoff in smiles(1.5)
             @test maximum(abs.(pricer(heston, dividends, rates, ControlVariate(LewisMethod(1e-6)), payoff) .- pricer(heston, dividends, rates, LewisMethod(1000.0, 20001), payoff))) < 1e-6
         end

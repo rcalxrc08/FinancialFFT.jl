@@ -85,7 +85,7 @@ Model=BlackScholesProcess(σ);
 The execution mode is part of the method, as in FinancialMonteCarlo.jl (`mode` keyword of every constructor, default `SerialMode()`); with CUDA.jl loaded the same call runs on the GPU:
 ```julia
 using CUDA
-pricer(Model, underlying, zeroRate, CarrMadanMethod(A, N; mode = FinancialMonteCarlo.CudaMode()), EU_payoff)
+pricer(Model, underlying, zeroRate, CarrMadanMethod(A, N; mode = CudaMode()), EU_payoff)
 ```
 `FinancialMonteCarlo.with_mode(method, mode)` gives a copy of a method in another mode.
 
