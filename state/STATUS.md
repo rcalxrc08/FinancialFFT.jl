@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-25
+the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
+
+#151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
+the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
 
 0.11.7 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #170): the Lévy models are the subtypes of `LevyProcess` of FinancialMonteCarlo 0.12.4, the list `linear_in_maturity` is
 gone. Older versions of FinancialMonteCarlo have Heston under `LevyProcess`: never lower the compat below 0.12.4.
