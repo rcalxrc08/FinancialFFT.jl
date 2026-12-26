@@ -1,20 +1,22 @@
-# The number of terms of CosMethod (and the tail probability of its range): given, or chosen at pricing time from a price
+# The number of terms of CosMethod (and the tail probabilities of its range): given, or chosen at pricing time from a price
 # tolerance (#48).
-struct CosTerms{num_1 <: Integer, num_2 <: Union{Nothing, Real}}
+const CosTail = Union{Nothing, Real, Tuple{Real, Real}}
+struct CosTerms{num_1 <: Integer, num_2 <: CosTail}
     N::num_1
-    # the tail probability of each side of the range, or nothing for 1e-14 (scaled by the machine epsilon of the type)
+    # the tail probability of each side of the range, those of the lower and of the upper side, or nothing for 1e-14 (scaled by the machine
+    # epsilon of the type)
     tail::num_2
-    function CosTerms(N::num_1, tail::num_2 = nothing) where {num_1 <: Integer, num_2 <: Union{Nothing, Real}}
+    function CosTerms(N::num_1, tail::num_2 = nothing) where {num_1 <: Integer, num_2 <: CosTail}
         check_nodes(N)
         check_cos_tail(tail)
         return new{num_1, num_2}(N, tail)
     end
 end
-# The terms and the tail that a pricing plan chose from a tolerance, with the optima of the range at the parameters of that choice:
+# The terms and the two tails that a pricing plan chose from a tolerance, with the optima of the range at the parameters of that choice:
 # the searches at other parameters start there (D-028).
 struct CosPlannedTerms{num_1 <: Integer, num_2 <: Real}
     N::num_1
-    tail::num_2
+    tail::Tuple{num_2, num_2}
     lower::KeptOptimum{num_2}
     upper::KeptOptimum{num_2}
 end
@@ -42,7 +44,8 @@ The expansion is on the put, and calls follow from parity: a call needs no infor
 With a tolerance `ε` (a float), the number of terms and the tail probability of the range are chosen at pricing time, for
 the model, the maturity and the strikes, so that the price error stays below `ε`; both come from the characteristic
 function `φ`:
-- the range: the mass outside it changes the price by at most that mass times the discounted strike, and gets `ε / 2`.
+- the range: the series mirrors a path outside `[a, b]` back into it, so the path costs the difference of the two payoffs, not the
+  strike. The ends are where a bound of the expected cost is `ε / 4` on each side.
 - `N` (series truncation): the terms beyond `N` are below `|φ(u_k)|` times an envelope of the cosine coefficients of
   the put (decaying like `1 / u²`, like `1 / u` for a binary), at the frequencies `u_k = k π / (b - a)`. Their sum is
   estimated by the integral of this product beyond `u_N` (at the parameters of the model, an estimate rather than a
@@ -55,7 +58,7 @@ derivatives too: the error of `θ ∂V/∂θ` (a relative change of the spot, a 
 the price) stays below it. It is an estimate, like the bound on the price series, not a certificate.
 
 The choice costs about one price; for repeated pricing resolve it once with `FinancialFFT.cos_fixed_method`, which
-returns the `CosMethod(N; tail)` that prices as the tolerance does at those parameters. The bounds do not cover the
+returns the `CosMethod(N; tail)` that prices as the tolerance does at those parameters, `tail` one probability for each side. The bounds do not cover the
 rounding: `ε` must stay above the floor of the formula.
 
 The range keeps its derivatives (#64): they are those of the price as computed, so a looser `tail` (fewer terms for
@@ -63,7 +66,7 @@ the same series accuracy, at the cost of the truncated mass) still gives the der
 
 # Arguments
 - `N`: number of cosine terms (`N > 2`).
-- `tail` (keyword): the tail probability of each side of the truncation range, in `(0, 1)`; `nothing` (default) for
+- `tail` (keyword): the tail probability of each side of the truncation range, in `(0, 1)`, or a pair `(lower, upper)`; `nothing` (default) for
   `1e-14`, scaled by the machine epsilon of the float type. A looser tail narrows the range, so fewer terms reach the
   same accuracy of the series; the mass outside the range then bounds the error (about `tail` times the strike).
 - `ε`: the price tolerance, an `AbstractFloat` (`ε > 0`): an integer argument is never read as a tolerance.
@@ -81,7 +84,7 @@ struct CosMethod{G <: Union{CosTerms, CosPlannedTerms, CosTolerance}, modeType <
     end
 end
 CosMethod(N::Integer, mode::FinancialMonteCarlo.AbstractMode) = CosMethod(CosTerms(N), mode)
-CosMethod(N::Integer; tail::Union{Nothing, Real} = nothing, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N, tail), mode)
+CosMethod(N::Integer; tail::CosTail = nothing, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N, tail), mode)
 CosMethod(ε::AbstractFloat; gradient_tolerance::Union{Nothing, Real} = nothing, N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTolerance(ε, N_max, gradient_tolerance), mode)
 export CosMethod
 # The expansion is on the put, whose payoff is bounded. The coefficients of a call grow like exp(b): they lose accuracy
@@ -172,7 +175,7 @@ cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
 cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(cos_first_term(Val(:vanilla), l, h, W) + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
-# cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probability of the range and the optima of
+# cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probabilities of the range and the optima of
 # its Chernoff bound are constants for differentiation (cos_bound_and_terms, on the values); the range is the bound at
 # those optima, with its derivatives (#64, D-016). With a constant range the derivatives were those of a series whose
 # range does not follow the parameters: once it has not converged, they are not the derivatives of the price
@@ -181,7 +184,7 @@ function cos_range_and_terms(grid, model, und, zero_rate, opt)
     s_minus, s_plus, log_tail, N = cos_bound_and_terms(grid, model, und, zero_rate, opt)
     T = opt.T
     drift = FinancialMonteCarlo.integral(zero_rate.r, T) - FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
-    a, b = chernoff_range(model, T, drift, log_tail, s_minus, s_plus)
+    a, b = cos_range(model, T, drift, log_tail, (s_minus, s_plus))
     return a, b, N
 end
 # The constants of the fixed form: the optima of the range at its tail (1e-14 by default, the range of
@@ -191,15 +194,30 @@ function cos_bound_and_terms(grid::Union{CosTerms, CosPlannedTerms}, model, und,
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
     FT = float_type(rT - dT, T)
-    log_tail = cos_log_tail(grid.tail, FT)
-    s_minus, s_plus = cos_optima(grid, model, T, log_tail, one(FT), sqrt(eps(FT)))
-    return s_minus, s_plus, ignore_derivatives_mod(log_tail), grid.N
+    log_tail = map(ignore_derivatives_mod, cos_log_tail(grid.tail, FT))
+    return cos_optima(grid, model, T, log_tail)..., log_tail, grid.N
 end
-cos_optima(::CosTerms, model, T, log_tail, s_min, toll) = chernoff_optima(model, T, log_tail, s_min, toll)
-cos_optima(grid::CosPlannedTerms, model, T, log_tail, s_min, toll) = chernoff_optimum_constant(model, T, log_tail, s_min, toll, -1, grid.lower), chernoff_optimum_constant(model, T, log_tail, s_min, toll, 1, grid.upper)
-# The log of the tail probability of the fixed form: that of compute_chernorff_limits by default, or the one given.
-cos_log_tail(::Nothing, FT) = log(scaled_tolerance(FT, 1e-14))
-cos_log_tail(tail, FT) = log(to_float_type(FT, tail))
+# The optima of the two sides of the range, for the log of the tail probability of each, and the range [a, b] at those optima. A plan starts their
+# searches from the optima it keeps.
+cos_optima(_, model, T, log_tail) = cos_optima(model, T, log_tail)
+function cos_optima(model, T, log_tail)
+    s_min, toll = cos_search_parameters(log_tail)
+    return chernoff_optimum_constant(model, T, log_tail[1], s_min, toll, -1), chernoff_optimum_constant(model, T, log_tail[2], s_min, toll, 1)
+end
+function cos_optima(grid::CosPlannedTerms, model, T, log_tail)
+    s_min, toll = cos_search_parameters(log_tail)
+    return chernoff_optimum_constant(model, T, log_tail[1], s_min, toll, -1, grid.lower), chernoff_optimum_constant(model, T, log_tail[2], s_min, toll, 1, grid.upper)
+end
+cos_search_parameters(::Tuple{FT, FT}) where {FT} = one(FT), sqrt(eps(FT))
+function cos_range(model, T, drift, log_tail, optima)
+    driftT = drift - FinancialFFT.characteristic_exponent_i(1, model, T)
+    return chernoff_extremum(model, T, log_tail[1], optima[1], -1, driftT), chernoff_extremum(model, T, log_tail[2], optima[2], 1, driftT)
+end
+# The log of the tail probability of each side of the fixed form: that of compute_chernorff_limits by default, or the ones given.
+# ::Type{FT}: a type that a closure captures as a value is not inferred on Julia 1.10.
+cos_log_tail(::Nothing, ::Type{FT}) where {FT} = cos_log_tail(scaled_tolerance(FT, 1e-14), FT)
+cos_log_tail(tail::Real, ::Type{FT}) where {FT} = cos_log_tail((tail, tail), FT)
+cos_log_tail(tail::Tuple, ::Type{FT}) where {FT} = map(t -> log(to_float_type(FT, t)), tail)
 
 # Envelope of the cosine coefficients of the put of a strike whose range pays on [a, h] = [h_j - l_j, h_j], per unit of
 # strike (k >= 1, the factor 2 included), at the frequency u:
@@ -220,20 +238,17 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 # envelope(u_k) |φ(u_k)| / (b - a), u_k = k π / (b - a), so that Σ_{k > N} ≈ (1/π) ∫_{u_N}^∞ envelope |φ| du, the
 # integral of the Lewis and Carr-Madan bounds (frequency_error_terms, fft_parameters.jl). Two errors, ε / 2 each:
 # - the range: the series with φ, the transform of the whole density, prices exactly the even 2(b - a)-periodic
-#   extension of the put (its coefficients are absolutely summable), and both lie in [0, P]; so the two classical range
-#   errors together are at most P (P(X < a) + P(X > b)), for any law (#138; a binary also up to an atom at the strike).
-#   A tail probability ε / (4P) per side gives ε / 2. The range follows the parameters (D-016), so the derivatives need no
-#   smaller tail: its part of their error is below 1e-3 ε (#148, D-022).
+#   extension of the put (its coefficients are absolutely summable), so its error is E|put - extension| outside [a, b]; ε / 4 a side
+#   (cos_tails below, #174).
 # - the series: the smallest u* whose tail integral is below ε / 2, and N = ceil(u* (b - a) / π).
 # With a gradient tolerance ε_g, the terms of the relative derivatives θ ∂/∂θ get ε_g / 2 in the same way: the derivative
 # brings down i u from the phase (the spot, the ends of the range) and θ ∂ψ/∂θ from the characteristic function, of the
 # size of 2 |ψ| (exact for σ in Black Scholes), so a term is weighted by u + 2 |ψ(u)|.
-# The range of log(S_T / S0) for a tail probability, its width, and the envelope of the payoff coefficients on the range of
+# The range of log(S_T / S0) for the tail probabilities, its width, and the envelope of the payoff coefficients on the range of
 # the largest strike.
 function cos_range_and_envelope(model, T, log_tail, drift, S0, K_max, opt)
-    FT = typeof(log_tail)
-    optima = chernoff_optima(model, T, log_tail, one(FT), sqrt(eps(FT)))
-    lims = chernoff_range(model, T, drift, log_tail, optima...)
+    optima = cos_optima(model, T, log_tail)
+    lims = cos_range(model, T, drift, log_tail, optima)
     W = lims[2] - lims[1]
     a = lims[1] + log(S0 / K_max)
     h = cos_payoff_end(a, W)
@@ -256,23 +271,105 @@ cos_derivative_factor(::Nothing, u, ψ) = one(u)
 cos_derivative_factor(weight, u, ψ) = max(one(u), weight * @muladd(u + 2 * hypot(v_value_mod(real(ψ)), v_value_mod(imag(ψ)))))
 cos_gradient_weight(::Nothing, ε) = nothing
 cos_gradient_weight(gradient_tolerance, ε) = ε / to_float_type(typeof(ε), gradient_tolerance)
-# The smaller of the two tolerances, for the range.
-cos_range_tolerance(::Nothing, ε) = ε
-cos_range_tolerance(gradient_tolerance, ε) = min(ε, to_float_type(typeof(ε), gradient_tolerance))
+# The tolerance of the range: ε, or less for a gradient tolerance ε_g. The error of an end is exp(κ(s) - s x) at most, x its distance, and θ ∂/∂θ
+# brings down s x or up to 2 κ(s) (exact for σ in Black Scholes), both of the size of 2L, L = -log(ε_g / 4P) (#174).
+cos_range_tolerance(::Nothing, ε, P) = ε
+function cos_range_tolerance(gradient_tolerance, ε, P)
+    ε_g = to_float_type(typeof(ε), gradient_tolerance)
+    return min(ε, ε_g / max(one(ε), 2 * log(4 * P / ε_g)))
+end
 
 function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
     optima, tail, N = cos_tolerance_choice(grid, model, und, zero_rate, opt)
-    return optima..., log(tail), N
+    return optima..., map(log, tail), N
 end
-# The choice of CosMethod(ε): the optima of the range, its tail probability and N.
+
+# The range of CosMethod(ε): the ends where the error of the periodic extension is ε / 4 on each side (#174). The extension mirrors a path beyond an
+# end back into the range, so the path costs the difference of the payoffs there, not the strike. With y = log(S_T / S0), a path at a distance t
+# costs, before the discount:
+# - lower end, a - t priced as a + t, vanilla: at most 2 S0 e^a sinh(t), for every strike;
+# - upper end, vanilla: nothing up to 2b - k, k = log(K / S0), where the mirror image reaches the strike; K (1 - e^-t) at a distance t beyond it;
+# - binary: nothing up to 2b - k on the right and 2a - k on the left, 1 beyond.
+# Chernoff: E[f(t)] <= E[exp(s y)] exp(-s end) sup_t f(t) exp(-s t), and the sup in closed form: its log is convex in s (a supremum of lines), so the
+# search of a tail finds the best s of these bounds too. The factor e^a adds 1 to s on the lower side.
+# bound: the exponential moment bound of the model on that side, computed once for the searches of an end.
+# side: :lower and :upper with the payoff, :lower_tail and :upper_tail for the probability of the tail alone.
+struct RangeErrorExponent{side, M, TT, FT}
+    model::M
+    T::TT
+    bound::FT
+    RangeErrorExponent{side}(model::M, T::TT, bound::FT) where {side, M, TT, FT} = new{side, M, TT, FT}(model, T, bound)
+end
+(e::RangeErrorExponent{:lower})(p) = FinancialFFT.characteristic_exponent_i(1 - p, e.model, e.T) + first_order(p, (xlogx(real(p) - 2) - xlogx(real(p))) / 2, log1p(-2 / real(p)) / 2)
+(e::RangeErrorExponent{:upper})(s) = FinancialFFT.characteristic_exponent_i(s, e.model, e.T) + first_order(s, xlogx(real(s)) - xlogx(real(s) + 1), -log1p(1 / real(s)))
+(e::RangeErrorExponent{:upper_tail})(s) = FinancialFFT.characteristic_exponent_i(s, e.model, e.T)
+(e::RangeErrorExponent{:lower_tail})(s) = FinancialFFT.characteristic_exponent_i(-s, e.model, e.T)
+exponential_moment_bound(e::RangeErrorExponent) = e.bound
+exponential_moment_bound(e::RangeErrorExponent{:lower}) = e.bound + 1
+complex_step(s, e::RangeErrorExponent) = complex_step(s, e.model)
+xlogx(x) = x * log(x)
+# f at x + ih for the complex step h, from f(x) and f'(x): real logs.
+first_order(::Real, f, df) = f
+first_order(z::Complex, f, df) = complex(f, imag(z) * df)
+
+# The distance at which the bound is below exp(log_error), and its s as the order of the moment. The search is to 1%: every s gives a valid
+# distance, about 1e-4 longer than the best one.
+function mirrored_distance(exponent, log_error::FT, s_min) where {FT}
+    s = chernoff_optimum(exponent, log_error, to_float_type(FT, s_min), to_float_type(FT, 1 // 100))
+    return convert(FT, v_value_mod(compute_ts(s, exponent, log_error))), convert(FT, moment_order(exponent, s))
+end
+moment_order(exponent, s) = s
+moment_order(::RangeErrorExponent{:lower}, p) = p - 1
+
+# The distances of the two ends from driftT, each with an s where the slope of the exponent is beyond it. bounds: the exponential moment
+# bounds of the lower and of the upper side.
+function cos_end_distances(::VanillaPayoff, model, T, bounds, setup)
+    (; S0, rT, driftT, K_max, ε) = setup
+    log_error = log(ε / (4 * K_max)) + rT
+    # sinh(t) exp(-s t) is bounded for s > 1 only: with fewer moments on that side, the strike for each path
+    lower = bounds[1] > 7 // 2 ? mirrored_distance(RangeErrorExponent{:lower}(model, T, bounds[1]), log(ε / (8 * S0)) + rT - driftT, 5 // 2) : mirrored_distance(RangeErrorExponent{:lower_tail}(model, T, bounds[1]), log_error, 1)
+    return lower, mirrored_end(mirrored_distance(RangeErrorExponent{:upper}(model, T, bounds[2]), log_error, 1), log(K_max / S0) - driftT)
+end
+function cos_end_distances(::BinaryPayoff, model, T, bounds, setup)
+    (; S0, rT, driftT, K_min, K_max, ε) = setup
+    log_error = log(ε / 4) + rT
+    return mirrored_end(mirrored_distance(RangeErrorExponent{:lower_tail}(model, T, bounds[1]), log_error, 1), driftT - log(K_min / S0)), mirrored_end(mirrored_distance(RangeErrorExponent{:upper_tail}(model, T, bounds[2]), log_error, 1), log(K_max / S0) - driftT)
+end
+# The end whose mirror sends the distance to the strike; the distance itself where the strike is beyond it.
+mirrored_end((distance, s), strike) = (min(distance, (distance + strike) / 2), s)
+
+# The log of the tail probability whose Chernoff bound is at a distance x: min_s κ(s) - s x, where κ'(s) = x, below s_high. In the
+# coordinates of chernoff_optimum κ' - κ'(0) is close to a line, for a Gaussian and near the pole at the moment bound. To 1%
+# in s: an error δ moves it by O(δ²).
+function chernoff_log_tail(exponent, x::FT, s_high::FT, log_tail_max::FT) where {FT}
+    κ_and_slope(s) = (h = complex_step(s, exponent); κ = exponent(@muladd s + im * h); (v_value_mod(FinancialFFT.real(κ)), v_value_mod(FinancialFFT.imag(κ)) / h))
+    s_low = s_high / 1024
+    center = last(κ_and_slope(s_low))
+    # an end this close to the center: the largest tail
+    x > center || return log_tail_max
+    residual(s) = log(max(last(κ_and_slope(s)) - center, eps(FT) * (x - center)) / (x - center))
+    r_low, r_high = log(eps(FT)), residual(s_high)
+    toll = to_float_type(FT, 1 // 100)
+    B = convert(FT, exponential_moment_bound(exponent))
+    s = !(r_high > 0) ? s_high : isfinite(B) ? brent_in_coordinate(BoundedCoordinate(B), residual, s_low, s_high, r_low, r_high, toll) : brent_in_coordinate(UnboundedCoordinate(), residual, s_low, s_high, r_low, r_high, toll)
+    return min(log_tail_max, convert(FT, first(κ_and_slope(s)) - s * x))
+end
+# The tail probabilities of the two ends of the range, never above 1e-4: a tolerance near the price itself would leave no range.
+function cos_tails(opt, model, T, setup)
+    FT = typeof(setup.ε)
+    bounds = convert(FT, exponential_moment_bound(model, -1, T)), convert(FT, exponential_moment_bound(model, 1, T))
+    (x_lower, s_lower), (x_upper, s_upper) = cos_end_distances(opt, model, T, bounds, setup)
+    log_tail_max = log(to_float_type(FT, 1e-4))
+    return exp(chernoff_log_tail(RangeErrorExponent{:lower_tail}(model, T, bounds[1]), x_lower, s_lower, log_tail_max)), exp(chernoff_log_tail(RangeErrorExponent{:upper_tail}(model, T, bounds[2]), x_upper, s_upper, log_tail_max))
+end
+# The choice of CosMethod(ε): the optima of the range, its tail probabilities and N.
 function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
-    FT, T, S0, rT, dT, _, K_max, _, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
+    _, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
-    # a constant: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes). Never above 1e-4:
-    # a tolerance near the price itself would leave no range.
-    tail = ignore_derivatives_mod(min(cos_range_tolerance(grid.gradient_tolerance, ε) / (4 * P), to_float_type(FT, 1e-4)))
-    optima, bma, envelope = cos_range_and_envelope(model, T, log(tail), drift, S0, K_max, opt)
+    # constants: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
+    tail = map(ignore_derivatives_mod, cos_tails(opt, model, T, (; S0, rT, driftT = drift - corr, K_min, K_max, ε = cos_range_tolerance(grid.gradient_tolerance, ε, P))))
+    optima, bma, envelope = cos_range_and_envelope(model, T, map(log, tail), drift, S0, K_max, opt)
     modulus = CosTermModulus(envelope, model, T, cos_gradient_weight(grid.gradient_tolerance, ε))
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int

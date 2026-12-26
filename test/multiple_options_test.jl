@@ -88,8 +88,15 @@
                 @test max_abs_diff(pricer(smile_model, und, zero_rate, method, smile), scalar_prices_of(smile_model, method, options)) < 1e-11
                 @test max_abs_diff(pricer(smile_model, und, zero_rate, FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.MultiThreading()), smile), pricer(smile_model, und, zero_rate, method, smile)) < 1e-11
             end
-            # the tolerance asks for the terms of the option at the largest strike
-            @test FinancialFFT.cos_fixed_method(CosMethod(1e-6), smile_model, und, zero_rate, smile) == FinancialFFT.cos_fixed_method(CosMethod(1e-6), smile_model, und, zero_rate, last(options))
+            # the tolerance asks for the terms of the option at the largest strike; the lower end of the range of a binary is halfway to the smallest one
+            # (#174), so a smile of binaries has the lower tail of its first option and the upper tail of its last one
+            fixed(opt) = FinancialFFT.cos_fixed_method(CosMethod(1e-6), smile_model, und, zero_rate, opt).grid
+            if smile_type === FinancialMonteCarlo.EuropeanOptionSmile
+                @test fixed(smile) == fixed(last(options))
+            else
+                @test fixed(smile).tail == (fixed(first(options)).tail[1], fixed(last(options)).tail[2])
+                @test fixed(smile).N >= fixed(last(options)).N
+            end
         end
         # below the range the put is zero, above it the call
         puts = pricer(smile_model, und, zero_rate, CosMethod(1e-6), FinancialMonteCarlo.EuropeanOptionSmile(T, [1.0, 20.0], [false, false]))

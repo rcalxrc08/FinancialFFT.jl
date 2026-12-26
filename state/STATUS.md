@@ -5,6 +5,8 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
+#174 (unreleased, D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms, one tail a side, which the plans of D-028 keep too. The GPU suite was not run on it.
+
 0.11.8 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #140): the types of the models have no number type, a Lévy model of a user is a
 `<: LevyProcess`; only the compat and a test change for it. With it:
 

@@ -94,25 +94,25 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   below `|φ(u_k)|` times `cos_payoff_envelope` on the range of the largest strike, which covers the smile (#155; vanilla
   `2[e^h √(1 + 1/u²) + e^a]/(1+u²)`, binary
   `2 min(L, 1/u)`), their tail beyond `u_N` estimated with `truncation_frequency_bound` (scale `K_max e^{-rT}`, or
-  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: tail probability `ε / (4 P)` per side (at most `1e-4`; no
-  `1e-14` floor since #148, D-022): the series with the whole `φ` prices the even `2(b-a)`-periodic extension of
-  the put exactly, and both lie in `[0, P]`, so the range errors are at most `P (P(X<a) + P(X>b))` for any law (#138;
-  it replaced `ε / (8 P C)`, `C` the sum of the envelope over the terms, and its quadrature). Measured 2026-11-26: errors 0.03-0.19 ε
+  `e^{-rT}`), `≤ ε/2`, `N = ceil(u* (b-a)/π)`, at least 8. Range: `cos_tails` (#174, D-030), one tail probability a side, at most `1e-4`. The series with the whole `φ` prices the even `2(b-a)`-periodic
+  extension of the put exactly, so the error of an end is the expected difference of the two payoffs beyond it, bounded by Chernoff with the payoff inside
+  (`RangeErrorExponent`), `ε / 4` each; `chernoff_log_tail` turns an end into the tail whose bound is there, which keeps the range, its derivatives and the fixed
+  form as they were. Before, the tail was `ε / (4 P)`, every path outside costing `P` (#138). Measured 2026-11-26: errors 0.03-0.19 ε
   (the envelope is looser than the Lewis modulus) on BS and the five `model_cases`, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9},
   vanilla and binary, N = 46-214 at ε = 1e-9; the Kou DAX optimum of #101 gets N = 1456 at T = 1/6 (error 1.5e-10,
   where `CosMethod(512)` errs by 1e-2).
-- `CosMethod(N; tail)` (`CosTerms(N, tail)`, `tail = nothing` the `1e-14` floor scaled by the float type,
+- `CosMethod(N; tail)` (`CosTerms(N, tail)`, `tail` a number or a pair `(lower, upper)`, `nothing` the `1e-14` floor scaled by the float type,
   `cos_log_tail`): a looser tail narrows the range of the fixed form, which keeps its derivatives (D-016). Heston
   smile at 96 terms: 2e-5 → 1e-7 with `tail = 1e-8`; FinancialCalibrator.jl#66, Heston on DAX: at 128 terms the implied
   volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
-  that prices as `CosMethod(ε)` does at given parameters (the `N` and the tail of `cos_tolerance_choice`), bit for bit.
+  that prices as `CosMethod(ε)` does at given parameters (the `N` and the two tails of `cos_tolerance_choice`), bit for bit.
 - `truncation_frequency_bound` (Lewis and COS) sums the terms from the largest frequency down, stops where the sum reaches
   `ε / 2` and skips blocks of 16 nodes between two negligible terms (2026-12-22): the same node as the sum of all 2048 in
   960 cases (ten models, T from 0.004 to 10, ε from 1e-2 to 1e-12, vanilla and binary, Float32 and Float64, with and
   without the gradient weight), with 149 evaluations of the exponent in the median and 743 at most. The timings of the
   choice above are from before. Carr-Madan still needs every term (its weight depends on `A`).
 - `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
-  compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the tail uses `min(ε, ε_g)`.
+  compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the range uses `min(ε, ε_g / 2L)`, `L = log(4P / ε_g)` (`cos_range_tolerance`, D-030).
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 
 ## Pricing plans (`plans.jl`, D-024, suite `plans`)
@@ -192,7 +192,8 @@ Scholes control variate would lower it (#99).
   the density coefficients `g_k` are shared, real, and free of S0 and K; the strike enters through the length `l_j` of the
   range where the put pays (`cos_payoff_length`) and its end `h_j` (`cos_payoff_end`, below 0 only for a strike above the
   range). Price per discounted strike: `l_j / W + e^h_j S_j - e^(h_j - l_j) Σ Re C_k` (`cos_put_sum`). The smile prices are
-  those of its options, and `N` does not depend on the spread of the strikes.
+  those of its options, and `N` does not depend on the spread of the strikes, but for binaries with a
+  tolerance, whose lower end follows the smallest strike (#174).
 - The series (`cos_put`, one method per mode) has complex coefficients `C_k` shared by the strikes and, in
   `SerialMode`, sums them per strike with a Clenshaw recurrence (`clenshaw_exp_sums`, four strikes per loop, #118):
   one `sincos` per strike instead of one `cos` per term and strike, 5-9 times faster for smiles of 100-500 strikes, no
