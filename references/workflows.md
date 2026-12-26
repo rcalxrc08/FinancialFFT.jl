@@ -33,8 +33,8 @@ is in General); add it when setting up a fresh environment. Default branch `mast
 
 ## Sub-environments
 
-- FinancialMonteCarlo compat `"0.7, 0.8, 0.9"` in the package, tests, docs and benchmarks; the benchmark `[compat]`
-  must follow the package's.
+- The FinancialMonteCarlo compat is the same in the package, tests and docs (`"0.13"` since 0.11.8): change them together. `benchmark/` keeps the
+  previous one too, for the version it compares with.
 - `benchmark/` and `docs/` load the package through `[sources]` with a path; each has a `[compat]` entry for the package
   itself, so CompatHelper does not open PRs to add one. Bump these entries in the same commit as a breaking version bump,
   otherwise the environment fails to resolve.

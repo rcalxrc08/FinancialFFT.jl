@@ -19,6 +19,9 @@ The Documenter site (`DeployPage.yml`).
   structure.
 - `methods.md` "Summing the series of a smile" follows `src/03_utils/clenshaw_smile.jl` and D-019 to D-021 (lanes,
   the ForwardDiff method of the extension): keep it in plain words, no pullbacks, with references.
+- `error_control.md` (Theory) has every bound of the tolerances with its proof, and says which ones are estimates: change it with `src/02_range/`,
+  `fft_parameters.jl`, `cos.jl`, `control_variate.jl` and `plans.jl`. `methods.md` "Parameters from a tolerance" is its version in words. Its `@example` blocks check the
+  Poisson copies of Lewis, the mirrored paths of COS, the suprema of the costs and the constants of the interpolation, and measure every method.
 - `methods.md` "Truncation range" follows `src/02_range/extrema_computation_opt.jl`; `ad.md` tables come from
   `benchmark/ad.jl` and `benchmark/ad_gpu.jl`.
 - The design files are identical copies across the rcalxrc08 packages: edit them together.
