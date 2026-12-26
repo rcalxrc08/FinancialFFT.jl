@@ -137,5 +137,5 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   once relied on was removed as unused, #140), on splatted
   calls `x -> f(x...)` and on payoff types chosen at run time (the suite's `enzyme_bs_pricer`).
 - Models on a dividend curve (`Underlying(S0, curve)`, what FinancialCalibrator's `adapter`
-  builds) need `set_runtime_activity` in reverse mode: the `Curve` holds `Vector`s next to the active parameters
+  builds) need `set_runtime_activity` in reverse mode: the curve holds `Vector`s next to the active parameters
   (rcalxrc08/FinancialMonteCarlo.jl#79, Enzyme 0.13.221; the tests use scalar dividends).

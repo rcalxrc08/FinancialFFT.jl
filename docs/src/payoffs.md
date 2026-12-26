@@ -23,8 +23,8 @@ barrier option, raises a `MethodError`.
 |:--|:--|:--|
 | European option | `EuropeanOption(T, K, iscall = true)` | number |
 | Binary option | `BinaryEuropeanOption(T, K, iscall = true)` | number |
-| Smile of European options | `FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
-| Smile of binary options | `FinancialMonteCarlo.BinaryEuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
+| Smile of European options | `EuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
+| Smile of binary options | `BinaryEuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
 
 ```@setup payoffs
 using FinancialFFT, FinancialMonteCarlo
@@ -47,12 +47,12 @@ A smile has one maturity and several strikes, each with its own call or put flag
 `pricer` does not take a vector of strikes.
 
 ```@example payoffs
-smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, [90.0, 100.0, 110.0], [false, true, true])
+smile = EuropeanOptionSmile(1.0, [90.0, 100.0, 110.0], [false, true, true])
 pricer(model, und, zero_rate, method, smile)
 ```
 
 ```@example payoffs
-smile = FinancialMonteCarlo.BinaryEuropeanOptionSmile(1.0, [90.0, 100.0, 110.0], [false, true, true])
+smile = BinaryEuropeanOptionSmile(1.0, [90.0, 100.0, 110.0], [false, true, true])
 pricer(model, und, zero_rate, method, smile)
 ```
 

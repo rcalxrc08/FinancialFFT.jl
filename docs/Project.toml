@@ -19,7 +19,7 @@ FinancialFFT = {path = ".."}
 [compat]
 Documenter = "1"
 FinancialFFT = "0.11"
-FinancialMonteCarlo = "0.12.4"
+FinancialMonteCarlo = "0.13"
 FinancialToolbox = "0.7, 0.8"
 ForwardDiff = "0.10, 1"
 GR = "0.73 - 0.73.27, 0.73.30"
