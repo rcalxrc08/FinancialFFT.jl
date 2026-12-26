@@ -1,5 +1,12 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- `ControlVariate(method; reference = nothing)` (#99): any pricing method on the difference between the model and Black–Scholes, whose closed
+  form is added back. `ControlVariate(LewisMethod(ε))` needs about a third of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
+  4-32 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
+  `LewisMethod(ε)` keeps the step that is safe for every model. Nothing changes for the other methods. New dependency: FinancialClosedForms.jl.
+
 ## 0.11.7 (2026-12-25)
 
 - A new Lévy model says so with its supertype, `FinancialMonteCarlo.LevyProcess` (FinancialMonteCarlo.jl#145): its exponent for a unit of time is then

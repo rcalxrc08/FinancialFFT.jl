@@ -40,6 +40,7 @@ EnzymeRules.inactive(::typeof(FinancialFFT.fft_float_type), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.plan_float_type), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.planned_method), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.planned_transform), args...) = nothing
+EnzymeRules.inactive(::typeof(FinancialFFT.difference_method), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_term_indices), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_first_term_flags), args...) = nothing
 EnzymeRules.inactive(::typeof(FinancialFFT.cos_density_range), args...) = nothing

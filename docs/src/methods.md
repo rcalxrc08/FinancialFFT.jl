@@ -27,6 +27,7 @@ FinancialMonteCarlo.jl. All of them price every payoff and model of the package.
 | [`CosMethod`](@ref) | `CosMethod(N)` | Cosine expansion of the put with `N` terms, the truncation range is computed from the model |
 | [`CarrMadanLewisMethod`](@ref) | `CarrMadanLewisMethod(A, Npow)` | One FFT of the Lewis integrand on `2^Npow` nodes, then Lagrange interpolation on six nodes at the strikes |
 | [`CarrMadanMethod`](@ref) | `CarrMadanMethod(A, Npow, α = 0.75)` | One FFT of the damped call transform on `2^Npow` nodes, then Lagrange interpolation on six nodes at the strikes |
+| [`ControlVariate`](@ref) | `ControlVariate(method)` | Any of the methods on the difference between the model and Black–Scholes, whose closed form is added back |
 | [`CosDensityMethod`](@ref) | `CosDensityMethod(N = 128, M = 2^10)` | Cosine expansion of the density with `N` terms, then Simpson's rule for the put on `M` intervals |
 | [`FFTDensityInverter`](@ref) | `FFTDensityInverter(N = 14, M = 2^10)` | One complex-to-real FFT on `2^N` points for the density, from the characteristic function on `2^(N-1) + 1` frequencies, then Simpson's rule for the put on `M` intervals |
 
@@ -316,7 +317,35 @@ characteristic function, and their error is typically a tenth to a third of `ε`
 maximum(abs.(pricer(model, und, zero_rate, CarrMadanMethod(1e-8), smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
 ```
 
-The parameters of all three methods are constants for differentiation. Choosing them costs about one price, at every
+### Control variate
+
+[`ControlVariate`](@ref)`(method)` prices the model and Black–Scholes with the same method on the same nodes, and adds their difference to the closed
+formula. It works with every method, since they are all linear in the characteristic function, and it saves nodes with the methods that
+rebuild the price as a function of the log-strike, `LewisMethod` and the Carr-Madan ones:
+
+- **Why it helps them:** the step of the quadrature is `2π / L`, where `L` is the distance at which the function of the log-strike `k` has decayed.
+  In the Lewis formula it decays like ``e^{-|k|/2}`` however narrow the law of the log-return is: that comes from the payoff, not from the model. It is the
+  same for Black–Scholes, so it cancels, and the difference decays like the tails of the two laws.
+- **Why it does not help `CosMethod`:** COS expands the density and integrates the payoff exactly. Its range is already that of the
+  law, and the difference of two densities lives on the same range.
+- **The nodes of a tolerance:** the truncation as for `LewisMethod(ε)`, and `L` from the [Chernoff bounds](#Chernoff-bounds) of the call and the put,
+  the best of a grid of exponents. They need the largest finite moments of the model, `exponential_moment_bound`. For a
+  model that does not declare them `LewisMethod(ε)` keeps its own step, safe for every model.
+
+The number of evaluations of the characteristic function, for a smile of Heston:
+
+```@example methods
+heston = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
+smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
+exact = pricer(heston, und, zero_rate, LewisMethod(600.0, 20001), smile)
+sized(method) = FinancialFFT.fixed_method(Float64, method, heston, und, zero_rate, smile)
+[(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]
+```
+
+The tolerance is that of the prices. Their derivatives err more, as with the other methods: ask for a smaller `ε` when they matter. Choosing the nodes costs
+several prices, so use a [plan](#Many-prices-of-one-model) when the same strikes are priced many times.
+
+The parameters of all these methods are constants for differentiation. Choosing them costs about one price, at every
 price: when the same strikes are priced many times (a calibration), a [plan](#Many-prices-of-one-model) chooses them once. The bounds do not cover the rounding: `ε` must stay above the floating-point floor of the
 formula (about `eps() * max(S0, K)` for Lewis).
 

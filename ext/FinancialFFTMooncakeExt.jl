@@ -50,6 +50,8 @@ Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.log_moneyness_val
 # The size a plan chose for a payoff, and the FFT of its length (FinancialMonteCarlo.jl#94): a dictionary behind a lock.
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_method), Any, Any, Any, Any, Any, Any}
 Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.planned_transform), Any, Any}
+# The method of both models of a ControlVariate (#99).
+Mooncake.@zero_derivative DefaultCtx Tuple{typeof(FinancialFFT.difference_method), Any, Any, Any, Any, Any}
 # The stencils of the interpolations (Carr-Madan, FFTDensityInverter): integer index arrays from the values. As
 # primitives Mooncake runs them on the values; otherwise it broadcasts them over its dual numbers, which on the GPU
 # fails in floor(Int, ·) (#63).

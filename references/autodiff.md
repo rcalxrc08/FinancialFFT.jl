@@ -105,7 +105,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 - The extension marks inactive the hooks (`v_value_mod`, `ignore_derivatives_mod`, whose array method exists for it:
   Enzyme cannot prove a broadcast of the hook over an active array constant) and the setup functions
   (`chernoff_optimum`, `exponential_moment_bound`, `fft_grid`, `carr_madan_damping`, `carr_madan_weights`,
-  `density_integration_grid`), and gives forward and reverse rules (batched) for `brfft_mod`. Keep constant
+  `density_integration_grid`, `difference_method`), and gives forward and reverse rules (batched) for `brfft_mod`. Keep constant
   setup in named functions that it can mark.
 - Mark inactive only a function whose result is not stored next to active data: a constant array kept in a struct with
   active fields (the frequencies of `CosDensity`) makes Enzyme throw `EnzymeRuntimeActivityError`. Such a function stays

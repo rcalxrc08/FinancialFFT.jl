@@ -3,7 +3,7 @@
 # - A given grid (LewisMethod(A, N), CarrMadanMethod(A, Npow), CarrMadanLewisMethod(A, Npow)): the structure keeps the nodes,
 #   their weights and the plans of the FFT; the values, for a LevyProcess, whose exponent is linear in the maturity, are the exponent at the
 #   nodes for a maturity of 1, which every maturity shares.
-# - A tolerance (LewisMethod(ε), CosMethod(ε), CarrMadanMethod(ε), CarrMadanLewisMethod(ε)): the structure keeps the size
+# - A tolerance (LewisMethod(ε), CosMethod(ε), CarrMadanMethod(ε), CarrMadanLewisMethod(ε), a ControlVariate on LewisMethod(ε) or CarrMadanMethod(ε)): the structure keeps the size
 #   chosen for each maturity, kind of payoff and range of strikes, at the parameters of the first price. The grids differ
 #   by maturity, so no exponent is shared.
 # - CosMethod(N) and the density methods keep nothing: their frequencies move with the range of each maturity.
@@ -24,12 +24,13 @@ struct SizedMethods{FT, methodType, transformsType} <: FinancialMonteCarlo.Abstr
     transforms::transformsType # the FFT of each length, or nothing
     lock::ReentrantLock
 end
-const ToleranceMethod = Union{LewisMethod{<:QuadratureTolerance}, CosMethod{<:CosTolerance}, CarrMadanMethod{<:FFTTolerance}, CarrMadanLewisMethod{<:FFTTolerance}}
+const ToleranceMethod = Union{LewisMethod{<:QuadratureTolerance}, ControlVariate{<:Union{LewisMethod{<:QuadratureTolerance}, CarrMadanMethod{<:FFTTolerance}}}, CosMethod{<:CosTolerance}, CarrMadanMethod{<:FFTTolerance}, CarrMadanLewisMethod{<:FFTTolerance}}
 const GridMethod = Union{LewisMethod{<:QuadratureGrid}, CarrMadanMethod{<:FFTGrid}, CarrMadanLewisMethod{<:FFTGrid}}
 
 # The floating-point type of the nodes, as pricer computes it: for the other types (a Float64 payoff on a Float32 plan) a
 # plan prices with pricer.
 plan_float_type(::LewisMethod, model, und, zero_rate, T) = lewis_float_type(model, und, zero_rate, T)
+plan_float_type(method::ControlVariate, model, und, zero_rate, T) = plan_float_type(method.method, model, und, zero_rate, T)
 plan_float_type(::AbstractIntegrationMethod, model, und, zero_rate, T) = fft_float_type(und, zero_rate, T)
 ChainRulesCore.@non_differentiable plan_float_type(::Any, ::Any, ::Any, ::Any, ::Any)
 # at init no maturity is known: one of the type of the spot
@@ -82,10 +83,16 @@ function fixed_method(::Type{FT}, method::CosMethod, model, und, zero_rate, payo
     (; N, tail) = cos_fixed_method(method, model, und, zero_rate, payoff).grid
     return CosMethod(N; tail = to_float_type(FT, tail), mode = method.mode)
 end
-fixed_method_type(::Type{FT}, ::LewisMethod{<:QuadratureTolerance, modeType}) where {FT, modeType} = LewisMethod{QuadratureGrid{FT, Int}, modeType}
-fixed_method_type(::Type{FT}, ::CosMethod{<:CosTolerance, modeType}) where {FT, modeType} = CosMethod{CosTerms{Int, FT}, modeType}
-fixed_method_type(::Type{FT}, ::CarrMadanMethod{<:FFTTolerance, αType, modeType}) where {FT, αType, modeType} = CarrMadanMethod{FFTGrid{FT, Int}, αType, modeType}
-fixed_method_type(::Type{FT}, ::CarrMadanLewisMethod{<:FFTTolerance, modeType}) where {FT, modeType} = CarrMadanLewisMethod{FFTGrid{FT, Int}, modeType}
+function fixed_method(::Type{FT}, method::ControlVariate, model, und, zero_rate, payoff) where {FT}
+    difference = ModelDifference(model, control_reference(method.reference, model, payoff.T))
+    return ControlVariate(fixed_method(FT, method.method, difference, und, zero_rate, payoff), method.reference)
+end
+fixed_method_type(::Type{FT}, method) where {FT} = fixed_method_type(FT, typeof(method))
+fixed_method_type(::Type{FT}, ::Type{ControlVariate{M, R}}) where {FT, M, R} = ControlVariate{fixed_method_type(FT, M), R}
+fixed_method_type(::Type{FT}, ::Type{<:LewisMethod{<:QuadratureTolerance, modeType}}) where {FT, modeType} = LewisMethod{QuadratureGrid{FT, Int}, modeType}
+fixed_method_type(::Type{FT}, ::Type{<:CosMethod{<:CosTolerance, modeType}}) where {FT, modeType} = CosMethod{CosTerms{Int, FT}, modeType}
+fixed_method_type(::Type{FT}, ::Type{<:CarrMadanMethod{<:FFTTolerance, αType, modeType}}) where {FT, αType, modeType} = CarrMadanMethod{FFTGrid{FT, Int}, αType, modeType}
+fixed_method_type(::Type{FT}, ::Type{<:CarrMadanLewisMethod{<:FFTTolerance, modeType}}) where {FT, modeType} = CarrMadanLewisMethod{FFTGrid{FT, Int}, modeType}
 # the FFTs by length, one type each: that of the shortest one
 plan_transforms(::Type{FT}, ::AbstractIntegralMethod) where {FT} = nothing
 plan_transforms(::Type{FT}, method::AbstractFFTMethod) where {FT} = Dict{Int, typeof(real_transform(FT, 16, method.mode))}()
@@ -130,11 +137,14 @@ function FinancialMonteCarlo.widen!(model, und, zero_rate, method::ToleranceMeth
     required = fixed_method(FT, method, model, und, zero_rate, payoff)
     return @lock structure.lock begin
         chosen = get!(structure.methods, key, required)
-        covers(chosen.grid, required.grid) && return false
-        structure.methods[key] = with_grid(chosen, grid_union(chosen.grid, required.grid))
+        covers(method_grid(chosen), method_grid(required)) && return false
+        structure.methods[key] = with_grid(chosen, grid_union(method_grid(chosen), method_grid(required)))
         true
     end
 end
+method_grid(method) = method.grid
+method_grid(method::ControlVariate) = method_grid(method.method)
+with_grid(method::ControlVariate, grid) = ControlVariate(with_grid(method.method, grid), method.reference)
 with_grid(method::LewisMethod, grid) = LewisMethod(grid, method.mode)
 with_grid(method::CosMethod, grid) = CosMethod(grid, method.mode)
 with_grid(method::CarrMadanMethod, grid) = CarrMadanMethod(grid, method.α, method.mode)

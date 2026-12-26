@@ -17,8 +17,9 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
     surface = FinancialMonteCarlo.EuropeanOptionSurface([0.25, 1.0], [Ks, Ks[2:3]], [iscall, iscall[2:3]])
     models = ["BlackScholes" => BlackScholesProcess(0.2), model_cases()...]
     grids = (LewisMethod(400.0, 2001), LewisMethod(400.0, 2000), CarrMadanMethod(400.0, 13), CarrMadanLewisMethod(400.0, 11), CosMethod(256))
-    tolerances_ = (LewisMethod(1e-6), CosMethod(1e-6), CarrMadanMethod(1e-4), CarrMadanLewisMethod(1e-4))
+    tolerances_ = (LewisMethod(1e-6), CosMethod(1e-6), CarrMadanMethod(1e-4), CarrMadanLewisMethod(1e-4), ControlVariate(LewisMethod(1e-6)), ControlVariate(CarrMadanMethod(1e-4)))
     densities = (CosDensityMethod(), FFTDensityInverter())
+    name(method::ControlVariate) = "ControlVariate $(name(method.method))"
     name(method) = "$(nameof(typeof(method))) $(hasproperty(method, :grid) ? nameof(typeof(method.grid)) : "")"
 
     @testset "prices, $(name(method)), $model_name" for method in (grids..., tolerances_..., densities...), (model_name, model) in models
@@ -52,7 +53,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
     end
 
     # the sizes chosen from a tolerance: at the first price of a payoff, kept for other models, larger where asked
-    @testset "sizes, $(name(method))" for (method, ε) in zip(tolerances_, (1e-6, 1e-6, 1e-4, 1e-4))
+    @testset "sizes, $(name(method))" for (method, ε) in zip(tolerances_, (1e-6, 1e-6, 1e-4, 1e-4, 1e-6, 1e-4))
         error(model, prices) = maximum(abs.(prices .- pricer(model, und, zero_rate, LewisMethod(2000.0, 40001), vanilla(1.0))))
         # a near Gaussian law, then a peaked one, whose characteristic function decays slowly in units of its range: every
         # method needs more nodes. Not Black–Scholes: COS takes the same terms whatever the volatility (#155).
@@ -82,7 +83,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test threaded == [pricer(wide, und, zero_rate, method, smile) for smile in smiles]
     end
 
-    @testset "float types, $(name(method))" for method in (grids..., LewisMethod(1.0f-2), CosMethod(1.0f-2), CarrMadanMethod(1.0f-1), CarrMadanLewisMethod(1.0f-1))
+    @testset "float types, $(name(method))" for method in (grids..., LewisMethod(1.0f-2), CosMethod(1.0f-2), CarrMadanMethod(1.0f-1), CarrMadanLewisMethod(1.0f-1), ControlVariate(LewisMethod(1.0f-2)))
         und32, rate32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
         smile32 = FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32.(Ks), iscall)
         for model32 in (VarianceGammaProcess(0.2f0, 0.03f0, 0.01f0), HestonProcess(0.3f0, 0.2f0, 0.0f0, 1.5f0, -0.7f0, 0.04f0))
@@ -100,7 +101,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
     # tolerance, with an FFT or without.
     vg(x) = VarianceGammaProcess(x[1], x[2], x[3])
     heston(x) = HestonProcess(x[1], x[2], 0.0, 1.5, -0.7, x[3])
-    @testset "AD, $(name(method)), $build" for (method, build) in ((grids[1], vg), (grids[1], heston), (grids[3], vg), (grids[4], vg), (tolerances_[2], heston), (tolerances_[3], heston))
+    @testset "AD, $(name(method)), $build" for (method, build) in ((grids[1], vg), (grids[1], heston), (grids[3], vg), (grids[4], vg), (tolerances_[2], heston), (tolerances_[3], heston), (tolerances_[5], heston))
         x0 = [0.2, 0.03, 0.04]
         first_smile, second_smile = vanilla(0.25), binary(1.0)
         price(x) = sum(pricer(build(x), und, zero_rate, method, first_smile)) + sum(pricer(build(x), und, zero_rate, method, second_smile))
