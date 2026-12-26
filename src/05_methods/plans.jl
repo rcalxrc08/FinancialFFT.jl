@@ -80,10 +80,10 @@ function fixed_method(::Type{FT}, method::CarrMadanLewisMethod, model, und, zero
 end
 function fixed_method(::Type{FT}, method::CosMethod, model, und, zero_rate, payoff) where {FT}
     (; N, tail) = cos_fixed_method(method, model, und, zero_rate, payoff).grid
-    return CosMethod(N; tail = to_float_type(FT, tail), mode = method.mode)
+    return CosMethod(N; tail = map(t -> to_float_type(FT, t), tail), mode = method.mode)
 end
 fixed_method_type(::Type{FT}, ::LewisMethod{<:QuadratureTolerance, modeType}) where {FT, modeType} = LewisMethod{QuadratureGrid{FT, Int}, modeType}
-fixed_method_type(::Type{FT}, ::CosMethod{<:CosTolerance, modeType}) where {FT, modeType} = CosMethod{CosTerms{Int, FT}, modeType}
+fixed_method_type(::Type{FT}, ::CosMethod{<:CosTolerance, modeType}) where {FT, modeType} = CosMethod{CosTerms{Int, Tuple{FT, FT}}, modeType}
 fixed_method_type(::Type{FT}, ::CarrMadanMethod{<:FFTTolerance, αType, modeType}) where {FT, αType, modeType} = CarrMadanMethod{FFTGrid{FT, Int}, αType, modeType}
 fixed_method_type(::Type{FT}, ::CarrMadanLewisMethod{<:FFTTolerance, modeType}) where {FT, modeType} = CarrMadanLewisMethod{FFTGrid{FT, Int}, modeType}
 # the FFTs by length, one type each: that of the shortest one
@@ -160,9 +160,9 @@ end
 # COS: a tail as small (a range as wide), and terms that reach the same frequency on it. A smaller tail widens the range,
 # and the terms needed grow with its width: scaled by the ratio of the logs of the tails, never below the ratio of the widths (that of a
 # Gaussian tail is its square root, an exponential tail adds a constant, and the spread of the strikes does not scale).
-scaled_terms(grid::CosTerms, tail) = ceil(Int, grid.N * max(log(tail) / log(grid.tail), one(tail)))
-covers(chosen::CosTerms, required::CosTerms) = chosen.tail <= required.tail && chosen.N >= scaled_terms(required, chosen.tail)
+scaled_terms(grid::CosTerms, tail) = ceil(Int, grid.N * max(maximum(map((t, chosen) -> log(t) / log(chosen), tail, grid.tail)), one(eltype(tail))))
+covers(chosen::CosTerms, required::CosTerms) = all(map(<=, chosen.tail, required.tail)) && chosen.N >= scaled_terms(required, chosen.tail)
 function grid_union(chosen::CosTerms, required::CosTerms)
-    tail = min(chosen.tail, required.tail)
+    tail = map(min, chosen.tail, required.tail)
     return CosTerms(max(scaled_terms(chosen, tail), scaled_terms(required, tail)), tail)
 end

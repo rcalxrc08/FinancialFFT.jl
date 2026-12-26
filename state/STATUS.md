@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-25
 
 ## Current focus
 
+#174 (unreleased, D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms. The GPU suite was not run on it. PR #172 (the search of the range started from the first price) keeps one tail for the
+two sides: whichever is merged second adapts `CosPlannedTerms` or the pair. Its kept optima would also pay for most of the longer choice here.
+
 #166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
 `CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.
 

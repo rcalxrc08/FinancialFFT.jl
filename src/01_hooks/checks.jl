@@ -23,6 +23,7 @@ end
 check_damping(α) = check_domain(α > 0, α, "α must be positive")
 check_nodes(N) = check_domain(N > 2, N, "N must be greater than 2")
 check_cos_tail(::Nothing) = nothing
+check_cos_tail(tail::Tuple) = foreach(check_cos_tail, tail)
 check_cos_tail(tail) = check_domain(0 < tail < 1, tail, "the tail probability must be in (0, 1)")
 function check_lewis(A, N)
     check_domain(A > 0, A, "A must be positive")

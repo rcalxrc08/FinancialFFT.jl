@@ -97,6 +97,8 @@
         @test pricer(heston, und, zero_rate, CosMethod(256; tail = 1e-14), smile) == pricer(heston, und, zero_rate, CosMethod(256), smile)
         @test_throws DomainError CosMethod(256; tail = 0.0)
         @test_throws DomainError CosMethod(256; tail = 1.0)
+        @test_throws DomainError CosMethod(256; tail = (1e-8, 0.0))
+        @test pricer(heston, und, zero_rate, CosMethod(256; tail = (1e-9, 1e-9)), smile) == pricer(heston, und, zero_rate, CosMethod(256; tail = 1e-9), smile)
         reference = pricer(heston, und, zero_rate, CosMethod(2^14), smile)
         @test maximum(abs.(pricer(heston, und, zero_rate, CosMethod(512; tail = 1e-8), smile) .- reference)) < 1e-8
         # 96 terms: 2e-5 with the default tail, 1e-7 with 1e-8 (2026-12-13)
@@ -119,14 +121,15 @@
             method = CosMethod(ε)
             fixed = FinancialFFT.cos_fixed_method(method, heston, und, zero_rate, opt)
             @test fixed isa CosMethod{<:FinancialFFT.CosTerms}
-            @test fixed.grid.tail ≈ ε / (4 * maximum(opt.K) * exp(-r * opt.T))
+            # each side has its own tail, larger than that of an error of the whole strike for each path outside (#174)
+            @test all(ε / (4 * maximum(opt.K) * exp(-r * opt.T)) .< fixed.grid.tail .<= 1e-4)
             @test pricer(heston, und, zero_rate, fixed, opt) == pricer(heston, und, zero_rate, method, opt)
         end
         @test FinancialFFT.cos_fixed_method(CosMethod(256), heston, und, zero_rate, smile) == CosMethod(256)
     end
     # gradient_tolerance (#148): the relative derivatives θ ∂V/∂θ in the spot, the rates and every parameter of the model, in
-    # units of the price. The series of the price alone leaves them several ε off (3-20 ε here), the range does not matter:
-    # its tail ε / (4P) adds less than 1e-3 ε to them. References: a range of 1e-16 with 4096 terms, blsprice for the Hessian.
+    # units of the price. The series of the price alone leaves them several ε off (3-20 ε here), and the range of the price alone up to a few ε (#174):
+    # with a gradient tolerance the range is wider. References: a range of 1e-16 with 4096 terms, blsprice for the Hessian.
     @testset "gradient tolerance, $model_name" for (model_name, model_of, p) in (("Black Scholes", p -> BlackScholesProcess(p[1]), [0.2]), ("Variance Gamma", p -> VarianceGammaProcess(p...), [0.2, 0.03, 0.01]), ("Heston", p -> HestonProcess(p[1], p[2], 0.0, p[3], p[4], p[5]), [0.3, 0.2, 1.5, -0.7, 0.04]))
         ε = 1e-7
         smile = FinancialMonteCarlo.EuropeanOptionSmile(0.1, [70.0, 100.0, 130.0], [false, true, true])
@@ -138,22 +141,38 @@
         both = CosMethod(ε; gradient_tolerance = ε)
         @test maximum(abs.(prices(both, x) .- prices(reference, x))) < ε
         @test error_of(both) < ε < error_of(CosMethod(ε))
-        tail = FinancialFFT.cos_fixed_method(CosMethod(ε), model_of(p), und, zero_rate, smile).grid.tail
-        @test error_of(CosMethod(2^12; tail = tail)) < ε / 100
+        tail_of(method) = FinancialFFT.cos_fixed_method(method, model_of(p), und, zero_rate, smile).grid.tail
+        @test all(tail_of(both) .< tail_of(CosMethod(ε)))
+        @test error_of(CosMethod(2^12; tail = tail_of(both))) < ε / 2
         # a loose gradient tolerance leaves the terms of the price
         @test prices(CosMethod(ε; gradient_tolerance = 1.0), x) == prices(CosMethod(ε), x)
         total(x) = sum(prices(both, x))
         @test only(Zygote.gradient(total, x)) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
         @test mooncake_gradient(total, x) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
     end
-    # the second derivatives do not need a smaller tail either (the reason of the former floor of 1e-14)
+    # the second derivatives with the range of a gradient tolerance
     @testset "second derivatives with the tail of the tolerance" begin
         ε = 1e-6
         x = [S0, 0.2]
-        tail = FinancialFFT.cos_fixed_method(CosMethod(ε), BlackScholesProcess(x[2]), und, zero_rate, EuropeanOption(1.0, 105.0)).grid.tail
+        tail = FinancialFFT.cos_fixed_method(CosMethod(ε; gradient_tolerance = ε), BlackScholesProcess(x[2]), und, zero_rate, EuropeanOption(1.0, 105.0)).grid.tail
         hessian = ForwardDiff.hessian(x -> pricer(BlackScholesProcess(x[2]), Underlying(x[1], d), zero_rate, CosMethod(256; tail = tail), EuropeanOption(1.0, 105.0)), x)
         exact = ForwardDiff.hessian(x -> blsprice(x[1], 105.0, r, 1.0, x[2], d), x)
         @test maximum(abs.(hessian .- exact) .* (x * x')) < ε
+    end
+    # The range of CosMethod(ε) (#174): what the periodic extension costs, not the strike for every path outside. The error of the range alone (as many terms
+    # as it takes) is below ε / 2 on each model, vanilla and binary, with strikes on one side of the spot, few finite moments and a loose tolerance too, and the
+    # range is shorter than that of a tail ε / 4P on each side.
+    @testset "range of CosMethod(ε), $(nameof(typeof(model))), $payoff" for model in (BlackScholesProcess(0.2), MertonProcess(0.1, 0.8, -0.1, 0.15), KouProcess(0.1, 1.5, 0.3, 12.0, 2.5), KouProcess(0.1, 1.5, 0.7, 3.0, 9.0), VarianceGammaProcess(0.2, -0.1, 0.02), NormalInverseGaussianProcess(0.2, -0.1, 0.2), HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)), payoff in (FinancialMonteCarlo.EuropeanOptionSmile, FinancialMonteCarlo.BinaryEuropeanOptionSmile)
+        width(tail, opt) = ((a, b, _) = FinancialFFT.cos_range_and_terms(CosMethod(8; tail = tail).grid, model, und, zero_rate, opt); b - a)
+        for T in (0.1, 2.0), ks in ([60.0, 100.0, 150.0], [40.0, 50.0], [180.0, 220.0]), ε in (1e-1, 1e-4, 1e-8)
+            opt = payoff(T, ks, isodd.(eachindex(ks)))
+            fixed = FinancialFFT.cos_fixed_method(CosMethod(ε), model, und, zero_rate, opt)
+            reference = pricer(model, und, zero_rate, CosMethod(2^13), opt)
+            @test maximum(abs.(pricer(model, und, zero_rate, CosMethod(2^13; tail = fixed.grid.tail), opt) .- reference)) < ε / 2
+            @test maximum(abs.(pricer(model, und, zero_rate, fixed, opt) .- reference)) < ε
+            P = payoff === FinancialMonteCarlo.EuropeanOptionSmile ? maximum(ks) : 1.0
+            @test width(fixed.grid.tail, opt) <= width(min(ε / (4 * P * exp(-r * T)), 1e-4), opt) * (1 + 1e-6)
+        end
     end
     @test_throws DomainError CosMethod(1e-6; gradient_tolerance = 0.0)
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8; gradient_tolerance = 1e-6), last(smiles(1.0)[1]))) isa Vector{Float64}
@@ -169,12 +188,12 @@
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError CosMethod(-1e-8)
     # FinancialFFT#101: Kou with rare up jumps (the DAX optimum of a Kou calibration) has a range [-4.2, 32.2] at T = 1/6,
-    # where CosMethod(512) errs by 1e-2; the tolerance asks for more than 1000 terms
+    # where CosMethod(512) errs by 1e-2 and a range outside which every path costs the strike takes 1456 terms (621 with that of #174, 2026-12-26)
     @testset "Kou with rare up jumps (#101)" begin
         model = KouProcess(0.117, 1.57, 7e-10, 1.00002, 9.12)
         opt = FinancialMonteCarlo.EuropeanOptionSmile(1 / 6, collect(70.0:5.0:130.0), collect(70.0:5.0:130.0) .>= 100.0)
         method = CosMethod(1e-9)
-        @test last(FinancialFFT.cos_range_and_terms(method.grid, model, und, zero_rate, opt)) > 1000
+        @test last(FinancialFFT.cos_range_and_terms(method.grid, model, und, zero_rate, opt)) > 512
         @test maximum(abs.(pricer(model, und, zero_rate, method, opt) .- pricer(model, und, zero_rate, LewisMethod(1e-12), opt))) < 1e-9
     end
     @test FinancialFFT.quadrature_grid(LewisMethod(600.0, 20000).grid, LewisMethod(600.0, 20000), BlackScholesProcess(0.2), und, zero_rate, EuropeanOption(1.0, 100.0)) == (600.0, 20000)
