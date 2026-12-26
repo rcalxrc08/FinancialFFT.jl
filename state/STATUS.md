@@ -5,6 +5,10 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
+Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of
+the time value, needs about 0.3 of the terms of `CosMethod(ε)` on random parameters of the six models, from `ψ` and its moment strip alone.
+A prototype; no pricing code changed.
+
 #151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
 the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
 
