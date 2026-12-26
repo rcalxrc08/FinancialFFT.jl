@@ -25,6 +25,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `v_value_mod` alone is the identity for Mooncake on floats: a constant that must not move under Mooncake goes through
   `ignore_derivatives_mod` (the ranges of `CosDensity` and `CosMethod`: through `v_value_mod` their Mooncake gradients
   were 1e-8 and 2e-8 off, #106, #108). `v_value_mod` stays where only the value is read (a test, an integer).
+- One list, `CONSTANTS` in `src/01_hooks/constants.jl`, says what is a constant (#166, D-027): the Enzyme and Mooncake extensions define their
+  rules in a loop over it, and the exceptions of each back-end are next to it with their reason. ChainRules reads the
+  `@non_differentiable` next to each function, and the suite `constants` compares the two.
 - The range of `CosMethod` is not a constant (#64, D-016): the optima `s*` of its Chernoff bound go through
   `ignore_derivatives_mod` (`chernoff_optimum_constant`, a zero-derivative primitive for Mooncake, inactive for Enzyme,
   like `cos_bound_and_terms`), and the ends `t(s*; θ)`, the frequencies and the coefficients carry derivatives
@@ -62,7 +65,8 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 ## Mooncake (0.5)
 
 - `brfft_mod` is a primitive with `frule!!`/`rrule!!` (Mooncake cannot differentiate the FFTW plan);
-  `ignore_derivatives_mod` is a zero-derivative primitive (`v_value_mod` is the identity on IEEE floats, inlined).
+  the constants (`CONSTANTS`, #166) are zero-derivative primitives for any arguments, `v_value_mod` excepted (the identity on IEEE floats,
+  inlined). An output must not share an array with an argument (Mooncake's `@zero_derivative`).
 - Broadcasts over CPU arrays without a rule of ours go through Mooncake's reverse mode one element at a time
   (chalk-lab/Mooncake.jl#1375, open: 3-26x slower than Zygote on cheap kernels); the Clenshaw sums and `brfft_mod`
   have rules. Re-time the Mooncake gradients when it is fixed.
@@ -102,11 +106,10 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 - Supported on the CPU, every method and density, forward and reverse (suite `enzyme`, which loads Enzyme itself;
   tolerance `enzyme` in `cases.jl`), through an extension on EnzymeCore, never through Enzyme-specific core code.
-- The extension marks inactive the hooks (`v_value_mod`, `ignore_derivatives_mod`, whose array method exists for it:
-  Enzyme cannot prove a broadcast of the hook over an active array constant) and the setup functions
-  (`chernoff_optimum`, `exponential_moment_bound`, `fft_grid`, `carr_madan_damping`, `carr_madan_weights`,
-  `density_integration_grid`), and gives forward and reverse rules (batched) for `brfft_mod`. Keep constant
-  setup in named functions that it can mark.
+- The extension marks inactive the functions of `CONSTANTS` but `NOT_ENZYME` (#166): the hooks (`ignore_derivatives_mod`
+  has an array method for it: Enzyme cannot prove a broadcast of the hook over an active array constant) and the setup
+  functions. It gives forward and reverse rules (batched) for `brfft_mod`. Keep constant setup in named functions that
+  the list can name.
 - Mark inactive only a function whose result is not stored next to active data: a constant array kept in a struct with
   active fields (the frequencies of `CosDensity`) makes Enzyme throw `EnzymeRuntimeActivityError`. Such a function stays
   active (`cos_density_frequencies`); `cos_frequencies` of the COS pricer, which stores nothing, is inactive (D-014), and so are

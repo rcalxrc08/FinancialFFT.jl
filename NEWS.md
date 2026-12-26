@@ -1,5 +1,12 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- Mooncake gradients of the methods that choose their grid from a tolerance: `CarrMadanMethod(ε)` and `CarrMadanLewisMethod(ε)` 6-8x faster, `LewisMethod(ε)`
+  about 1.5x (Heston, a smile of 11 strikes; #166). Mooncake differentiated the choice of the grid and dropped the result. Same derivatives.
+- The constants for differentiation are one list, from which the rules for Enzyme and Mooncake are defined (#166). `FinancialFFT.cos_fixed_method` is now a
+  constant for them too, as it was for Zygote.
+
 ## 0.11.7 (2026-12-25)
 
 - A new Lévy model says so with its supertype, `FinancialMonteCarlo.LevyProcess` (FinancialMonteCarlo.jl#145): its exponent for a unit of time is then
