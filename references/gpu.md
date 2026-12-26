@@ -2,7 +2,7 @@
 
 _What runs on the device and what each back-end cannot do there._ (Layer 3 reference.)
 
-- `FinancialMonteCarlo.AbstractMode` (`SerialMode`, `MultiThreading`, `AbstractCudaMode`; `BaseMode` before 0.6) is the
+- `FinancialMonteCarlo.AbstractMode` (`SerialMode`, `MultiThreading`, `CudaMode`; `BaseMode` before 0.6) is the
   `mode` field of every method (`methods.md`, "Dispatch design").
 - CUDA extension: `grid_interpolate` of a number on the device; the grids go to the device through `adapt_array`,
   which is `FinancialMonteCarlo.to_mode`, whose CUDA extension makes `CuArray`s keeping the element type.

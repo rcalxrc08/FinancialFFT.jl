@@ -11,6 +11,9 @@ FinancialMonteCarlo.jl#94). The CPU suites pass on Julia 1.13. Before the releas
 #166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
 `CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.
 
+FinancialMonteCarlo 0.13 (its #147, #140; branch `fmc-0.13`, after its release): the types of the models have no number type, a Lévy model of a user is a
+`<: LevyProcess`. Only the compat and a test change here.
+
 0.11.7 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #170): the Lévy models are the subtypes of `LevyProcess` of FinancialMonteCarlo 0.12.4, the list `linear_in_maturity` is
 gone. Older versions of FinancialMonteCarlo have Heston under `LevyProcess`: never lower the compat below 0.12.4.
 

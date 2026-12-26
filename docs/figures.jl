@@ -60,7 +60,7 @@ function smiles_figure(theme)
     p = base_plot(theme; title = "Implied volatility at T = 1, from one smile per model", xlabel = "strike", ylabel = "implied volatility", legend = :outerright, size = (900, 430))
     for (j, (name, model)) in enumerate(showcase_models())
         calls = strikes .>= S0
-        prices = pricer(model, und, zero_rate, CosMethod(2^10), FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, calls))
+        prices = pricer(model, und, zero_rate, CosMethod(2^10), EuropeanOptionSmile(T, strikes, calls))
         vols = blsimpv.(S0, strikes, r, T, prices, d, calls)
         # markers every 15 strikes only: the line carries the data, the markers the identity
         plot!(p, strikes, vols; label = nothing, color = theme.series[j], linewidth = 2)

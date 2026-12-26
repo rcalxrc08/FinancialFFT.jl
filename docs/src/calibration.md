@@ -68,7 +68,7 @@ maturities = [0.25, 0.5, 1.0, 2.0]
 strikes = collect(70.0:5.0:130.0)
 forward(T) = S0 * exp((r - d) * T)
 # out of the money: puts below the forward, calls above
-smiles = [FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= forward(T)) for T in maturities]
+smiles = [EuropeanOptionSmile(T, strikes, strikes .>= forward(T)) for T in maturities]
 quote_T = repeat(maturities; inner = length(strikes))
 quote_K = repeat(strikes, length(maturities))
 quote_call = quote_K .>= forward.(quote_T)
@@ -255,7 +255,7 @@ CPU, which is what the `Array` in `calibrate` is for:
 
 ```julia
 using CUDA
-method = CosMethod(2^9; mode = FinancialMonteCarlo.CudaMode())
+method = CosMethod(2^9; mode = CudaMode())
 quote_T, quote_K, quote_call = CuArray(quote_T), CuArray(quote_K), CuArray(quote_call)
 market_prices = model_prices(p_market) .* (1 .+ 0.01 .* sin.(CuArray(1:length(quote_K))))
 x = calibrate(implied_vols(market_prices))

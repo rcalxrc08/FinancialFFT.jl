@@ -3,7 +3,7 @@
 using Enzyme: Enzyme
 
 # A Lévy model of a user, Black-Scholes by its variance: with the supertype, the exponent for a unit of time is all it needs
-struct VarianceProcess{num <: Number} <: FinancialMonteCarlo.LevyProcess{num}
+struct VarianceProcess{num <: Number} <: FinancialMonteCarlo.LevyProcess
     v::num
 end
 FinancialFFT.characteristic_exponent_i(imv, model::VarianceProcess) = imv * imv * (model.v / 2)
@@ -47,7 +47,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
             @test plan.model === model
         end
         plan = init(method, last(models[4]), und, zero_rate)
-        rates = ZeroRate(FinancialMonteCarlo.Curve([0.01, 0.03], 2.0))
+        rates = ZeroRate(FinancialMonteCarlo.RateCurve([0.01, 0.03], 2.0))
         @test solve(with_market(plan, Underlying(90.0), rates), surface) == pricer(plan.model, Underlying(90.0), rates, method, surface)
     end
 
