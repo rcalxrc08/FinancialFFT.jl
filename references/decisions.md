@@ -435,7 +435,7 @@ were set at the same time.
   reference is Black–Scholes with `σ² T = -8 log E[(S_T / F)^(1/2)]`, which exists for every model.
 - **Why:** about a third of the terms of `CosMethod(ε)`, from `exponential_moment_bound` alone, so a model of a user has it too (the author's request: no
   bound specific to a model). The Lewis function of the log-strike decays like `exp(-|k| / 2)` because of the payoff, and that part is common to the two models.
-- **Consequences:** a model that declares no bound gets the step of `LewisMethod(ε)`. The Float64 floor does not move (the first aim of #99). COS gains nothing.
+- **Consequences:** a one-off price is usually slower than with `CosMethod(ε)` (the choice of the nodes): it is for the plans. A model that declares no bound gets the step of `LewisMethod(ε)`. The Float64 floor does not move (the first aim of #99). COS gains nothing.
   Binaries use FinancialToolbox's `blsbin`, which FinancialClosedForms does not have. The mixture and the shifted models can be references once they have an exponent here (#82).
 - **Rejected:** a wrapped model whose exponent is `log(φ - φ_ref)` (no derivative where the two are equal, and the constant terms of each method to undo); kernels that sum
   `φ - φ_ref` in one pass (up to 40% faster, code in every method); choosing the nodes by comparison with a fine grid (fewer still, from `ψ` alone, but far off at strikes in between);

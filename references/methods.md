@@ -202,6 +202,12 @@ which it does not have.
   a moment bound of 2.1, where `CarrMadanMethod(ε)` errs by 545 ε too (rounding); without a declared bound 2.5-8.5 times those of COS.
 - **Fewest nodes in hindsight**, Heston, T = 1, error 1e-4: Lewis 208 → 13, Carr-Madan 256 → 32, Carr-Madan-Lewis 512 → 32, COS 29 → 29.
 - **Time**, 13 DAX strikes, Heston, ε = 1e-2, 1e-4, 1e-6: 7.8, 9.4, 11.7 μs on given nodes against 13.8, 21.1, 31.6 for COS; choosing them about 50 μs (Carr-Madan 650), hence the plans.
+  Whole prices, 11 strikes, ε = 1e-6 (2026-12-26, FinancialMonteCarlo 0.13, two runs), against `CosMethod(ε)` of 0.11.8: one-off, Kou 30-36 μs against 21-22, Heston 55 against 37-38,
+  Merton 23 against 10, Variance Gamma 29-36 against 14-19; nine maturities with one plan, 54-64 against 110-127, 68-72 against 99-107, 34-36 against 16-19, 36-53 against 27-42.
+  One-off time over that of `CosMethod(ε)`, T = 0.1 and 1, ε = 1e-4 and 1e-8, 2 to 101 strikes: Heston 1.3-1.7, Heston DAX 1.0-1.5, Merton 2.0-2.3, Variance Gamma 1.5-2.0,
+  Kou 0.7-1.1 at T = 0.1 (187 and 438 terms of COS), 1.0-1.4 at T = 1.
+  `ControlVariate(CarrMadanMethod(ε))` with the plan: 0.45-0.49 of the time of `CarrMadanMethod(ε)` on Heston, 0.2-0.3 on Merton and Variance Gamma, 1.3-1.5 on Kou.
+  Count the terms of Lewis as `(N + 1) ÷ 2`: its `N` nodes are symmetric and half of them are evaluated.
   A kernel that sums the difference in one pass was up to 40% faster and needed code in every method: dropped.
 
 ## COS (`cos.jl`)

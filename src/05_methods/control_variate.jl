@@ -11,7 +11,8 @@
 
 Prices with `method` and a control variate: `method` prices the model and a reference model on the same nodes, and the difference is
 added to the closed form of the reference. The errors of the two prices cancel in part, so the method needs fewer nodes for the same
-error: `ControlVariate(LewisMethod(ε))` about a third of the terms of [`CosMethod`](@ref)`(ε)`.
+error: `ControlVariate(LewisMethod(ε))` about a third of the terms of [`CosMethod`](@ref)`(ε)`. A one-off price is usually slower than with
+`CosMethod(ε)`, because choosing the nodes costs more than it saves: use it with a pricing plan, which chooses them once.
 
 # Arguments
 - `method`: any pricing method of the package, in its execution mode. The nodes are chosen for the difference with [`LewisMethod`](@ref)`(ε)` and

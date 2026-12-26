@@ -342,8 +342,11 @@ sized(method) = FinancialFFT.fixed_method(Float64, method, heston, und, zero_rat
 [(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]
 ```
 
-The tolerance is that of the prices. Their derivatives err more, as with the other methods: ask for a smaller `ε` when they matter. Choosing the nodes costs
-several prices, so use a [plan](#Many-prices-of-one-model) when the same strikes are priced many times.
+The tolerance is that of the prices. Their derivatives err more, as with the other methods: ask for a smaller `ε` when they matter.
+
+Fewer evaluations are not always a faster price. Choosing the nodes costs several prices, so a one-off price is usually slower than with `CosMethod(ε)`: 1.3 to 2.3
+times for Heston, Merton and Variance Gamma. It is about even, or a little faster, only where COS needs hundreds of terms (Kou at a maturity of 0.1).
+A [plan](#Many-prices-of-one-model) chooses them once, for each maturity. With it the control variate can be faster than `CosMethod(ε)` for the models whose COS needs many terms, such as Heston, and stays slower where COS needs about 20 (Merton, Variance Gamma).
 
 The parameters of all these methods are constants for differentiation. Choosing them costs about one price, at every
 price: when the same strikes are priced many times (a calibration), a [plan](#Many-prices-of-one-model) chooses them once. The bounds do not cover the rounding: `ε` must stay above the floating-point floor of the
