@@ -1,7 +1,7 @@
 # Stage 05: pricing methods
 
-The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters from a tolerance, Lewis, COS; the
-pricing plans.
+The method structs and their `pricer`s: Carr-Madan, Carr-Madan-Lewis, parameters from a tolerance, Lewis, COS, a
+control variate on any of them; the pricing plans.
 
 ## Inputs
 
@@ -12,6 +12,7 @@ pricing plans.
 | `fft_parameters.jl` | `fft_grid` for `FFTTolerance`: interpolation, truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
 | `lewis.jl` | `LewisMethod`, `QuadratureGrid`, `QuadratureTolerance`, `quadrature_grid`, `lewis_nodes`, `lewis_exponent`, `lewis_price`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
 | `cos.jl` | `CosMethod`, `CosTerms`, `CosTolerance`, `CosPlannedTerms` (the terms, tail and optima a plan keeps), `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_log_tail` (the `tail` of `CosMethod(N; tail)`), `cos_tolerance_choice` (tails and `N` of `CosMethod(ε)`, the derivatives weighted in with `gradient_tolerance`, D-022), `cos_fixed_method` (the fixed form of `CosMethod(ε)` at given parameters), `cos_tails` (its range from the cost of the mirrored paths, D-030), `cos_payoff_envelope`, the range of each strike (`cos_payoff_length`, `cos_payoff_end`, D-023), the shared coefficients (`cos_density_coefficient`, `cos_series_re`, `cos_series_im`), `cos_put` (per mode: `cos_put_sum` on `cos_clenshaw_sums` in `SerialMode`, one option per strike sum, a smile through `clenshaw_exp_sums`; `cos_put_device` elsewhere, on the kernels of `src/03_utils/phased_cos_sum.jl` and `cos_payoff_sums.jl`) |
+| `control_variate.jl` | `ControlVariate`, `control_reference`, `reference_price` (the closed forms), `ModelDifference`, `difference_method` (the nodes of a method for a difference), `difference_aliasing_distance`, `moment_bound_declared` (D-029) |
 | `plans.jl` | the plans of FinancialMonteCarlo (`init`, `solve`, `with_model`, `with_market`, `widen!`): `FixedGrid` (nodes, weights, FFT plans, the exponent of a `LevyProcess` shared by the maturities, or the part of Heston's without the maturity, D-028), `SizedMethods` (the sizes chosen from a tolerance, `covers`, `grid_union`), D-024 |
 | `references/methods.md` | dispatch, quadratures, each method's design and measurements |
 | `references/fft_utils.md` | interpolation, Clenshaw, payoff conversions |
@@ -35,7 +36,7 @@ pricing plans.
 ## Outputs
 
 Prices in the float type of the inputs, smiles as vectors. Checked by `test/black_scholes_test.jl`,
-`test/gradients_test.jl`, `test/fft_parameters_test.jl`, `test/other_models_test.jl`, `test/multiple_options_test.jl`,
+`test/gradients_test.jl`, `test/fft_parameters_test.jl`, `test/control_variate_test.jl`, `test/other_models_test.jl`, `test/multiple_options_test.jl`,
 `test/enzyme_test.jl`, `test/plans_test.jl`, `test/gpu_test.jl`.
 
 ## Verify (Kaimon)
@@ -48,4 +49,4 @@ Setup: `using FinancialFFT, FinancialMonteCarlo, FinancialToolbox`; `bs, und = B
 | `pricer(bs, und, r, CosMethod(256), opt) - blsprice(100.0, 100.0, 0.01, 1.0, 0.2, 0.0)` | below 1e-10 |
 | `@inferred pricer(bs, und, r, LewisMethod(400.0, 2^12), opt)` | `Float64` |
 | `solve(init(LewisMethod(400.0, 2^12), bs, und, r), opt) == pricer(bs, und, r, LewisMethod(400.0, 2^12), opt)` | `true` |
-| `run_tests()` with `test_args = ["black_scholes", "fft_parameters", "plans"]` | pass |
+| `run_tests()` with `test_args = ["black_scholes", "fft_parameters", "control_variate", "plans"]` | pass |

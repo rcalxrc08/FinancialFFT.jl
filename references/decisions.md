@@ -428,6 +428,20 @@ were set at the same time.
   each maturity once per model.
 - **Status:** active; completes D-024.
 
+## D-029 (2026-12-26, #99) A control variate on top of any method, two prices on the same nodes
+
+- **Decision:** `ControlVariate(method; reference)` prices the model and the reference with `method` on the same nodes and adds the difference to the
+  closed form of the reference, from FinancialClosedForms.jl. It knows no method; `difference_method` lets one choose its nodes for the difference. The default
+  reference is Black–Scholes with `σ² T = -8 log E[(S_T / F)^(1/2)]`, which exists for every model.
+- **Why:** about a third of the terms of `CosMethod(ε)`, from `exponential_moment_bound` alone, so a model of a user has it too (the author's request: no
+  bound specific to a model). The Lewis function of the log-strike decays like `exp(-|k| / 2)` because of the payoff, and that part is common to the two models.
+- **Consequences:** a model that declares no bound gets the step of `LewisMethod(ε)`. The Float64 floor does not move (the first aim of #99). COS gains nothing.
+  Binaries use FinancialToolbox's `blsbin`, which FinancialClosedForms does not have. The mixture and the shifted models can be references once they have an exponent here (#82).
+- **Rejected:** a wrapped model whose exponent is `log(φ - φ_ref)` (no derivative where the two are equal, and the constant terms of each method to undo); kernels that sum
+  `φ - φ_ref` in one pass (up to 40% faster, code in every method); choosing the nodes by comparison with a fine grid (fewer still, from `ψ` alone, but far off at strikes in between);
+  finding the moments from `ψ` on circles (`state/2026-12-26-fewer-terms.md`: works, 110 μs a side).
+- **Status:** active.
+
 ## D-030 (2026-12-26, #174) `CosMethod(ε)`: the range from the cost of the mirrored paths
 
 - **Decision:** each end of the range of `CosMethod(ε)` is where a Chernoff bound of the error of the periodic extension is `ε / 4`, with the payoff inside the bound,

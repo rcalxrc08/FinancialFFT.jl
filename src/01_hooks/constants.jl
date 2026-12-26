@@ -48,6 +48,8 @@ const CONSTANTS = (
     cos_fixed_method,
     cos_term_indices,
     cos_first_term_flags,
+    # the nodes of a ControlVariate (#99)
+    difference_method,
     plan_float_type,
     # a dictionary behind a lock (FinancialMonteCarlo.jl#94)
     planned_method,

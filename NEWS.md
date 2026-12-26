@@ -6,6 +6,10 @@
   payoff and that of its mirror image in the range, not the strike. The prices move within `ε`. Choosing takes a little longer, so the gain is in the
   prices that reuse a choice: `FinancialFFT.cos_fixed_method`, the pricing plans, many strikes. With a `gradient_tolerance` the range takes the derivatives into account.
 - `CosMethod(N; tail)` takes a pair too, `tail = (lower, upper)`, and `FinancialFFT.cos_fixed_method` returns one.
+- `ControlVariate(method; reference = nothing)` (#99): any pricing method on the difference between the model and Black–Scholes, whose closed
+  form is added back. `ControlVariate(LewisMethod(ε))` needs 0.3-0.5 of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
+  2-16 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
+  `LewisMethod(ε)` keeps the step that is safe for every model. Nothing changes for the other methods. New dependency: FinancialClosedForms.jl.
 - Pricing plans of Heston on a given grid (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the part of its exponent that
   does not depend on the maturity is computed once. Nine maturities are priced 1.6-2.8x faster, their ForwardDiff gradients 1.2-1.8x, and 1.5-1.9x
   with Zygote, Mooncake and Enzyme (Lewis, one set of parameters). `pricer` is up to 1.2x faster too: `exp(-γT)` is not computed where it is below rounding. Heston prices change by rounding only.
