@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.11.9 (2026-12-26)
 
 - `CosMethod(ε)` chooses a shorter range and needs 15-35% fewer terms, within the same tolerance (#174). A path outside the range costs the difference between its
   payoff and that of its mirror image in the range, not the strike. The prices move within `ε`. Choosing takes a little longer, so the gain is in the
