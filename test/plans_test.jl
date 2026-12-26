@@ -78,8 +78,11 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
             smile = FinancialMonteCarlo.EuropeanOptionSmile(T, FT.(Ks), iscall)
             @test solve(plan, smile) == pricer(moved(0), market, rate, method, smile)
             fixed = FinancialFFT.cos_fixed_method(method, moved(0), market, rate, smile)
+            # In Float32 the rounding of the exponent decides: the ranges differ by an ulp or two, and one ulp in the logarithm of Variance Gamma is
+            # multiplied by T / κ, about 400 here (every price moves by 5e-4, their norm by 1e-3; in Float64 by 1e-8, #174).
+            ulps = FT == Float32 ? 128 : 16
             for x in (0.01, -0.01, 0.1, -0.1, 0.3, -0.3)
-                @test @inferred(solve(with_model(plan, moved(x)), smile)) ≈ pricer(moved(x), market, rate, fixed, smile) atol = 16 * eps(FT) * 100
+                @test @inferred(solve(with_model(plan, moved(x)), smile)) ≈ pricer(moved(x), market, rate, fixed, smile) atol = ulps * eps(FT) * 100
             end
         end
     end
