@@ -123,10 +123,12 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 - **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): `FixedGrid` keeps
   the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
   models with an exponent linear in the maturity (`FinancialMonteCarlo.LevyProcess`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
-  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston and the mixture evaluate their exponent at every
+  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston keeps the part of its exponent without the maturity
+  (`HestonGridValues`, D-027, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
   maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
 - **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
+  For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-027, `range.md`).
   `widen!` checks them at the parameters of the plan and grows those that miss the tolerance (`covers`, `grid_union`; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies

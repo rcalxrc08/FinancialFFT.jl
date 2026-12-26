@@ -10,6 +10,14 @@ struct CosTerms{num_1 <: Integer, num_2 <: Union{Nothing, Real}}
         return new{num_1, num_2}(N, tail)
     end
 end
+# The terms and the tail that a pricing plan chose from a tolerance, with the optima of the range at the parameters of that choice:
+# the searches at other parameters start there (D-027).
+struct CosPlannedTerms{num_1 <: Integer, num_2 <: Real}
+    N::num_1
+    tail::num_2
+    lower::KeptOptimum{num_2}
+    upper::KeptOptimum{num_2}
+end
 struct CosTolerance{num <: Real, num_1 <: Integer, num_2 <: Union{Nothing, Real}}
     ε::num
     N_max::num_1
@@ -65,10 +73,10 @@ the same series accuracy, at the cost of the truncated mass) still gives the der
 - `N_max` (keyword): the largest number of terms the tolerance may ask for; more throws an `ArgumentError`.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct CosMethod{G <: Union{CosTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: FinancialFFT.AbstractIntegralMethod
+struct CosMethod{G <: Union{CosTerms, CosPlannedTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: FinancialFFT.AbstractIntegralMethod
     grid::G
     mode::modeType
-    function CosMethod(grid::G, mode::modeType) where {G <: Union{CosTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
+    function CosMethod(grid::G, mode::modeType) where {G <: Union{CosTerms, CosPlannedTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
         return new{G, modeType}(grid, mode)
     end
 end
@@ -178,15 +186,17 @@ function cos_range_and_terms(grid, model, und, zero_rate, opt)
 end
 # The constants of the fixed form: the optima of the range at its tail (1e-14 by default, the range of
 # compute_chernorff_limits), N as given.
-function cos_bound_and_terms(grid::CosTerms, model, und, zero_rate, opt)
+function cos_bound_and_terms(grid::Union{CosTerms, CosPlannedTerms}, model, und, zero_rate, opt)
     T = v_value_mod(opt.T)
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
     FT = float_type(rT - dT, T)
     log_tail = cos_log_tail(grid.tail, FT)
-    s_minus, s_plus = chernoff_optima(model, T, log_tail, one(FT), sqrt(eps(FT)))
+    s_minus, s_plus = cos_optima(grid, model, T, log_tail, one(FT), sqrt(eps(FT)))
     return s_minus, s_plus, ignore_derivatives_mod(log_tail), grid.N
 end
+cos_optima(::CosTerms, model, T, log_tail, s_min, toll) = chernoff_optima(model, T, log_tail, s_min, toll)
+cos_optima(grid::CosPlannedTerms, model, T, log_tail, s_min, toll) = chernoff_optimum_constant(model, T, log_tail, s_min, toll, -1, grid.lower), chernoff_optimum_constant(model, T, log_tail, s_min, toll, 1, grid.upper)
 # The log of the tail probability of the fixed form: that of compute_chernorff_limits by default, or the one given.
 cos_log_tail(::Nothing, FT) = log(scaled_tolerance(FT, 1e-14))
 cos_log_tail(tail, FT) = log(to_float_type(FT, tail))
