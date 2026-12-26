@@ -1,8 +1,8 @@
 # Stage 02: the Chernoff truncation range
 
 _`src/02_range/extrema_computation_opt.jl`: the range `[a, b]` of COS and of the densities, `chernoff_optimum`,
-`brent_root`, `exponential_moment_bound`._ (Layer 3 reference; `docs/src/methods.md`, section "Truncation range", and
-its figure `chernoff` must stay in step with this file.)
+`brent_root`, `exponential_moment_bound`._ (Layer 3 reference; `docs/src/methods.md`, section "Truncation range", its figure
+`chernoff` and `docs/src/error_control.md`, section "Tails of the log-return", must stay in step with this file.)
 
 - `[a, b]` comes from a Chernoff bound on the tails of the log-price, `t(s) = (T ψ_i(mul s) - log ε) / s` minimised over
   `s` (#38): `t'(s)` has the sign of `g(s) - L`, `g = s κ' - κ` (increasing for a convex exponent `κ`), `L = -log ε`,

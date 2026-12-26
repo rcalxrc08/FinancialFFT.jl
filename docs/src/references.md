@@ -29,6 +29,13 @@
   Expansions*, SIAM Journal on Scientific Computing 31(2), 826–848, 2008. The COS method ([`CosMethod`](@ref),
   [`CosDensityMethod`](@ref)), and the rule of the cumulants for its range that the package replaces with a Chernoff
   bound ([Truncation range](@ref)).
+- R. W. Lee, *Option Pricing by Transform Methods: Extensions, Unification, and Error Control*, Journal of Computational
+  Finance 7(3), 51–86, 2004. Bounds of the truncation and of the sampling error of the Fourier methods from the moments of the
+  model ([Error control](error_control.md)).
+- L. N. Trefethen and J. A. C. Weideman, *The Exponentially Convergent Trapezoidal Rule*, SIAM Review 56(3), 385–458,
+  2014. Why the trapezoidal rule converges geometrically on the Lewis line.
+- G. Junike and K. Pankrashkin, *Precise Option Pricing by the COS Method – How to Choose the Truncation Range*, Applied
+  Mathematics and Computation 421, 126935, 2022. A range for the COS method from Markov's inequality.
 - C. W. Clenshaw, *A Note on the Summation of Chebyshev Series*, Mathematical Tables and Other Aids to Computation
   9(51), 118–120, 1955. The recurrence that sums the cosine series of a smile, and of a density, at one `sincos` per
   point.

@@ -28,6 +28,9 @@ _The site, its figures and the shared design._ (Layer 3 reference.)
 - `ad.md`, "Choosing a back-end": the tables printed by `benchmark/ad.jl` and `benchmark/ad_gpu.jl` (#61).
 - Markdown tables need `|:--|` columns.
 - `spectral.md` (Theory, #49): the Dual Spectral Theorem, `Taylor1` through `LewisMethod`; its `@example spectral` blocks check the identities of `d`, `r`, `S0` at build time (the same as `test/spectral_test.jl`) and link the VibratoMonteCarlo.jl page `spectral/` by its anchors (`#dual-spectral-theorem`, `#The-general-dual-theorem`, ...): keep them in step when either page changes.
+- `error_control.md` (Theory): the mathematics of the tolerances, for a reader who wants the bounds and the proofs: notation and error budget, the Chernoff ends, the tail
+  of a frequency integral, then one section a method, the plans, the rounding, a table of what is proved and what is estimated, and the measured errors. A rule that changes in
+  `src` changes there too, with its row in that table; a bound without a proof is called an estimate.
 - The logo and favicon live in `etc/` (drawn by `etc/logo.jl`).
 - Derived formulas are generated with Symbolics at build time (`docs/formulas.jl`, a module `DocumentationFormulas` of
   its own in `make.jl`, called by `@eval` blocks), from the package's own functions, and each is checked numerically
