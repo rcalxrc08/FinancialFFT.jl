@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
+The rounding floor of #99 investigated (2026-12-26, `state/2026-12-26-issue-99-floor.md`), on top of #175 and #176: `φ - φ_BS` in one sum does not lower it at the money and does not need to in Float64.
+In the far wings in Float32 one shifted contour a side does, to a relative error of 1e-5. No pricing code changed; open: whether to build that contour.
+
 #174 (unreleased, D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms, one tail a side, which the plans of D-028 keep too. The GPU suite was not run on it.
 
 Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of
