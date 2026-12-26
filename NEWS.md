@@ -3,8 +3,8 @@
 ## Unreleased
 
 - `ControlVariate(method; reference = nothing)` (#99): any pricing method on the difference between the model and Black–Scholes, whose closed
-  form is added back. `ControlVariate(LewisMethod(ε))` needs about a third of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
-  4-32 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
+  form is added back. `ControlVariate(LewisMethod(ε))` needs 0.3-0.5 of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
+  2-16 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
   `LewisMethod(ε)` keeps the step that is safe for every model. Nothing changes for the other methods. New dependency: FinancialClosedForms.jl.
 - Mooncake gradients of the methods that choose their grid from a tolerance: `CarrMadanMethod(ε)` and `CarrMadanLewisMethod(ε)` 6-8x faster, `LewisMethod(ε)`
   about 1.5x (Heston, a smile of 11 strikes; #166). Mooncake differentiated the choice of the grid and dropped the result. Same derivatives.

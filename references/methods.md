@@ -173,8 +173,10 @@ which it does not have.
   derivatives of a model close to its reference); `CarrMadanMethod` on the modulus of the difference, whose interpolation error cancels too. The
   aliasing distance `difference_aliasing_distance` is one formula for the lines `Re z = 1/2` and `1 + α`, vanilla and binary.
 - **Moments:** `moment_bound_declared` tells a declared infinite bound from the default `Inf`. The moments 0 and 1 are always finite and give the distance of `LewisMethod(ε)`.
-- **Terms** (random parameters, nine families of six models, ε in 1e-7..1e-2, 3 strikes, 2026-12-26): median 0.32-0.41 of `CosMethod(ε)`, no price above
-  ε, also at 12 strikes in between; without a declared bound 2.5-8.5 times those of COS.
+- **Strike grid:** that of Carr-Madan has to hold the strikes: at short maturities the aliasing distance of a difference is below them, and the first version extrapolated (6% of the random cases).
+- **Terms** (random parameters, nine families of six models, ε in 1e-7..1e-2, 60-400 cases each, 2026-12-26), medians: Lewis 0.32-0.43 of `CosMethod(ε)` for vanillas, 0.38-0.51 for binaries;
+  Carr-Madan an FFT 8-16 times shorter than `CarrMadanMethod(ε)`, 2-8 for binaries. At 3 strikes and 6 in between no price above ε, but one of Carr-Madan on a Kou model with
+  a moment bound of 2.1, where `CarrMadanMethod(ε)` errs by 545 ε too (rounding); without a declared bound 2.5-8.5 times those of COS.
 - **Fewest nodes in hindsight**, Heston, T = 1, error 1e-4: Lewis 208 → 13, Carr-Madan 256 → 32, Carr-Madan-Lewis 512 → 32, COS 29 → 29.
 - **Time**, 13 DAX strikes, Heston, ε = 1e-2, 1e-4, 1e-6: 7.8, 9.4, 11.7 μs on given nodes against 13.8, 21.1, 31.6 for COS; choosing them about 50 μs (Carr-Madan 650), hence the plans.
   A kernel that sums the difference in one pass was up to 40% faster and needed code in every method: dropped.

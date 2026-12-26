@@ -171,6 +171,8 @@ function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, difference::Model
     # the price is F0 exp(-α k) times the damped call, k = log(K / F), divided by K for a binary
     scale = F0 * exp(-α_d * (log(K_min / S0) - rT + dT)) / (opt isa BinaryPayoff ? K_min : one(FT))
     setup = (; T, rT, F0, K_min, K_max, ε)
-    b_min = difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2
-    return fft_grid_parameters(interpolation_frequency_bound(modulus, scale, ε / 2, ε), b_min, grid.Npow_max, ε)
+    A_min = interpolation_frequency_bound(modulus, scale, ε / 2, ε)
+    # the strike grid [-b, b) has to hold the strikes and the six nodes around them: the copies of a difference can be closer than a far strike
+    b_strikes = max(abs(log(K_min / S0)), abs(log(K_max / S0))) + 4 * (pi / A_min)
+    return fft_grid_parameters(A_min, max(difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2, b_strikes), grid.Npow_max, ε)
 end

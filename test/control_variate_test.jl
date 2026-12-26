@@ -23,6 +23,12 @@ FinancialFFT.characteristic_exponent_vi(imv, process::UndeclaredProcess, T) = Fi
             @test max_error(model, ControlVariate(method(ε)), payoff) < ε
         end
     end
+    # a law much narrower than the strikes: the copies of the difference could be closer than the far strikes, which the strike grid of Carr-Madan has to hold
+    @testset "short maturity, $(nameof(typeof(method(1e-4)))), $name" for method in (LewisMethod, CarrMadanMethod), (name, model) in ("Merton" => MertonProcess(0.07, 0.3, -0.07, 0.02), "Kou" => KouProcess(0.1, 0.5, 0.4, 30.0, 25.0), "Heston" => HestonProcess(0.3, 0.1, 0.0, 1.5, -0.7, 0.01))
+        for ε in (1e-2, 1e-5), payoff in smiles(0.05)
+            @test max_error(model, ControlVariate(method(ε)), payoff) < ε
+        end
+    end
     @testset "without a declared moment bound, $name" for (name, model) in models
         for payoff in smiles(1.5)
             @test max_error(UndeclaredProcess(model), ControlVariate(LewisMethod(1e-6)), payoff) < 1e-6
