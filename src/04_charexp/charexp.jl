@@ -156,24 +156,39 @@ function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.Hes
     isone(imv) && return zero(val_)
     return val_
 end
-# One fused broadcast of the scalar kernel (#111): the forward modes and Mooncake 5-17% faster on Heston smiles, a sixth
-# of the memory; Enzyme reverse 2-10% slower. Zygote differentiates a broadcast of a kernel on complex numbers 10-13 times
-# slower than its rules for the steps, so its rule below keeps the six broadcasts of characteristic_exponent_vi_steps.
-characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent.(imv, heston_constants(mcProcess)..., T)
-function characteristic_exponent_vi_steps(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T)
-    σ = mcProcess.σ
-    σ² = σ^2
-    v0 = mcProcess.σ₀^2
-    κ_s = mcProcess.κ + mcProcess.λ
-    adj_κθ = mcProcess.κ * mcProcess.θ / σ²
-    ρσ = mcProcess.ρ * σ
-    β = @. κ_s - ρσ * imv
-    α = @. imv * (imv - 1)
-    γ = @. sqrt_mod(β * β - σ² * α)
-    exp_γT = @. exp_or_zero(-γ * T)
-    den = @. γ + β + (γ - β) * exp_γT
-    val_ = @. adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
-    return val_
+# One fused broadcast of the scalar kernel (#111): the forward modes and Mooncake 5-17% faster on Heston smiles, a sixth of the memory.
+# In a function of its own, for its rule below: Zygote differentiates a broadcast of a kernel on complex numbers 10-13 times slower than its
+# rules for the steps, and those launch a kernel for each step and each parameter on the device.
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent_values(imv, heston_constants(mcProcess)..., T)
+heston_exponent_values(imv, κ_s, ρσ, σ², adj_κθ, v0, T) = heston_exponent.(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+
+# The value and the derivatives at one node, with one sqrt, one exp and one log. The exponent is holomorphic in each argument: the
+# cotangent of an argument is conj(∂) times that of the result.
+@inline function heston_value_and_partials(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+    β = κ_s - ρσ * imv
+    α = imv * (imv - 1)
+    γ = sqrt_mod(β * β - σ² * α)
+    exp_γT = heston_decayed(γ, T) ? zero(γ) : exp_or_zero(-γ * T)
+    ψ, ∂γ, ∂β, ∂v0α, ∂adj_κθ, ∂T = heston_transient_partials(γ, β, v0 * α, exp_γT, adj_κθ, T)
+    # γ² = β² - σ² α
+    half_∂γ² = ∂γ / (2 * γ)
+    ∂κ_s = ∂β + 2 * β * half_∂γ²
+    ∂α = v0 * ∂v0α - σ² * half_∂γ²
+    return ψ, (2 * imv - 1) * ∂α - ρσ * ∂κ_s, ∂κ_s, -imv * ∂κ_s, -α * half_∂γ², ∂adj_κθ, α * ∂v0α, ∂T
+end
+heston_argument_cotangent(partials, ψ̄) = conj(partials[2]) * ψ̄
+heston_number_cotangents(partials, ψ̄) = map(∂ -> real(conj(∂) * ψ̄), Base.tail(Base.tail(partials)))
+function ChainRulesCore.rrule(::typeof(heston_exponent_values), imv, κ_s::Number, ρσ::Number, σ²::Number, adj_κθ::Number, v0::Number, T::Number)
+    partials = heston_value_and_partials.(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+    ψ = first.(partials)
+    function heston_exponent_values_pullback(ψ̄_)
+        ψ̄ = ChainRulesCore.unthunk(ψ̄_)
+        # six sums in one pass, as a tuple
+        zero_sum = real(zero(eltype(ψ)))
+        numbers = mapreduce(identity, (a, b) -> map(+, a, b), Broadcast.instantiate(Broadcast.broadcasted(heston_number_cotangents, partials, ψ̄)); init = ntuple(_ -> zero_sum, Val(6)))
+        return NoTangent(), heston_argument_cotangent.(partials, ψ̄), numbers...
+    end
+    return ψ, heston_exponent_values_pullback
 end
 
 # The part of the Heston exponent that the maturities share, at the arguments imv: what a pricing plan keeps for a grid
@@ -187,7 +202,7 @@ struct HestonGridValues{valuesType, num}
     v0α_ratio::valuesType
     adj_κθ::num
 end
-# In broadcasts of its steps, which Zygote differentiates with its rules (as characteristic_exponent_vi_steps).
+# In broadcasts of its steps, which Zygote differentiates with its rules.
 function heston_grid_values(imv, mcProcess::FinancialMonteCarlo.HestonProcess)
     κ_s, ρσ, σ², adj_κθ, v0 = heston_constants(mcProcess)
     β = @. κ_s - ρσ * imv
@@ -208,15 +223,20 @@ maturity_exponent(values::HestonGridValues, T) = heston_exponents(values.γ, val
         line = (β - γ) * T - 2 * log_ratio
         return -adj_κθ * T * one_ψ, adj_κθ * T * one_ψ, zero_ψ, -2 * adj_κθ * one_ψ, one_ψ, line, adj_κθ * (β - γ)
     end
-    exp_γT = exp_or_zero(-γ * T)
+    _, ∂γ, ∂β, ∂v0α, ∂adj_κθ, ∂T = heston_transient_partials(γ, β, v0α, exp_or_zero(-γ * T), adj_κθ, T)
+    return ∂γ, ∂β, ∂v0α, zero_ψ, zero_ψ, ∂adj_κθ, ∂T
+end
+# heston_transient for a given exp(-γT) (zero once it has decayed), and its derivatives in γ, β, v0 α, κθ / σ² and T.
+@inline function heston_transient_partials(γ, β, v0α, exp_γT, adj_κθ, T)
     den = γ + β + (γ - β) * exp_γT
     ratio = (1 - exp_γT) / den
+    line = (β - γ) * T - 2 * log(den / (2 * γ))
     ∂den = -(2 * adj_κθ + v0α * ratio) / den
     # the derivative in exp(-γT), whose own are -T exp(-γT) in γ and -γ exp(-γT) in T
     ∂exp = (∂den * (γ - β) - v0α / den) * exp_γT
     ∂γ = adj_κθ * (2 / γ - T) + ∂den * (1 + exp_γT) - ∂exp * T
     ∂β = adj_κθ * T + ∂den * (1 - exp_γT)
-    return ∂γ, ∂β, ratio, zero_ψ, zero_ψ, (β - γ) * T - 2 * log(den / (2 * γ)), adj_κθ * (β - γ) - ∂exp * γ
+    return adj_κθ * line + v0α * (1 - exp_γT) / den, ∂γ, ∂β, ratio, line, adj_κθ * (β - γ) - ∂exp * γ
 end
 function ChainRulesCore.rrule(::typeof(heston_exponents), γ, β, v0α, log_ratio, v0α_ratio, adj_κθ::Number, T::Number)
     ψ = heston_exponents(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
@@ -237,10 +257,6 @@ function Base.broadcasted(::S, ::typeof(characteristic_exponent_i), v::V, mcProc
     return characteristic_exponent_vi(v, mcProcess[], T[])
 end
 using ChainRulesCore: rrule_via_ad
-function ChainRulesCore.rrule(config::RuleConfig{>:HasReverseMode}, ::typeof(characteristic_exponent_vi), v, model::FinancialMonteCarlo.HestonProcess, T)
-    res, pb = ChainRulesCore.rrule_via_ad(config, characteristic_exponent_vi_steps, v, model, T)
-    return res, ȳ -> (NoTangent(), Base.tail(pb(ȳ))...)
-end
 # The pullback of the vectorised exponent is taken in the forward pass, together with its value: the exponent is
 # evaluated once per gradient (issue #77), at the cost of keeping its intermediates until the backward pass.
 function ChainRulesCore.rrule(config::RuleConfig{>:HasReverseMode}, ::typeof(Base.broadcasted), ::typeof(characteristic_exponent_i), v, model, T)

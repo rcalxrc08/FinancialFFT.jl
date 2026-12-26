@@ -19,11 +19,9 @@ function call_to_put(C, _, df, opt::BinaryEuropeanOptionSmile)
     return @. ifelse(opt.isCall, C, df - C)
 end
 
-# Put to call by parity, for the methods that price the put (COS and the density methods).
-put_to_option(P, S0_adj, df, opt::VanillaPayoff) = @. ifelse(opt.isCall, P + S0_adj - opt.K * df, P)
-put_to_option(P, _, df, opt::BinaryPayoff) = @. ifelse(opt.isCall, df - P, P)
-
-# Prices computed per unit of strike: vanilla options are scaled by the strike, binaries are not.
-adjust_price_adimensional(p, opt::EuropeanOption) = opt.K * p
-adjust_price_adimensional(p, opt::EuropeanOptionSmile) = opt.K .* p
-adjust_price_adimensional(V, ::BinaryPayoff) = V
+# The price of an option from p, its put per unit of discounted strike (of discount for a binary), for the methods that price the put (COS and the
+# density methods): the scale and the parity of a call in one broadcast, one kernel on the device (#160).
+option_from_put(p, S0_adj, df, opt::VanillaPayoff) = vanilla_from_put.(p, S0_adj, df, opt.K, opt.isCall)
+option_from_put(p, _, df, opt::BinaryPayoff) = binary_from_put.(p, df, opt.isCall)
+@inline vanilla_from_put(p, S0_adj, df, K, is_call) = (P = K * p * df; ifelse(is_call, P + S0_adj - K * df, P))
+@inline binary_from_put(p, df, is_call) = (P = p * df; ifelse(is_call, df - P, P))

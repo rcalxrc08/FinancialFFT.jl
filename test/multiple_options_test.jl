@@ -136,6 +136,18 @@
         smile_delta = delta(s -> pricer(build(x), Underlying(s, d), zero_rate, method, smile_type(0.1, far_Ks, isCall)))
         @test max_abs_diff(smile_delta, [delta(s -> pricer(build(x), Underlying(s, d), zero_rate, method, option_type(0.1, K, c))) for (K, c) in zip(far_Ks, isCall)]) < 1e-12
     end
+    # The path of the GPU for the Lewis smiles, on arrays of the host: its reverse rule against the sum of SerialMode.
+    @testset "Smile gradients outside SerialMode, LewisMethod, $(nameof(smile_type))" for smile_type in (FinancialMonteCarlo.EuropeanOptionSmile, FinancialMonteCarlo.BinaryEuropeanOptionSmile)
+        method = LewisMethod(200.0, 801)
+        Ks_smile, isCall_smile = [60.0, 90.0, 100.0, 120.0], [true, false, true, false]
+        x = [0.3, S0, 1.0, 0.2]
+        smile_sum(m) = x -> sum(pricer(HestonProcess(x[1], x[4], 0.0, 1.5, -0.7, 0.04), Underlying(x[2], d), zero_rate, m, smile_type(0.5, x[3] .* Ks_smile, isCall_smile)) ./ Ks_smile)
+        exact = ForwardDiff.gradient(smile_sum(method), x)
+        threads_sum = smile_sum(FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.MultiThreading()))
+        for gradient in (ForwardDiff.gradient(threads_sum, x), Zygote.gradient(threads_sum, x)[1], mooncake_gradient(threads_sum, x))
+            @test max_abs_diff(gradient, exact) < 1e-10 * maximum(abs.(exact))
+        end
+    end
     # The mode is part of the method (FinancialMonteCarlo 0.6): with_mode rebuilds it; the five-argument forms with a
     # trailing mode were removed in 0.7 (#93).
     @testset "Mode of the method, $(case.name)" for case in METHOD_CASES

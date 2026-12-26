@@ -70,6 +70,8 @@ function carr_madan_lewis_price(mcProcess, und, zero_rate, opt, ψ, x, A, transf
     integral_value = brfft_mod((@. conj(one_minus_one * dropped_end * dx_2 * inverse_denominator(x) * exp_or_zero(ψ + x * im * correction))), transform)
     # the integral on the log-strike grid -N π / A + π j / A, j = 0, …, 2N - 1
     pi_over_A = pi / A
-    integral = @. exp(correction / 2 - rT) * invπ * $grid_interpolate(integral_value, -N * pi_over_A, pi_over_A, log(opt.K / S0))
+    # the factor outside the broadcast: a product of three with an irrational and Float32 does not compile under Zygote on the GPU (#160)
+    factor = exp(correction / 2 - rT) * invπ
+    integral = @. factor * $grid_interpolate(integral_value, -N * pi_over_A, pi_over_A, log(opt.K / S0))
     return call_to_put(carr_madan_lewis_call(integral, S0, dT, opt), S0 * exp(dT), exp(-rT), opt)
 end

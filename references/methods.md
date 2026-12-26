@@ -230,9 +230,9 @@ which it does not have.
   gain on a single option, where the characteristic exponent dominates.
 - Other modes (GPU, `cos_put_device`) cannot run the recurrence, sequential in `k` and indexing the coefficients element-wise.
   The term k = 0 is `cos_first_term` and the indices start at 1, so no kernel divides by `u_0 = 0` (`gpu.md`).
-  A smile keeps the N×K broadcast `r cos(u l + p)` (`phased_cos_sum`), modulus and phase of `C_k` in closed form
+  A smile keeps the N×K broadcast `r cos(u l + p)` (`phased_cos`), modulus and phase of `C_k` in closed form
   (`cos_modulus`, `cos_phase`), one broadcast each, and `Σ Re C_k` stays on the device (`cos_total`, a vector of one element); one option
-  is a single reduction (`cos_payoff_sum`). On an MX150 a kernel costs 10-30 μs whatever it computes and a number read back as much again: the
+  is a single reduction (`cos_payoff_sum`). The whole smile (`cos_smile_put`) has one reverse rule, two passes over terms × strikes (D-031). On an MX150 a kernel costs 10-30 μs whatever it computes and a number read back as much again: the
   first version of #155, with separate broadcasts for `g_k`, its parts and the sum on the host, was 1.4-1.5 times slower than the
   shared range at the same terms. A smile through one broadcast with the payoff in it (a `sincos` and two `exp` a term) was
   2-4 times slower in Float64 and with 1001 strikes: there the cost of a term counts.

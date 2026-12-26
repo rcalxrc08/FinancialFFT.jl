@@ -37,6 +37,15 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   times slower at 1024 terms), fuse what is per term or per strike into one broadcast, and leave a total on the device with
   `sum(…; dims = 1)`. In the terms × strikes broadcast the cost of an element counts too: a `sincos` and two `exp` in place
   of one `cos` were 2-4 times slower in Float64 and at 1001 strikes. Time both: 101 and 1001 strikes, 256 and 1024 terms.
+- Mark `@inline` every function that a kernel calls on dual numbers: a call left in the kernel made the ForwardDiff kernels of terms × strikes 2-4 times slower, with
+  the same operations (#160). On floats it makes no difference that was measured.
+- Reductions (#160, device times on the MX150, 256 × 1001 to 4001 × 101): summing a lazy broadcast (`lazy_sums`) saves a kernel and the array of the terms, and is as fast or faster on floats;
+  with 7 partials it is 1.1-2.9 times slower than the array and its `sum`, so dual numbers take the array. Two sums in one pass are a complex number, 1.1-6.5 times faster
+  than a tuple. Arrays of tuples of dual numbers are slower to read than separate arrays.
+- Count the launches of a gradient with `CUDA.@profile trace = true`: before #160 a Zygote gradient of a Heston smile launched 133 kernels for 0.4 ms of work, one for each step and each
+  argument. A reverse rule for a whole formula, with several cotangents a pass, is what lowers them; faster kernels do not matter there.
+- A lazy cotangent (`@thunk`) is free with Zygote only: Mooncake's `@from_rrule` evaluates it. Return `NoTangent()` for what is a constant.
+- No product of three with an irrational in a broadcast (`a * invπ * x`): in Float32 Zygote does not compile it on the device. Multiply the numbers first.
 - Do not guard a quotient by `u = 0` inside a device broadcast: take that term out of the sum, in closed form (`cos_first_term`,
   the indices start at 1). Three guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
   Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode, and so does `s / (iszero(u) + u)` on Julia 1.10.

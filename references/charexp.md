@@ -14,7 +14,8 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
   made a second complex array per call (#111). Heston's is one broadcast of the `@inline` scalar kernel `heston_exponent`
   (also the scalar exponent; constants from `heston_constants`): as fast as its six step broadcasts and a sixth of the
   memory, forward modes and Mooncake 5-17% faster, Enzyme reverse 2-10% slower; Zygote differentiates it 10-13 times
-  slower, so a ChainRules rule sends it to `characteristic_exponent_vi_steps`, the six broadcasts (D-018).
+  slower, so it has a ChainRules rule, on `heston_exponent_values` (the constants as arguments): the value and the closed-form partials in one
+  broadcast (`heston_value_and_partials`), the six cotangents of the constants in one reduction (D-031). The partials are those of the plans (`heston_transient_partials`).
 - Its ChainRules `rrule` (Zygote) takes the value and the pullback of `characteristic_exponent_vi` from one
   `rrule_via_ad` in the forward pass (#77; recomputing it in the pullback cost 5-25% of a gradient, CPU and GPU, Float64
   and Float32).

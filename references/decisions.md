@@ -231,6 +231,7 @@ were set at the same time.
   0.84 / 1.01, Enzyme reverse 1.05 / 1.10. Prices bit-identical (126 cases).
 - **Consequences:** `charexp.md`; a fused kernel under Zygote is 10-13 times slower (generic broadcast of complex
   numbers): keep the steps for it.
+- **Status:** active, except the steps for Zygote, replaced by a rule with closed-form partials (D-031).
 
 ## D-019 (2026-12-16, #120) Four Clenshaw lanes on every CPU, not configurable
 
@@ -459,3 +460,18 @@ were set at the same time.
 - **Consequences:** the range of a binary smile depends on its smallest strike too, so its `N` is no longer that of its last option (D-023); that of a vanilla smile still is.
 - **Limits:** fewer than 3.5 finite negative moments (heavy lower tails) keep the cost of the strike on that side. A model without `exponential_moment_bound` is trusted, as before.
 - **Status:** active; supersedes the tail `ε / 4P` of D-022.
+
+## D-031 (2026-12-26, #160) Reverse rules of whole formulas outside `SerialMode`
+
+- **Decision:** outside `SerialMode` the exponent of Heston (`heston_exponent_values`) and the smile of the COS methods (`cos_smile_put`) have one ChainRules rule each, for the
+  whole formula, and `phased_cos_sum` has its cotangents two a pass. The exponent computes the value and its closed-form partials in one broadcast and the six cotangents in one reduction;
+  the smile takes two reductions over terms × strikes. Two real sums share a pass as the parts of a complex number. A sum over an axis reduces the lazy broadcast
+  on the device (`lazy_sums`), except for dual numbers. The frequencies of `phased_cos_sum` are constants: it serves Lewis only.
+- **Why:** on a small GPU the time of a gradient is the number of kernels, not their work. A Zygote gradient of a Heston smile with `CosMethod` launched 133, most of them
+  the steps of the exponent and one per argument in the pullbacks; now 32 (`LewisMethod` 118 → 47). MX150, 101 strikes, Float32: 6.9 → 1.9 ms (256 terms), 7.0 → 2.1 ms (1024);
+  Float64: 6.8 → 2.0 and 7.1 → 2.4 ms; `LewisMethod(400, 4001)` 5.2 → 2.0 ms. The same rule of the exponent serves the CPU: Heston gradients with Zygote take 0.5-0.85 of the time.
+- **Consequences:** a change of the formula in `heston_exponent` or `cos_smile_put` needs the same change in its rule; the suites `multiple_options` and `gpu` (Heston smiles in Float32) compare them
+  with ForwardDiff, inside and outside the range. The gradients of the other models still take the generic rules of their broadcasts (34-54 launches with `CosMethod`).
+- **Rejected:** a forward formula with several sums in a tuple, or the reduction of a lazy broadcast for dual numbers: ForwardDiff up to 1.6 and 2.9 times slower. One pass with every cotangent
+  of the smile in a tuple: slower than two passes of complex numbers.
+- **Status:** active; replaces the Zygote part of D-018.

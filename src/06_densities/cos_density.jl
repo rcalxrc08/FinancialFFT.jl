@@ -149,8 +149,7 @@ function density_integral_price(mcProcess, und, r, f::CosDensity, M, opt, mode)
     uδ = @. f.u * (log_K_S0 - log_K_S0_val)
     put_sum = column_sums(@. f.coefficients * @muladd(cos(uδ) * re_S - sin(uδ) * im_S))
     df = exp(-rT)
-    put_price = adjust_price_adimensional(put_sum, opt) .* df
-    return put_to_option(put_price, S0 * exp(-dT), df, opt)
+    return option_from_put(put_sum, S0 * exp(-dT), df, opt)
 end
 
 # density_values of a density and points on the CPU: the recurrence too, without the N × K array of the broadcast
