@@ -243,6 +243,9 @@ function lewis_exponent(v, mcProcess, T)
     one_half = one(eltype(v)) / 2
     return @. FinancialFFT.characteristic_exponent_i(complex(one_half, v), mcProcess, T)
 end
+# Its arguments, constants for differentiation.
+lewis_arguments(v) = complex.(one(eltype(v)) / 2, v)
+ChainRulesCore.@non_differentiable lewis_arguments(::Any)
 # The price from the exponent at the nodes v, dx_adj = A / (N - 1) half their spacing: the kernel of pricer and of a plan (plans.jl).
 # Quadrature: rectangle rule on [-A, A], every node with weight 1 (the trapezoidal rule but for the half weights of the
 # end nodes ±A, where the integrand is negligible); for an integrand analytic in a strip it converges geometrically in N,

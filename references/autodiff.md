@@ -90,6 +90,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 - ChainRules rules: `brfft_mod` (AbstractFFTs' rule builds its weights on the CPU), the Clenshaw sums (#47), the
   vectorised characteristic exponent (#77).
+- The Heston exponent of a pricing plan (`heston_exponents`, D-028) has a rule from its closed-form partials, one broadcast: the kernel branches, and
+  Zygote is 10 times slower on a broadcast of a kernel of complex numbers. The other back-ends differentiate the kernel; no
+  runtime activity for Enzyme.
 - PatternVectors ≥ 0.1.6 does `dot` with broadcasts (0.1.7 without ambiguities with ReverseDiff); ≥ 0.1.8 unthunks the
   deferred cotangents of Zygote ≥ 0.7.17, which made the cotangent of `sum` a host `Vector` and broke every Zygote GPU
   gradient but Lewis (#87, PatternVectors#19); the tests require Zygote 0.7.19 (below). The compat is 0.1.9 (also the

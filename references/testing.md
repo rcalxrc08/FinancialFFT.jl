@@ -23,7 +23,8 @@ _The suites, the case tables, known failures._ (Layer 3 reference.)
 - `constants` compares the list of constants for differentiation with the `@non_differentiable` marks and the rules of the
   extensions (#166): a function marked and not listed fails there.
 - `plans` checks that a plan gives exactly the prices of `pricer` (`==`) for every method, model and payoff, and the
-  same derivatives on every back-end (relative 1e-9), Enzyme without runtime activity (D-024).
+  same derivatives on every back-end (relative 1e-9), Enzyme without runtime activity (D-024). Heston on every given grid, from a week to 30
+  years, with a damping that its moments cap; the COS range from kept optima against the whole search, for models near and far (D-028).
 - Coverage (#78): `density_test.jl` reaches the broadcast kernel of `CosDensity` on the CPU (a range, a view, a
   matrix of points); the unused default `density_array` is gone. One-liners such as `plan_fft_mod!` for
   ComplexF64 and `mul_mod!` with an FFTW plan are run by the tests but inlined, so Codecov does not count them: with

@@ -31,6 +31,10 @@ its figure `chernoff` must stay in step with this file.)
   continuous through `D = 0`: no `Inf`, and type stable in Float32, where returning `Inf` made it a `Union`; the inverse
   has no closed form) (0.7 µs against 4.3 µs for the bisection), stepping back to the finite side. Everything in the float
   type of the model and the maturity, the tolerance too (`scaled_tolerance`, #159): `1e-12` in Float64, 5e-4 in Float32.
+- From an optimum kept by a pricing plan (`KeptOptimum`, D-028) the search is a Newton step with the kept slope, then secant steps on
+  `log(g / L)` in the same coordinate (`secant_root`): 2-4 evaluations per tail instead of 7, and the search above where they do
+  not converge or end below its lower end `s_min`, where that search stops too. On 8000 random moves of the parameters per model and float type the ends of the range
+  are those of the full search within 3e-12 in Float64, and in Float32 as close to the Float64 ones as those of the full search. At the parameters of the kept optimum they are the same bits.
 - The search never evaluates beyond `B (1 - sqrt(eps))`, with `B = exponential_moment_bound(process, mul[, T])`, where
   `E[exp(mul s X)]` stops being finite (Kou `λ₊`/`λ₋`, VG/NIG from the log/sqrt argument, Heston from the moment
   explosion time, hence the `T`; `Inf` otherwise): past it `characteristic_exponent_i` returns meaningless finite

@@ -7,10 +7,14 @@ the index an agent reads first._ Updated: 2026-12-26
 
 Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of
 the time value. Implemented as `ControlVariate(method)` (D-029): about a third of the terms of `CosMethod(ε)`, on any method, from `exponential_moment_bound`.
-Next: the GPU suite (not run on it), a release, FinancialCalibrator with it. A shorter range for `CosMethod(ε)` alone is #174, in a pull request of its own.
+Next: the GPU suite (not run on it), a release, FinancialCalibrator with it. A shorter range for `CosMethod(ε)` alone is #174, in PR #175.
 
 #151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
 the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
+
+Unreleased: plans for Heston (the part of its exponent without the maturity) and the COS range searched from the optima of the first price (D-028,
+FinancialMonteCarlo.jl#94). The CPU suites pass on Julia 1.13. Before the release: the GPU suite (no GPU where this was written) and FinancialCalibrator's suite on Julia 1.10.
+
 #166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
 `CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.
 

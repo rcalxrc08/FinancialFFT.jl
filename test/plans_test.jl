@@ -52,6 +52,48 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test solve(with_market(plan, Underlying(90.0), rates), surface) == pricer(plan.model, Underlying(90.0), rates, method, surface)
     end
 
+    # Heston: a plan keeps the part of the exponent that the maturities share (D-028), at a week, where exp(-γT) has not decayed at
+    # most nodes, and at 30 years, where it has; with the damping of Carr-Madan given, or capped by the moments from some maturity on.
+    @testset "Heston, $(name(method)), $model_name" for method in (grids[1:4]..., CarrMadanMethod(400.0, 13, 3.0)), (model_name, model) in ("no moment explosion" => HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04), "capped damping" => HestonProcess(0.9, 0.3, 0.0, 0.5, 0.3, 0.09))
+        plan = init(method, model, und, zero_rate)
+        for T in (1 / 52, 0.5, 30.0), payoff in (vanilla(T), binary(T))
+            @test @inferred(solve(plan, payoff)) == pricer(model, und, zero_rate, method, payoff)
+        end
+    end
+    # against BigFloat, where exp(-γT) is dropped at other nodes
+    @testset "Heston in BigFloat, T = $T" for T in (0.02, 0.5, 5.0)
+        price(FT) = pricer(HestonProcess(FT.((0.3, 0.2, 0.0, 1.5, -0.7, 0.04))...), Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), LewisMethod(FT(400), 2001), EuropeanOption(FT(T), FT(105)))
+        @test price(Float64) ≈ price(BigFloat) atol = 1e-12
+    end
+
+    # CosMethod(ε): the searches of the range start from the optima kept with the sizes (D-028). The prices are those of the same
+    # sizes with the whole search, for a model near the first one and for one far from it.
+    @testset "kept range of CosMethod, $model_name, $FT" for (model_name, model) in models, FT in (Float64, Float32)
+        market, rate, method = Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), CosMethod(FT == Float32 ? 1.0f-2 : 1e-6)
+        # every parameter moved by x, up and down in turn
+        build = Base.typename(typeof(model)).wrapper
+        parameters = [getfield(model, name) for name in fieldnames(typeof(model))]
+        moved(x) = build(FT.(parameters .* (1 .+ x .* (-1) .^ eachindex(parameters)))...)
+        plan = init(method, moved(0), market, rate)
+        for T in FT.((0.02, 0.5, 3.0))
+            smile = FinancialMonteCarlo.EuropeanOptionSmile(T, FT.(Ks), iscall)
+            @test solve(plan, smile) == pricer(moved(0), market, rate, method, smile)
+            fixed = FinancialFFT.cos_fixed_method(method, moved(0), market, rate, smile)
+            for x in (0.01, -0.01, 0.1, -0.1, 0.3, -0.3)
+                @test @inferred(solve(with_model(plan, moved(x)), smile)) ≈ pricer(moved(x), market, rate, fixed, smile) atol = 16 * eps(FT) * 100
+            end
+        end
+    end
+
+    # The search stops at s = 1, above the optimum of a large volatility at a long maturity: from a kept optimum it stops there too.
+    @testset "kept range of CosMethod, optimum below the search" begin
+        method, smile = CosMethod(1e-6), vanilla(30.0)
+        plan = init(method, BlackScholesProcess(1.0), und, zero_rate)
+        solve(plan, smile)
+        fixed = FinancialFFT.cos_fixed_method(method, BlackScholesProcess(1.0), und, zero_rate, smile)
+        @test solve(with_model(plan, BlackScholesProcess(1.3)), smile) == pricer(BlackScholesProcess(1.3), und, zero_rate, fixed, smile)
+    end
+
     # the sizes chosen from a tolerance: at the first price of a payoff, kept for other models, larger where asked
     @testset "sizes, $(name(method))" for (method, ε) in zip(tolerances_, (1e-6, 1e-6, 1e-4, 1e-4, 1e-6, 1e-4))
         error(model, prices) = maximum(abs.(prices .- pricer(model, und, zero_rate, LewisMethod(2000.0, 40001), vanilla(1.0))))
@@ -97,11 +139,11 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
 
     # The derivatives in the parameters of the model, on a plan built outside of the function, and in the spot too on a plan
     # built inside. The structure is a constant for every back-end; Enzyme needs no runtime activity. One case for each path
-    # of plans.jl: a grid with the exponent shared by the maturities (Variance Gamma) or not (Heston), and the sizes of a
+    # of plans.jl: a grid with the exponent shared by the maturities (Variance Gamma) or a part of it (Heston), and the sizes of a
     # tolerance, with an FFT or without.
     vg(x) = VarianceGammaProcess(x[1], x[2], x[3])
     heston(x) = HestonProcess(x[1], x[2], 0.0, 1.5, -0.7, x[3])
-    @testset "AD, $(name(method)), $build" for (method, build) in ((grids[1], vg), (grids[1], heston), (grids[3], vg), (grids[4], vg), (tolerances_[2], heston), (tolerances_[3], heston), (tolerances_[5], heston))
+    @testset "AD, $(name(method)), $build" for (method, build) in ((grids[1], vg), (grids[1], heston), (grids[3], vg), (grids[3], heston), (grids[4], vg), (grids[4], heston), (tolerances_[2], heston), (tolerances_[3], heston), (tolerances_[5], heston))
         x0 = [0.2, 0.03, 0.04]
         first_smile, second_smile = vanilla(0.25), binary(1.0)
         price(x) = sum(pricer(build(x), und, zero_rate, method, first_smile)) + sum(pricer(build(x), und, zero_rate, method, second_smile))
@@ -127,5 +169,18 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test [DualNumbers.epsilon(on_plan(Dual.(x0, unit(i)))) for i = 1:3] ≈ reference atol = toll
         @test [on_plan(Hyper.(x0, unit(i), 0.0, 0.0)).epsilon1 for i = 1:3] ≈ reference atol = toll
         @test [on_plan([Taylor1([x0[j], unit(i)[j]], 2) for j = 1:3])[1] for i = 1:3] ≈ reference atol = toll
+    end
+    # The second derivatives, and the derivative in the maturity, which the rule of Zygote for Heston has of its own.
+    @testset "second derivatives and maturity, $(name(method)), Heston" for method in (grids[1], grids[3], grids[4], tolerances_[2])
+        x0 = [0.2, 0.03, 0.04]
+        plan = init(method, heston(x0), und, zero_rate)
+        smile = vanilla(0.25)
+        solve(plan, smile)
+        fixed = method === tolerances_[2] ? FinancialFFT.cos_fixed_method(method, heston(x0), und, zero_rate, smile) : method
+        reference = ForwardDiff.hessian(x -> sum(pricer(heston(x), und, zero_rate, fixed, smile)), x0)
+        @test ForwardDiff.hessian(x -> sum(solve(with_model(plan, heston(x)), smile)), x0) ≈ reference rtol = 1e-7
+        method === tolerances_[2] && continue # the sizes of a tolerance are kept by maturity
+        price(T) = sum(solve(plan, vanilla(T)))
+        @test only(Zygote.gradient(price, 0.25)) ≈ ForwardDiff.derivative(T -> sum(pricer(heston(x0), und, zero_rate, method, vanilla(T))), 0.25) rtol = 1e-9
     end
 end
