@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.11.8 (2026-12-26)
 
 - Pricing plans of Heston on a given grid (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the part of its exponent that
   does not depend on the maturity is computed once. Nine maturities are priced 1.6-2.8x faster, their ForwardDiff gradients 1.2-1.8x, and 1.5-1.9x
