@@ -1,5 +1,5 @@
 # Moves an array to the device of the mode: FinancialMonteCarlo.to_mode, whose CUDA extension makes CuArrays keeping the
-# element type in an AbstractCudaMode.
+# element type in CudaMode.
 adapt_array(x, mode) = FinancialMonteCarlo.to_mode(x, mode)
 # The real floating-point type of the inputs, without their derivatives: grids, truncation ranges and the parameters of
 # the methods are built in it, so that Float32 or BigFloat inputs are not promoted to Float64.

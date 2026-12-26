@@ -92,17 +92,17 @@
 ## GPU
 
 The execution mode is part of the method, as in FinancialMonteCarlo.jl: with CUDA.jl loaded, a method built with
-`mode = FinancialMonteCarlo.CudaMode()` evaluates the characteristic function and the integrals on the GPU, and
+`mode = CudaMode()` evaluates the characteristic function and the integrals on the GPU, and
 `FinancialMonteCarlo.with_mode(method, mode)` gives a copy of a method in another mode:
 
 ```julia
 using CUDA
-smile = FinancialMonteCarlo.EuropeanOptionSmile(T, [90.0, 100.0, 110.0], [true, true, false])
-pricer(model, und, zero_rate, CosMethod(2^12; mode = FinancialMonteCarlo.CudaMode()), smile)
+smile = EuropeanOptionSmile(T, [90.0, 100.0, 110.0], [true, true, false])
+pricer(model, und, zero_rate, CosMethod(2^12; mode = CudaMode()), smile)
 ```
 
 - Every method runs on the GPU, with the accuracy it has on the CPU.
-- `density(model, und, zero_rate, FFTDensityInverter(; mode = FinancialMonteCarlo.CudaMode()), T)` computes the density on the GPU with `FFTDensityInverter` and `CosDensityMethod`, and [`FinancialFFT.density_values`](@ref) evaluates it there at a `CuArray` of points, differentiable with ForwardDiff.jl and Zygote.jl.
+- `density(model, und, zero_rate, FFTDensityInverter(; mode = CudaMode()), T)` computes the density on the GPU with `FFTDensityInverter` and `CosDensityMethod`, and [`FinancialFFT.density_values`](@ref) evaluates it there at a `CuArray` of points, differentiable with ForwardDiff.jl and Zygote.jl.
 - The strikes of a smile are moved to the device of the mode, wherever they are; the prices of a smile stay on the GPU.
 - ForwardDiff.jl, Zygote.jl and Mooncake.jl (0.5.74 and later) differentiate the prices on the GPU; ReverseDiff.jl is not supported on the GPU, see [Known limitations](ad.md#Known-limitations).
 
@@ -159,7 +159,7 @@ pricer(merton, und, zero_rate, CosMethod(2^12), option)
 
 ```@example quickstart
 strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
-smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0)
+smile = EuropeanOptionSmile(T, strikes, strikes .>= S0)
 pricer(merton, und, zero_rate, CosMethod(2^12), smile)
 ```
 

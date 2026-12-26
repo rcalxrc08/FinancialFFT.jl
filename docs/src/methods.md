@@ -208,7 +208,7 @@ On these Black–Scholes smiles the error is about half of `ε`, with some hundr
 
 ```@example methods
 model = BlackScholesProcess(σ)
-smile = FinancialMonteCarlo.EuropeanOptionSmile(T, collect(50.0:5.0:200.0), fill(true, 31))
+smile = EuropeanOptionSmile(T, collect(50.0:5.0:200.0), fill(true, 31))
 lewis = LewisMethod(1e-9)
 FinancialFFT.quadrature_grid(lewis.grid, lewis, model, und, zero_rate, smile), maximum(abs.(pricer(model, und, zero_rate, lewis, smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
 ```
@@ -334,7 +334,7 @@ the price of [`pricer`](@ref):
 
 ```@example methods
 levy, grid = KouProcess(σ, 0.5, 0.4, 10.0, 15.0), LewisMethod(400.0, 8001)
-smile_at(t) = FinancialMonteCarlo.EuropeanOptionSmile(t, [90.0, 100.0, 110.0], [false, true, true])
+smile_at(t) = EuropeanOptionSmile(t, [90.0, 100.0, 110.0], [false, true, true])
 plan = init(grid, levy, und, zero_rate)
 solve(plan, smile_at(0.5)) == pricer(levy, und, zero_rate, grid, smile_at(0.5))
 ```
