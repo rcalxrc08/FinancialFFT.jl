@@ -17,6 +17,7 @@ cvvar(Ψ)=-8*real(Ψ(.5))
 function lcv_auto(m,T,ks,w,ε,bounds=nothing)
     Ψ=psi(m,T); v=cvvar(Ψ); Bp=min(F.exponential_moment_bound(m,1,T),1e3); Bm=min(F.exponential_moment_bound(m,-1,T),1e3)
     bounds===nothing || ((Bp,Bm)=bounds)
+    bounds===nothing || ((Bp,Bm)=(max(bounds[1],1+1e-6),max(bounds[2],1e-6)))
     lt=log(w*4/ε)   # each side ε/4... first copy; geometric rest included below
     function best(f,a,b)
         g=(sqrt(5)-1)/2
@@ -34,6 +35,32 @@ function lcv_auto(m,T,ks,w,ε,bounds=nothing)
     n=16; while n<2^18 && t(h*n)*n*h*w>ε*1e-3; n*=2; end
     s=0.0; j=n; while j>0; s+=w*exp(km/2)*h/pi*t(h*j); s>ε/2 && break; j-=1; end
     h,j+1,v,L
+end
+
+# end of the moment strip on the side sgn from ψ alone. Discs centred on the real axis, marched outwards from [0, 1]: M analytic in the disc <=> its mean on
+# the circle is M(centre) (and M e^{-i n t} has zero mean for n = 1..2). NaN, overflow or a mismatch reject the radius.
+const NC=64; const calls=Ref(0)
+function disc_ok(Ψ,sgn,s0,r)
+    c=real(Ψ(complex(sgn*s0,0.0))); calls[]+=1; a=b=0.0
+    for j in 0:NC÷2-1                      # the lower half circle is the conjugate
+        t=2pi*(j+.5)/NC; z=Ψ(complex(sgn*(s0+r*cos(t)),sgn*r*sin(t))); calls[]+=1
+        (isfinite(z) && real(z)-c<=6) || return false
+        m=exp(z-c); a+=real(m); b+=real(m*cis(t))
+    end
+    abs(2a/NC-1)<1e-9 && abs(2b/NC)<1e-9
+end
+function strip_end(m,T,sgn)
+    Ψ=psi(m,T); s0=sgn>0 ? .5 : .0; r=.4; sgn>0 || (r=.4)
+    while !disc_ok(Ψ,sgn,s0,r); r/=2; r<1e-3 && return s0; end
+    while s0<2e3
+        s1=s0+.7*r; r1=1.5*r; n=0          # the new centre is inside the last good disc
+        while !disc_ok(Ψ,sgn,s1,r1)
+            r1/=1.6; n+=1
+            r1<.01*s1 && return s0+.95*r
+        end
+        s0,r=s1,r1
+    end
+    s0
 end
 
 function example()

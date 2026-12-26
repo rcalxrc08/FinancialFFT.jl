@@ -27,7 +27,19 @@ tail in hindsight the same COS needs 0.13 to 0.85 of the terms. Two things are l
   `p(k) <= E[e^(-sX)] e^((1+s)k) (1/(1+s)) (s/(1+s))^s` for `s > 0`, minimised over `s`; the same for Black Scholes.
 - **Cutoff**: the sum of the moduli on the nodes, an estimate as that of `truncation_frequency_bound`.
 
-What a model provides: `ψ`, and the end of its moment strip (`exponential_moment_bound`), which COS needs already.
+What a model provides: `ψ` alone. The end of its moment strip can be declared (`exponential_moment_bound`, as for COS) or found (next section).
+
+## The moment strip from `ψ` alone
+
+`M(s) = E e^(sX)` is `e^ψ(s)` while it is finite; beyond, the formula goes on with finite numbers that are no moments. `M` is the transform of a positive measure, so
+its first singularity is on the real axis, at the end of the strip. Discs centred on the real axis march outwards from `[0, 1]`, where `M` is finite:
+if `M` is analytic in the disc, its mean on the circle is its value at the centre and its first coefficient of negative order is zero (32 points, to 1e-9).
+A disc that fails is shrunk, to 1% of its centre; then the march stops (`strip_end` in the prototype).
+
+9000 random models (nine families, both sides): never beyond the true end; the median is 0.94 to 0.99 of it. The grids chosen with it have the terms of the declared
+strip, 1.08 times at most. A test of values on a grid of the real axis (finite, convex, `|M(s + iu)| <= M(s)`) went beyond the end in 294 of them, Heston
+and Kou with `p` near 1. It is a numerical test, not a proof: a singularity weaker than 1e-9 on the circle is missed. It costs about 1000 evaluations of `ψ` a side,
+which stopping at the optimum of the Chernoff bound should reduce (not tried).
 
 ## Measurements
 
@@ -54,8 +66,6 @@ Relative first derivatives (ForwardDiff, `h`, `n`, `v` constant): errors 0.7 to 
 
 ## What did not work, what is left
 
-- **The moment strip from `ψ` alone** (finite, convex, `|Φ(s + iu)| <= Φ(s)` on a grid): unsafe for Heston (52 of 1000 random cases) and Kou with `p`
-  near 1 (9 of 500). A model must declare its strip; the default of `exponential_moment_bound`, `Inf`, is wrong without a word for a heavy tail.
 - **A stretched grid** `u = c sinh y`, best `c` and step in hindsight: 1 to 2.7 times fewer terms again for slow decays (Heston DAX at 1e-6 46 → 25 at T = 0.1,
   29 → 12 at T = 1), nothing for Heston at T = 0.1. No rule for `c`, no Clenshaw sum on it, and it failed on Variance Gamma heavy at T = 0.1 with a smile.
 - **Variance Gamma heavy at T = 0.1** still needs thousands of terms at 1e-4: `φ` decays like `u^(-2/3)`, no step helps.
