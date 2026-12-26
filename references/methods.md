@@ -182,8 +182,36 @@ is `exp(c_k / 2) Σ_j a_j cos(v_j c_k + b_j)` through `phased_cos_sum`, the kern
 (one strike per column through a lazy `transpose(x)`, not a `reshape`), everything real, with a ChainRules `rrule` (#107) that Mooncake reuses through `@from_rrule`: Zygote no longer differentiates the broadcast with dual numbers of 4 partials (kernel gradient 1.8 → 0.84 ms; a matrix form `A * c` with constant strike matrices was 1.6x slower on the price and was dropped), `lewis_amplitudes_phases`
 (#46), with the nodes `v_j = v_0 + j h` and coefficients from `lewis_coefficients`; smiles return vectors in every mode.
 Below about `eps(S0) ≈ 1.4e-14` its error alternates with `N` on a Float64 rounding floor (one ulp of the integral times
-`√(S0 K) / π`, subtracted from `S0 e^{-dT}`): the convergence figure draws that floor as a dashed line (#40). A Black
-Scholes control variate would lower it (#99).
+`√(S0 K) / π`, subtracted from `S0 e^{-dT}`): the convergence figure draws that floor as a dashed line (#40). `ControlVariate`
+leaves it where it is: it subtracts two prices, not two integrands (#99).
+
+## Control variate (`control_variate.jl`, #99, D-029, suite `control_variate`)
+
+`ControlVariate(method)` is `method(model) - method(reference) + closed form`, both on the method that `difference_method` returns: the given one by default,
+the nodes for the difference with `LewisMethod(ε)` and `CarrMadanMethod(ε)`, one damping for the two with `CarrMadanMethod`. A new method works without anything;
+it adds a `difference_method` only if a difference needs fewer nodes. The closed form is FinancialClosedForms' `AnalyticMethod`, and `blsbin` for binaries,
+which it does not have.
+
+- **Sizes:** the truncation of Lewis on the sum of the two moduli (as many nodes as on the modulus of the difference, and it covers the
+  derivatives of a model close to its reference); `CarrMadanMethod` on the modulus of the difference, whose interpolation error cancels too. The
+  aliasing distance `difference_aliasing_distance` is one formula for the lines `Re z = 1/2` and `1 + α`, vanilla and binary.
+- **Moments:** `moment_bound_declared` tells a declared infinite bound from the default `Inf`. The moments 0 and 1 are always finite and give the distance of `LewisMethod(ε)`.
+- **Strike grid:** that of Carr-Madan has to hold the strikes: at short maturities the aliasing distance of a difference is below them, and the first version extrapolated (6% of the random cases).
+- **Terms** (random parameters, nine families of six models, ε in 1e-7..1e-2, 60-400 cases each, 2026-12-26), medians: Lewis 0.32-0.43 of `CosMethod(ε)` for vanillas, 0.38-0.51 for binaries;
+  Carr-Madan an FFT 8-16 times shorter than `CarrMadanMethod(ε)`, 2-8 for binaries. At 3 strikes and 6 in between no price above ε, but one of Carr-Madan on a Kou model with
+  a moment bound of 2.1, where `CarrMadanMethod(ε)` errs by 545 ε too (rounding); without a declared bound 2.5-8.5 times those of COS.
+- **Fewest nodes in hindsight**, Heston, T = 1, error 1e-4: Lewis 208 → 13, Carr-Madan 256 → 32, Carr-Madan-Lewis 512 → 32, COS 29 → 29.
+- **Time**, 13 DAX strikes, Heston, ε = 1e-2, 1e-4, 1e-6: 7.8, 9.4, 11.7 μs on given nodes against 13.8, 21.1, 31.6 for COS; choosing them about 50 μs (Carr-Madan 650), hence the plans.
+  Whole prices, 11 strikes, ε = 1e-6 (2026-12-26, FinancialMonteCarlo 0.13, two runs), against `CosMethod(ε)` of 0.11.8: one-off, Kou 30-36 μs against 21-22, Heston 55 against 37-38,
+  Merton 23 against 10, Variance Gamma 29-36 against 14-19; nine maturities with one plan, 54-64 against 110-127, 68-72 against 99-107, 34-36 against 16-19, 36-53 against 27-42.
+  One-off time over that of `CosMethod(ε)`, T = 0.1 and 1, ε = 1e-4 and 1e-8, 2 to 101 strikes: Heston 1.3-1.7, Heston DAX 1.0-1.5, Merton 2.0-2.3, Variance Gamma 1.5-2.0,
+  Kou 0.7-1.1 at T = 0.1 (187 and 438 terms of COS), 1.0-1.4 at T = 1.
+  `ControlVariate(CarrMadanMethod(ε))` with the plan: 0.45-0.49 of the time of `CarrMadanMethod(ε)` on Heston, 0.2-0.3 on Merton and Variance Gamma, 1.3-1.5 on Kou.
+  At equal real error instead of equal `ε` (nine maturities from 0.05 to 3, 11 strikes, plans, 2026-12-26, one run), `ControlVariate(LewisMethod(ε))` takes 0.77-0.88 of the time of
+  `CosMethod(ε)` on Heston, 1.04-1.20 on Kou, 1.34-1.59 on Merton, and 0.24-0.5 on Variance Gamma below 1e-3, whose shortest maturity needs many terms. Both err by about 0.15-0.3 `ε`. The real error of
+  `ControlVariate(CosMethod(ε))` is 0.8-1.7 times that of `CosMethod(ε)`: no looser tolerance to gain there.
+  Count the terms of Lewis as `(N + 1) ÷ 2`: its `N` nodes are symmetric and half of them are evaluated.
+  A kernel that sums the difference in one pass was up to 40% faster and needed code in every method: dropped.
 
 ## COS (`cos.jl`)
 

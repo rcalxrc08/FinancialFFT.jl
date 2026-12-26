@@ -6,6 +6,11 @@
   payoff and that of its mirror image in the range, not the strike. The prices move within `ε`. Choosing takes a little longer, so the gain is in the
   prices that reuse a choice: `FinancialFFT.cos_fixed_method`, the pricing plans, many strikes. With a `gradient_tolerance` the range takes the derivatives into account.
 - `CosMethod(N; tail)` takes a pair too, `tail = (lower, upper)`, and `FinancialFFT.cos_fixed_method` returns one.
+- `ControlVariate(method; reference = nothing)` (#99): any pricing method on the difference between the model and Black–Scholes, whose closed
+  form is added back. `ControlVariate(LewisMethod(ε))` needs 0.3-0.5 of the terms of `CosMethod(ε)`, `ControlVariate(CarrMadanMethod(ε))` an FFT
+  2-16 times shorter than `CarrMadanMethod(ε)`. The step comes from `FinancialFFT.exponential_moment_bound`; for a model that does not declare it
+  `LewisMethod(ε)` keeps the step that is safe for every model. Nothing changes for the other methods. A one-off price is usually slower
+  than with `CosMethod(ε)`, because choosing the nodes costs more than the fewer terms save: use it with a pricing plan, which chooses them once. New dependency: FinancialClosedForms.jl.
 
 ## 0.11.8 (2026-12-26)
 
