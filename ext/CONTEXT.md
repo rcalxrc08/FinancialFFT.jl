@@ -12,8 +12,8 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 | `FinancialFFTForwardDiffExt.jl` | one batched `brfft` with the partials along a new last dimension (nested duals recurse); `clenshaw_exp_sums_parts` of dual smiles at plain θ, the θ partials as one more coefficient partial (#128, D-021), and of dual points with plain coefficients (the delta of a COS smile) as two plain smiles (#155) |
 | `FinancialFFTTaylorSeriesExt.jl` | `Taylor1`/`TaylorN`: components through one plan and buffers, `zero_promoted` from values |
 | `FinancialFFTReverseDiffExt.jl` | `brfft_mod` as a tape instruction with cached plans |
-| `FinancialFFTMooncakeExt.jl` | `brfft_mod` primitive, zero-derivative hooks, `sqrt_mod` overlay for `Complex{<:Real}`, `phased_cos_sum`, `cos_payoff_sum` and `cos_total` through `@from_rrule` (#107, #155), reverse rules of the CPU Clenshaw sums adding into the tangents (#111) |
-| `FinancialFFTEnzymeCoreExt.jl` | inactive hooks and setup functions, batched forward/reverse rules for `brfft_mod` |
+| `FinancialFFTMooncakeExt.jl` | `brfft_mod` primitive, zero-derivative rules of the constants (a loop over `FinancialFFT.CONSTANTS`, #166), `sqrt_mod` overlay for `Complex{<:Real}`, `phased_cos_sum`, `cos_payoff_sum` and `cos_total` through `@from_rrule` (#107, #155), reverse rules of the CPU Clenshaw sums adding into the tangents (#111) |
+| `FinancialFFTEnzymeCoreExt.jl` | the constants inactive (the same loop), batched forward/reverse rules for `brfft_mod` |
 | `references/autodiff.md` | what each back-end needs and why |
 | `references/fft_utils.md` | the FFT plans per back-end |
 | `references/gpu.md` | the GPU limits per back-end |
@@ -23,7 +23,8 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 
 - An extension adds methods to hooks and FFT functions; it never changes the meaning of a package method.
 - `brfft_mod` takes a length or a `RealTransform` (`TransformLength`): both in every extension.
-- Enzyme support only through EnzymeCore; new constant setup must be a named function marked inactive here.
+- Enzyme support only through EnzymeCore; new constant setup is a named function of the list in
+  `src/01_hooks/constants.jl`, never a rule written here (#166).
 - Upstream workarounds go to `references/dependencies.md` with the issue and version.
 
 ## Outputs
@@ -35,4 +36,4 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 
 | Check | Expect |
 |:--|:--|
-| `run_tests()` with `test_args = ["gradients", "enzyme"]` | pass (long: over 10 minutes each) |
+| `run_tests()` with `test_args = ["gradients", "enzyme", "constants"]` | pass (long: over 10 minutes each) |

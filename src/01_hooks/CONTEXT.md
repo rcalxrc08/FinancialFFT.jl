@@ -9,6 +9,7 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
 | `abstracts.jl` | `AbstractIntegrationMethod`, `AbstractFFTMethod`, `AbstractIntegralMethod`, `AbstractDensityMethod` |
 | `mods.jl` | `exp_or_zero`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod` (FinancialToolbox's `innermost_value`, the identity on IEEE floats, #145), `ignore_derivatives_mod` |
 | `checks.jl` | `check_domain` and one `@non_differentiable` validation per constructor (`check_fft_grid`, `check_lewis`, …) |
+| `constants.jl` | `CONSTANTS`, the constants for differentiation of every stage, from which the Enzyme and Mooncake extensions define their rules, and what each back-end leaves out (#166, D-027); included last |
 | `references/autodiff.md` | which extension overloads which hook and why |
 | `references/conventions.md` | before adding a hook |
 
@@ -24,6 +25,9 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
   `@non_differentiable` and called without `@ignore_derivatives`: its closure costs ~11 μs per block under Zygote
   (FinancialMonteCarlo#80). `@assert` only for internal invariants.
 
+- A new constant for differentiation, in any stage: `@non_differentiable` next to the function, its name in `CONSTANTS`,
+  and in `NOT_ENZYME` or `NOT_MOONCAKE`, with the reason, where the back-end must not have a rule.
+
 ## Outputs
 
 The hooks, used by every later stage. Checked by every suite through the back-ends (`gradients`, `enzyme`, `types`).
@@ -37,4 +41,4 @@ Setup: `using FinancialFFT`.
 | `FinancialFFT.v_value_mod(1.5)`, `FinancialFFT.sqrt_mod(4.0)` | `1.5`, `2.0` |
 | `FinancialFFT.exp_or_zero(-50f0)`, `FinancialFFT.exp_or_zero(-40f0)` | `0f0`, `exp(-40f0)` |
 | `LewisMethod(100.0, 2)` | throws `DomainError` (value 2) |
-| `run_tests()` with `test_args = ["types"]` | pass |
+| `run_tests()` with `test_args = ["types", "constants"]` | pass |

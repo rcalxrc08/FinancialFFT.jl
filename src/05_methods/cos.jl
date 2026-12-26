@@ -11,7 +11,7 @@ struct CosTerms{num_1 <: Integer, num_2 <: Union{Nothing, Real}}
     end
 end
 # The terms and the tail that a pricing plan chose from a tolerance, with the optima of the range at the parameters of that choice:
-# the searches at other parameters start there (D-027).
+# the searches at other parameters start there (D-028).
 struct CosPlannedTerms{num_1 <: Integer, num_2 <: Real}
     N::num_1
     tail::num_2

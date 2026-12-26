@@ -6,7 +6,7 @@ The range `[a, b]` of COS and of the densities from a Chernoff bound, and the ro
 
 | Load | Why |
 |:--|:--|
-| `extrema_computation_opt.jl` | `compute_chernorff_limits`, `chernorff_limits_optima`, `chernoff_optima`, `chernoff_optimum_constant`, `KeptOptimum`/`kept_optimum`/`secant_root` (the search from the optimum a pricing plan keeps, D-027), `chernoff_range`, `chernoff_optimum`, `chernoff_g`, `TailExponent`, `brent_root`, `BoundedCoordinate`/`UnboundedCoordinate`, `exponential_moment_bound`, `heston_explosion_rate` |
+| `extrema_computation_opt.jl` | `compute_chernorff_limits`, `chernorff_limits_optima`, `chernoff_optima`, `chernoff_optimum_constant`, `KeptOptimum`/`kept_optimum`/`secant_root` (the search from the optimum a pricing plan keeps, D-028), `chernoff_range`, `chernoff_optimum`, `chernoff_g`, `TailExponent`, `brent_root`, `BoundedCoordinate`/`UnboundedCoordinate`, `exponential_moment_bound`, `heston_explosion_rate` |
 | `references/range.md` | the bound, the bracket, Brent's coordinates, tolerances, the moment bounds per model, the open point of #38 (now #110) |
 | `references/autodiff.md` | the optima of the bound are constants for AD (`ignore_derivatives_mod`); the range at them is differentiable (`CosMethod`, D-016), the densities strip it |
 

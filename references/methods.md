@@ -124,11 +124,11 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
   the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
   models with an exponent linear in the maturity (`FinancialMonteCarlo.LevyProcess`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
   Each maturity costs `T ψ₁` instead of logs and exponentials. Heston keeps the part of its exponent without the maturity
-  (`HestonGridValues`, D-027, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
+  (`HestonGridValues`, D-028, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
   maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
 - **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
-  For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-027, `range.md`).
+  For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-028, `range.md`).
   `widen!` checks them at the parameters of the plan and grows those that miss the tolerance (`covers`, `grid_union`; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
@@ -150,7 +150,7 @@ Nine maturities of 13 strikes at a new model, `pricer` against `solve(with_model
 | `CarrMadanMethod(1e-4)`, price | 5272 → 1514 | 3762 → 235 | 3195 → 241 | 2843 → 151 | 4776 → 538 |
 | `LewisMethod(1e-6)`, price | 14311 → 14517 | 246 → 152 | 274 → 186 | 156 → 107 | 650 → 444 |
 
-With D-027, the same surface at parameters 5% away from those of `init`, 0.11.7 → after, minima of three alternated fresh processes each (2026-12-25, cloud
+With D-028, the same surface at parameters 5% away from those of `init`, 0.11.7 → after, minima of three alternated fresh processes each (2026-12-25, cloud
 container, Julia 1.13.5, one thread, μs). "DAX" is `HestonProcess(3.36, 0.442, 0, 15.66, -0.512, 0.0746)`, "mild" `HestonProcess(0.3, 0.2, 0, 1.5, -0.7, 0.04)`,
 where `exp(-γT)` decays at higher frequencies. `pricer` in the Lévy models, which the change does not touch, moved by 2% at most.
 

@@ -28,6 +28,7 @@ include("06_densities/density.jl")
 include("06_densities/utils_density.jl")
 include("06_densities/cos_density.jl")
 include("06_densities/fft_density.jl")
+include("01_hooks/constants.jl") # last: it names functions of every stage
 
 export pricer
 

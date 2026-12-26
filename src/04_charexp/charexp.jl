@@ -135,7 +135,7 @@ end
     return heston_transient(γ, β, v0α, adj_κθ, T)
 end
 # exp(-γT) is all that is not linear in T. Where it is below eps, with a margin of e⁻⁴ for the derivatives, 1 ± exp(-γT) is 1 to
-# rounding and the exponent is a line in T, whose log and ratio do not depend on the maturity (D-027): in the pricers most
+# rounding and the exponent is a line in T, whose log and ratio do not depend on the maturity (D-028): in the pricers most
 # nodes of a given grid, since γ grows like the frequency.
 @inline function heston_decayed(γ, T)
     γT = v_value_mod(real(γ)) * v_value_mod(T)
@@ -177,7 +177,7 @@ function characteristic_exponent_vi_steps(imv, mcProcess::FinancialMonteCarlo.He
 end
 
 # The part of the Heston exponent that the maturities share, at the arguments imv: what a pricing plan keeps for a grid
-# (D-027). With it a maturity costs exp(-γT) and one log at the nodes where exp(-γT) has not decayed, a line in T at the others.
+# (D-028). With it a maturity costs exp(-γT) and one log at the nodes where exp(-γT) has not decayed, a line in T at the others.
 struct HestonGridValues{valuesType, num}
     γ::valuesType
     β::valuesType

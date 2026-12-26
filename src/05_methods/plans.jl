@@ -2,10 +2,10 @@
 # Fourier methods: what does not depend on the payoff, or on the parameters, computed once.
 # - A given grid (LewisMethod(A, N), CarrMadanMethod(A, Npow), CarrMadanLewisMethod(A, Npow)): the structure keeps the nodes,
 #   their weights and the plans of the FFT; the values, for a LevyProcess, whose exponent is linear in the maturity, are the exponent at the
-#   nodes for a maturity of 1, which every maturity shares; for Heston, the part of the exponent without the maturity (D-027).
+#   nodes for a maturity of 1, which every maturity shares; for Heston, the part of the exponent without the maturity (D-028).
 # - A tolerance (LewisMethod(ε), CosMethod(ε), CarrMadanMethod(ε), CarrMadanLewisMethod(ε)): the structure keeps the size
 #   chosen for each maturity, kind of payoff and range of strikes, at the parameters of the first price, and for COS the
-#   optima of its range, where the search at other parameters starts (D-027). The grids differ by maturity, so no exponent is shared.
+#   optima of its range, where the search at other parameters starts (D-028). The grids differ by maturity, so no exponent is shared.
 # - CosMethod(N) and the density methods keep nothing: their frequencies move with the range of each maturity.
 # The prices are those of pricer, whose kernels (lewis_price, carr_madan_price, carr_madan_lewis_price) are called here.
 

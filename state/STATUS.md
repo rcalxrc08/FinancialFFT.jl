@@ -5,8 +5,11 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
-Unreleased: plans for Heston (the part of its exponent without the maturity) and the COS range searched from the optima of the first price (D-027,
+Unreleased: plans for Heston (the part of its exponent without the maturity) and the COS range searched from the optima of the first price (D-028,
 FinancialMonteCarlo.jl#94). The CPU suites pass on Julia 1.13. Before the release: the GPU suite (no GPU where this was written) and FinancialCalibrator's suite on Julia 1.10.
+
+#166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
+`CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.
 
 0.11.7 (2026-12-25, LocalRegistry), FinancialMonteCarlo.jl#145 (PR #170): the Lévy models are the subtypes of `LevyProcess` of FinancialMonteCarlo 0.12.4, the list `linear_in_maturity` is
 gone. Older versions of FinancialMonteCarlo have Heston under `LevyProcess`: never lower the compat below 0.12.4.

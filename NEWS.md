@@ -7,6 +7,10 @@
   with Zygote, Mooncake and Enzyme (Lewis, one set of parameters). `pricer` is up to 1.2x faster too: `exp(-γT)` is not computed where it is below rounding. Heston prices change by rounding only.
 - Pricing plans of `CosMethod(ε)`: the truncation range at new parameters is searched from the one of the first price, in half the evaluations. Nine maturities
   1.3-1.5x faster in Variance Gamma, NIG and Merton, 1.06-1.2x in Kou and Heston.
+- Mooncake gradients of the methods that choose their grid from a tolerance: `CarrMadanMethod(ε)` and `CarrMadanLewisMethod(ε)` 6-8x faster, `LewisMethod(ε)`
+  about 1.5x (Heston, a smile of 11 strikes; #166). Mooncake differentiated the choice of the grid and dropped the result. Same derivatives.
+- The constants for differentiation are one list, from which the rules for Enzyme and Mooncake are defined (#166). `FinancialFFT.cos_fixed_method` is now a
+  constant for them too, as it was for Zygote.
 
 ## 0.11.7 (2026-12-25)
 

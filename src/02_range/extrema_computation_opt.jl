@@ -222,7 +222,7 @@ function chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
 end
 ChainRulesCore.@non_differentiable chernoff_optimum_constant(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 
-# The optimum of a tail at some parameters, kept by a pricing plan as the start of the search at others (D-027): with
+# The optimum of a tail at some parameters, kept by a pricing plan as the start of the search at others (D-028): with
 # r(u) = log(g / L) in the coordinate u of Brent's method, |r| there and r'(u), NaN for an optimum that is an end of its interval and not a root.
 struct KeptOptimum{FT}
     s::FT

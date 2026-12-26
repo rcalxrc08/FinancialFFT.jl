@@ -51,7 +51,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test solve(with_market(plan, Underlying(90.0), rates), surface) == pricer(plan.model, Underlying(90.0), rates, method, surface)
     end
 
-    # Heston: a plan keeps the part of the exponent that the maturities share (D-027), at a week, where exp(-γT) has not decayed at
+    # Heston: a plan keeps the part of the exponent that the maturities share (D-028), at a week, where exp(-γT) has not decayed at
     # most nodes, and at 30 years, where it has; with the damping of Carr-Madan given, or capped by the moments from some maturity on.
     @testset "Heston, $(name(method)), $model_name" for method in (grids[1:4]..., CarrMadanMethod(400.0, 13, 3.0)), (model_name, model) in ("no moment explosion" => HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04), "capped damping" => HestonProcess(0.9, 0.3, 0.0, 0.5, 0.3, 0.09))
         plan = init(method, model, und, zero_rate)
@@ -65,7 +65,7 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test price(Float64) ≈ price(BigFloat) atol = 1e-12
     end
 
-    # CosMethod(ε): the searches of the range start from the optima kept with the sizes (D-027). The prices are those of the same
+    # CosMethod(ε): the searches of the range start from the optima kept with the sizes (D-028). The prices are those of the same
     # sizes with the whole search, for a model near the first one and for one far from it.
     @testset "kept range of CosMethod, $model_name, $FT" for (model_name, model) in models, FT in (Float64, Float32)
         market, rate, method = Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), CosMethod(FT == Float32 ? 1.0f-2 : 1e-6)
