@@ -47,7 +47,15 @@ control_reference(::Nothing, model, T) = BlackScholesProcess(sqrt(-8 * (characte
 
 # The closed form of a reference: FinancialClosedForms' AnalyticMethod, for each model it has and in the mode of the method. It has no binary
 # options: FinancialToolbox's formula, for Black–Scholes.
-reference_price(reference, und, zero_rate, opt::VanillaPayoff, mode) = pricer(reference, und, zero_rate, AnalyticMethod(; mode), opt)
+# AnalyticMethod 0.1.6 converts the rates to the type of the spot, which fails for a rate that alone carries derivatives: the spot
+# takes their number type, in its own precision.
+function reference_price(reference, und, zero_rate, opt::VanillaPayoff, mode)
+    dividend = FinancialMonteCarlo.dividend(und)
+    S0 = und.S0 + spot_zero(und.S0, FinancialMonteCarlo.integral(zero_rate.r, opt.T)) + spot_zero(und.S0, FinancialMonteCarlo.integral(dividend, opt.T))
+    return pricer(reference, Underlying(S0, dividend), zero_rate, AnalyticMethod(; mode), opt)
+end
+spot_zero(S0, ::AbstractFloat) = zero(S0)
+spot_zero(_, rate) = zero(rate)
 function reference_price(reference::BlackScholesProcess, und, zero_rate, opt::BinaryPayoff, _)
     T = opt.T
     r, d = FinancialMonteCarlo.integral(zero_rate.r, T) / T, FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T
