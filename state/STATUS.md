@@ -5,7 +5,14 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
-#174 (unreleased, D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms, one tail a side, which the plans of D-028 keep too. The GPU suite was not run on it.
+Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of
+the time value. Implemented as `ControlVariate(method)` (D-029): about a third of the terms of `CosMethod(ε)`, on any method, from `exponential_moment_bound`.
+A one-off price is usually slower than with `CosMethod(ε)`, the gain is in the plans (`references/methods.md`). Next: a release, FinancialCalibrator with it. A shorter range for `CosMethod(ε)` alone is #174, in PR #175.
+
+#151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
+the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
+
+#174 (unreleased, D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms, one tail a side, which the plans of D-028 keep too. GPU suite with both: 549 of 549 (MX150, Julia 1.13).
 
 0.11.8 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147, #140): the types of the models have no number type, a Lévy model of a user is a
 `<: LevyProcess`; only the compat and a test change for it. With it:

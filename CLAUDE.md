@@ -4,7 +4,8 @@
 Fourier methods (Carr-Madan, Carr-Madan-Lewis, Lewis, COS, FFT and COS densities). It extends FinancialMonteCarlo.jl:
 processes, options, `ZeroRate`, `Underlying` and execution modes come from there, and the package adds `pricer` and
 `density` methods, so the exports are `pricer`, `density` and the method structs. Quadrature weights come from
-PatternVectors (private registry `rcalxrc08/LocalRegistry`), closed-form references from FinancialToolbox. Goals and
+PatternVectors (private registry `rcalxrc08/LocalRegistry`), closed-form references from FinancialToolbox
+and FinancialClosedForms (LocalRegistry). Goals and
 non-goals: `references/mission.md`; why things are the way they are: `references/decisions.md`.
 
 This workspace follows the Interpretable Context Methodology (layered context, arXiv:2603.16021): load only what the

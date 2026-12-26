@@ -23,6 +23,7 @@ following back-ends, loaded with the corresponding package:
 | `CosMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
 | `CarrMadanLewisMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
 | `CarrMadanMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
+| `ControlVariate` | yes | yes | yes | yes | yes | yes | yes | yes |
 | `FFTDensityInverter` | yes | yes | yes | yes | yes | yes | yes | yes |
 | `CosDensityMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
 

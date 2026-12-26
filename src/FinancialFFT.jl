@@ -3,6 +3,8 @@ import FFTA
 using FFTW, PatternVectors, MuladdMacro, ChainRulesCore, FinancialMonteCarlo, Adapt
 import FinancialMonteCarlo: BinaryEuropeanOptionSmile, EuropeanOptionSmile
 using IrrationalConstants: twoπ, invπ
+using FinancialClosedForms: AnalyticMethod
+using FinancialToolbox: blsbin
 using FinancialToolbox.PrimalValues: innermost_value
 using LinearAlgebra: dot
 include("01_hooks/abstracts.jl")
@@ -23,6 +25,7 @@ include("05_methods/carrmadan_lewis.jl")
 include("05_methods/fft_parameters.jl")
 include("05_methods/lewis.jl")
 include("05_methods/cos.jl")
+include("05_methods/control_variate.jl")
 include("05_methods/plans.jl")
 include("06_densities/density.jl")
 include("06_densities/utils_density.jl")
