@@ -335,11 +335,11 @@ rebuild the price as a function of the log-strike, `LewisMethod` and the Carr-Ma
 The number of evaluations of the characteristic function, for a smile of Heston:
 
 ```@example methods
-heston = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
+heston_model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
 smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
-exact = pricer(heston, und, zero_rate, LewisMethod(600.0, 20001), smile)
-sized(method) = FinancialFFT.fixed_method(Float64, method, heston, und, zero_rate, smile)
-[(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]
+exact = pricer(heston_model, und, zero_rate, LewisMethod(600.0, 20001), smile)
+sized(method) = FinancialFFT.fixed_method(Float64, method, heston_model, und, zero_rate, smile)
+[(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston_model, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]
 ```
 
 The tolerance is that of the prices. Their derivatives err more, as with the other methods: ask for a smaller `ε` when they matter.
