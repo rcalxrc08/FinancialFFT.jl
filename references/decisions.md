@@ -404,7 +404,7 @@ were set at the same time.
   given; at a maturity where the moments of Heston cap it, the exponent is computed as before. The kept optima never change the result beyond the tolerance of the
   search: a step that does not converge, or ends below the lower end `s_min`, runs the whole search. The first version did not check that end, and
   the range differed by up to 4% from that of `pricer` (Kou at long maturities), found by a scan of random parameters.
-- **Rejected:** Brent's method from a bracket around the kept optimum: 8-12 evaluations for both tails against 4-8 of the secant steps and 8-17 of the whole search. The kept
+- **Rejected:** Brent's method from a bracket around the kept optimum: 8-13 evaluations for both tails against 4-8 of the secant steps and 8-17 of the whole search. The kept
   optimum used as it is, without a step: a valid bound, but a wider range, whose derivatives with dual numbers (D-025) would not be those of the floats. The optima kept for `CosMethod(N)`, where
   the searches are 7-12% of a price. The nodes and the weights of the Carr-Madan tolerance plans: 5% at most. A density per maturity: a calibration prices
   each maturity once per model.

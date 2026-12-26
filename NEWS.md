@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Pricing plans of Heston on a given grid (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the part of its exponent that
-  does not depend on the maturity is computed once. Nine maturities are priced 1.6-2.8x faster, their ForwardDiff gradients 1.2-1.8x, and the other
-  back-ends gain as much or more. `pricer` is up to 1.2x faster too: `exp(-γT)` is not computed where it is below rounding. Heston prices change by rounding only.
+  does not depend on the maturity is computed once. Nine maturities are priced 1.6-2.8x faster, their ForwardDiff gradients 1.2-1.8x, and 1.5-1.9x
+  with Zygote, Mooncake and Enzyme (Lewis, one set of parameters). `pricer` is up to 1.2x faster too: `exp(-γT)` is not computed where it is below rounding. Heston prices change by rounding only.
 - Pricing plans of `CosMethod(ε)`: the truncation range at new parameters is searched from the one of the first price, in half the evaluations. Nine maturities
   1.3-1.5x faster in Variance Gamma, NIG and Merton, 1.06-1.2x in Kou and Heston.
 
