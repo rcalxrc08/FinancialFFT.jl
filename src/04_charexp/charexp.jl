@@ -130,9 +130,23 @@ end
     β = κ_s - ρσ * imv
     α = imv * (imv - 1)
     γ = sqrt_mod(β * β - σ² * α)
+    v0α = v0 * α
+    heston_decayed(γ, T) && return heston_limit(γ, β, heston_log_ratio(γ, β), v0α / (γ + β), adj_κθ, T)
+    return heston_transient(γ, β, v0α, adj_κθ, T)
+end
+# exp(-γT) is all that is not linear in T. Where it is below eps, with a margin of e⁻⁴ for the derivatives, 1 ± exp(-γT) is 1 to
+# rounding and the exponent is a line in T, whose log and ratio do not depend on the maturity (D-028): in the pricers most
+# nodes of a given grid, since γ grows like the frequency.
+@inline function heston_decayed(γ, T)
+    γT = v_value_mod(real(γ)) * v_value_mod(T)
+    return γT > 4 - log(eps(typeof(γT)))
+end
+@inline heston_log_ratio(γ, β) = log((γ + β) / (2 * γ))
+@inline heston_limit(γ, β, log_ratio, v0α_ratio, adj_κθ, T) = adj_κθ * ((β - γ) * T - 2 * log_ratio) + v0α_ratio
+@inline function heston_transient(γ, β, v0α, adj_κθ, T)
     exp_γT = exp_or_zero(-γ * T)
     den = γ + β + (γ - β) * exp_γT
-    return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
+    return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0α * (1 - exp_γT) / den
 end
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent(imv, heston_constants(mcProcess)..., T)
 # γ is imaginary for a large real imv, the exponent is still real as long as E[exp(imv * X_T)] is finite.
@@ -160,6 +174,60 @@ function characteristic_exponent_vi_steps(imv, mcProcess::FinancialMonteCarlo.He
     den = @. γ + β + (γ - β) * exp_γT
     val_ = @. adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0 * α * (1 - exp_γT) / den
     return val_
+end
+
+# The part of the Heston exponent that the maturities share, at the arguments imv: what a pricing plan keeps for a grid
+# (D-028). With it a maturity costs exp(-γT) and one log at the nodes where exp(-γT) has not decayed, a line in T at the others.
+struct HestonGridValues{valuesType, num}
+    γ::valuesType
+    β::valuesType
+    v0α::valuesType
+    # log((γ + β) / 2γ) and v0 α / (γ + β), the limits for a long maturity
+    log_ratio::valuesType
+    v0α_ratio::valuesType
+    adj_κθ::num
+end
+# In broadcasts of its steps, which Zygote differentiates with its rules (as characteristic_exponent_vi_steps).
+function heston_grid_values(imv, mcProcess::FinancialMonteCarlo.HestonProcess)
+    κ_s, ρσ, σ², adj_κθ, v0 = heston_constants(mcProcess)
+    β = @. κ_s - ρσ * imv
+    α = @. imv * (imv - 1)
+    γ = @. sqrt_mod(β * β - σ² * α)
+    v0α = @. v0 * α
+    return HestonGridValues(γ, β, v0α, (@. log((γ + β) / (2 * γ))), (@. v0α / (γ + β)), adj_κθ)
+end
+# The exponent of a maturity: the operations of heston_exponent, so the same numbers, bit for bit.
+@inline heston_exponent_kept(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T) = heston_decayed(γ, T) ? heston_limit(γ, β, log_ratio, v0α_ratio, adj_κθ, T) : heston_transient(γ, β, v0α, adj_κθ, T)
+heston_exponents(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T) = heston_exponent_kept.(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
+maturity_exponent(values::HestonGridValues, T) = heston_exponents(values.γ, values.β, values.v0α, values.log_ratio, values.v0α_ratio, values.adj_κθ, T)
+# Its derivatives in every argument, for the rule of Zygote, which is 10 times slower on a broadcast of a kernel of complex
+# numbers. The exponent is holomorphic in each: the cotangent of an argument is conj(∂) times that of the result.
+@inline function heston_partials(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
+    zero_ψ, one_ψ = zero(γ), one(γ)
+    if heston_decayed(γ, T)
+        line = (β - γ) * T - 2 * log_ratio
+        return -adj_κθ * T * one_ψ, adj_κθ * T * one_ψ, zero_ψ, -2 * adj_κθ * one_ψ, one_ψ, line, adj_κθ * (β - γ)
+    end
+    exp_γT = exp_or_zero(-γ * T)
+    den = γ + β + (γ - β) * exp_γT
+    ratio = (1 - exp_γT) / den
+    ∂den = -(2 * adj_κθ + v0α * ratio) / den
+    # the derivative in exp(-γT), whose own are -T exp(-γT) in γ and -γ exp(-γT) in T
+    ∂exp = (∂den * (γ - β) - v0α / den) * exp_γT
+    ∂γ = adj_κθ * (2 / γ - T) + ∂den * (1 + exp_γT) - ∂exp * T
+    ∂β = adj_κθ * T + ∂den * (1 - exp_γT)
+    return ∂γ, ∂β, ratio, zero_ψ, zero_ψ, (β - γ) * T - 2 * log(den / (2 * γ)), adj_κθ * (β - γ) - ∂exp * γ
+end
+function ChainRulesCore.rrule(::typeof(heston_exponents), γ, β, v0α, log_ratio, v0α_ratio, adj_κθ::Number, T::Number)
+    ψ = heston_exponents(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
+    function heston_exponents_pullback(ψ̄_)
+        ψ̄ = ChainRulesCore.unthunk(ψ̄_)
+        partials = heston_partials.(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
+        array_cotangent(i) = conj.(getindex.(partials, i)) .* ψ̄
+        number_cotangent(i) = sum(real.(array_cotangent(i)))
+        return NoTangent(), array_cotangent(1), array_cotangent(2), array_cotangent(3), array_cotangent(4), array_cotangent(5), number_cotangent(6), number_cotangent(7)
+    end
+    return ψ, heston_exponents_pullback
 end
 
 # A lazy argument (v * im + c) is evaluated with the vectorised exponent, in a loop of its own: faster than fusing the

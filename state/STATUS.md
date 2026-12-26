@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-25
+the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
+
+Unreleased: plans for Heston (the part of its exponent without the maturity) and the COS range searched from the optima of the first price (D-028,
+FinancialMonteCarlo.jl#94). The CPU suites pass on Julia 1.13. Before the release: the GPU suite (no GPU where this was written) and FinancialCalibrator's suite on Julia 1.10.
 
 #166 (unreleased): the constants for differentiation are one list, `src/01_hooks/constants.jl` (D-027), checked by the suite `constants`; the Mooncake gradients of
 `CarrMadanMethod(ε)` are 6-8x faster with it. The GPU suite was not run on it. Open: the same list in the other packages, and whether its loop becomes a macro in FinancialMonteCarlo.

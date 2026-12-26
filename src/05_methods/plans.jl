@@ -2,10 +2,10 @@
 # Fourier methods: what does not depend on the payoff, or on the parameters, computed once.
 # - A given grid (LewisMethod(A, N), CarrMadanMethod(A, Npow), CarrMadanLewisMethod(A, Npow)): the structure keeps the nodes,
 #   their weights and the plans of the FFT; the values, for a LevyProcess, whose exponent is linear in the maturity, are the exponent at the
-#   nodes for a maturity of 1, which every maturity shares.
+#   nodes for a maturity of 1, which every maturity shares; for Heston, the part of the exponent without the maturity (D-028).
 # - A tolerance (LewisMethod(ε), CosMethod(ε), CarrMadanMethod(ε), CarrMadanLewisMethod(ε)): the structure keeps the size
-#   chosen for each maturity, kind of payoff and range of strikes, at the parameters of the first price. The grids differ
-#   by maturity, so no exponent is shared.
+#   chosen for each maturity, kind of payoff and range of strikes, at the parameters of the first price, and for COS the
+#   optima of its range, where the search at other parameters starts (D-028). The grids differ by maturity, so no exponent is shared.
 # - CosMethod(N) and the density methods keep nothing: their frequencies move with the range of each maturity.
 # The prices are those of pricer, whose kernels (lewis_price, carr_madan_price, carr_madan_lewis_price) are called here.
 
@@ -51,8 +51,16 @@ end
 grid_exponent(::Union{LewisMethod, CarrMadanLewisMethod}, structure::FixedGrid, model, T) = lewis_exponent(structure.nodes, model, T)
 grid_exponent(method::CarrMadanMethod, structure::FixedGrid{FT}, model, T) where {FT} = carr_madan_exponent(structure.nodes, carr_madan_damping(model, T, to_float_type(FT, method.α)), model, T)
 FinancialMonteCarlo.plan_values(method::GridMethod, structure::FixedGrid{FT}, model::FinancialMonteCarlo.LevyProcess) where {FT} = grid_exponent(method, structure, model, one(FT))
+FinancialMonteCarlo.plan_values(::Union{LewisMethod{<:QuadratureGrid}, CarrMadanLewisMethod{<:FFTGrid}}, structure::FixedGrid, model::FinancialMonteCarlo.HestonProcess) = heston_grid_values(lewis_arguments(structure.nodes), model)
+# The damping given, which the moments of Heston cap from some maturity on
+FinancialMonteCarlo.plan_values(method::CarrMadanMethod{<:FFTGrid}, structure::FixedGrid{FT}, model::FinancialMonteCarlo.HestonProcess) where {FT} = heston_grid_values(carr_madan_arguments(structure.nodes, to_float_type(FT, method.α)), model)
 maturity_exponent(::Nothing, method, structure, model, T) = grid_exponent(method, structure, model, T)
 maturity_exponent(ψ, method, structure, model, T) = ψ .* T
+maturity_exponent(values::HestonGridValues, method, structure, model, T) = maturity_exponent(values, T)
+function maturity_exponent(values::HestonGridValues, method::CarrMadanMethod, structure::FixedGrid{FT}, model, T) where {FT}
+    α = to_float_type(FT, method.α)
+    return carr_madan_damping(model, T, α) == α ? maturity_exponent(values, T) : grid_exponent(method, structure, model, T)
+end
 
 function FinancialMonteCarlo.plan_price(model, und, zero_rate, method::GridMethod, structure::FixedGrid{FT}, values, payoff::FourierPayoff) where {FT}
     plan_float_type(method, model, und, zero_rate, payoff.T) === FT || return pricer(model, und, zero_rate, method, payoff)
@@ -79,11 +87,12 @@ function fixed_method(::Type{FT}, method::CarrMadanLewisMethod, model, und, zero
     return CarrMadanLewisMethod(FFTGrid(to_float_type(FT, A), Npow), method.mode)
 end
 function fixed_method(::Type{FT}, method::CosMethod, model, und, zero_rate, payoff) where {FT}
-    (; N, tail) = cos_fixed_method(method, model, und, zero_rate, payoff).grid
-    return CosMethod(N; tail = to_float_type(FT, tail), mode = method.mode)
+    optima, tail, N = cos_tolerance_choice(method.grid, model, und, zero_rate, payoff)
+    lower, upper = kept_optimum(FT, -1, optima[1], model, payoff.T, log(tail)), kept_optimum(FT, 1, optima[2], model, payoff.T, log(tail))
+    return CosMethod(CosPlannedTerms(N, to_float_type(FT, tail), lower, upper), method.mode)
 end
 fixed_method_type(::Type{FT}, ::LewisMethod{<:QuadratureTolerance, modeType}) where {FT, modeType} = LewisMethod{QuadratureGrid{FT, Int}, modeType}
-fixed_method_type(::Type{FT}, ::CosMethod{<:CosTolerance, modeType}) where {FT, modeType} = CosMethod{CosTerms{Int, FT}, modeType}
+fixed_method_type(::Type{FT}, ::CosMethod{<:CosTolerance, modeType}) where {FT, modeType} = CosMethod{CosPlannedTerms{Int, FT}, modeType}
 fixed_method_type(::Type{FT}, ::CarrMadanMethod{<:FFTTolerance, αType, modeType}) where {FT, αType, modeType} = CarrMadanMethod{FFTGrid{FT, Int}, αType, modeType}
 fixed_method_type(::Type{FT}, ::CarrMadanLewisMethod{<:FFTTolerance, modeType}) where {FT, modeType} = CarrMadanLewisMethod{FFTGrid{FT, Int}, modeType}
 # the FFTs by length, one type each: that of the shortest one
@@ -160,9 +169,10 @@ end
 # COS: a tail as small (a range as wide), and terms that reach the same frequency on it. A smaller tail widens the range,
 # and the terms needed grow with its width: scaled by the ratio of the logs of the tails, never below the ratio of the widths (that of a
 # Gaussian tail is its square root, an exponential tail adds a constant, and the spread of the strikes does not scale).
-scaled_terms(grid::CosTerms, tail) = ceil(Int, grid.N * max(log(tail) / log(grid.tail), one(tail)))
-covers(chosen::CosTerms, required::CosTerms) = chosen.tail <= required.tail && chosen.N >= scaled_terms(required, chosen.tail)
-function grid_union(chosen::CosTerms, required::CosTerms)
+scaled_terms(grid::CosPlannedTerms, tail) = ceil(Int, grid.N * max(log(tail) / log(grid.tail), one(tail)))
+covers(chosen::CosPlannedTerms, required::CosPlannedTerms) = chosen.tail <= required.tail && chosen.N >= scaled_terms(required, chosen.tail)
+# The optima of the later parameters: only where a search starts.
+function grid_union(chosen::CosPlannedTerms, required::CosPlannedTerms)
     tail = min(chosen.tail, required.tail)
-    return CosTerms(max(scaled_terms(chosen, tail), scaled_terms(required, tail)), tail)
+    return CosPlannedTerms(max(scaled_terms(chosen, tail), scaled_terms(required, tail)), tail, required.lower, required.upper)
 end

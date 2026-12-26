@@ -410,3 +410,20 @@ were set at the same time.
 - **Alternatives:** the marks of ChainRules from the list too (`f(::Any...)`): they would be away from the functions, where they say why; the
   exceptions in the extensions, away from the list.
 - **Status:** active; completes D-013. A macro shared with the other packages (point 3 of the issue) would go to FinancialMonteCarlo.
+
+## D-028 (2026-12-26, FinancialMonteCarlo.jl#94) A plan keeps the part of Heston's exponent without the maturity, and the optima of the COS range
+
+- **Decision:** the values of a plan on a given grid are, for Heston, `γ`, `β`, `v0 α` and the two limits for a long maturity, `log((γ + β) / 2γ)` and
+  `v0 α / (γ + β)` (`HestonGridValues`). `exp(-γT)` is dropped where it is below `eps e⁻⁴`, in `pricer` too. A plan of `CosMethod(ε)` keeps, with the sizes, the optima
+  of the range at the first price (`CosPlannedTerms`, `KeptOptimum`), where the searches at other parameters start.
+- **Why:** D-024 left Heston with a gain of 9% at most. The square root is free of `T`, and most nodes of a grid have `exp(-γT)` below rounding, where the
+  logarithm is too. The two searches of the range took 35-42% of a `CosMethod(1e-6)` price on a plan in Variance Gamma, NIG and Merton. Timings in `methods.md`.
+- **Consequences:** `pricer` and the plan run the same operations in the same order, so their prices stay equal bit for bit. Carr-Madan keeps the values at the damping
+  given; at a maturity where the moments of Heston cap it, the exponent is computed as before. The kept optima never change the result beyond the tolerance of the
+  search: a step that does not converge, or ends below the lower end `s_min`, runs the whole search. The first version did not check that end, and
+  the range differed by up to 4% from that of `pricer` (Kou at long maturities), found by a scan of random parameters.
+- **Rejected:** Brent's method from a bracket around the kept optimum: 8-13 evaluations for both tails against 4-8 of the secant steps and 8-17 of the whole search. The kept
+  optimum used as it is, without a step: a valid bound, but a wider range, whose derivatives with dual numbers (D-025) would not be those of the floats. The optima kept for `CosMethod(N)`, where
+  the searches are 7-12% of a price. The nodes and the weights of the Carr-Madan tolerance plans: 5% at most. A density per maturity: a calibration prices
+  each maturity once per model.
+- **Status:** active; completes D-024.

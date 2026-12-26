@@ -23,6 +23,10 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
   instead.
 - `exp(-γT)` (Heston) and the Merton jump term `exp(…) - 1` go through `exp_or_zero`: at large frequencies they
   underflow, and the subnormals made Heston's exponent 35% slower in Float32 (#96).
+- Where `exp(-γT) < eps e⁻⁴` (`heston_decayed`) it is dropped: the exponent is then a line in `T`, `κθ/σ² ((β - γ) T - 2 log((γ + β) / 2γ)) + v0 α / (γ + β)`
+  (`heston_limit`), whose log and ratio do not depend on `T` (D-028). `heston_grid_values` keeps those with `γ`, `β`, `v0 α` for a pricing plan;
+  `maturity_exponent` runs the operations of `heston_exponent`, bit for bit (60000 random points, both float types), with a ChainRules rule from
+  closed-form partials (`heston_partials`). The errors against BigFloat are those of the formula without the cut.
 - Complex `sqrt` goes through `sqrt_mod` (Mooncake cannot differentiate Base's, `autodiff.md`).
 - Open: #82 (LogNormalMixture exponent, ShiftedProcess by a strike shift), #90 (Heston from an arbitrary starting
   variance). `charexp_and_ders.jl` (untracked, git-excluded) is WIP for derivatives.
