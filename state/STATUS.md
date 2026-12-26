@@ -5,6 +5,12 @@ the index an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
 
+#160 (PR #181, D-031, unreleased): one reverse rule for the exponent of Heston and one for the COS smile outside `SerialMode`: a Zygote gradient on the GPU launches 32 kernels in place
+of 133 and takes a third of the time. Two faults of 0.11.9 fixed with it, both compile errors of Zygote on the GPU in Float32: `CarrMadanLewisMethod`, and the binaries of `LewisMethod`.
+The GPU suite differentiated only Black–Scholes in Float64; it has now the Heston smiles in Float32, every method. Next: the same rule for the Lévy models (#182).
+
+The mathematics of the tolerances is a page of the docs, `docs/src/error_control.md` (PR #180).
+
 0.11.9 (2026-12-26, LocalRegistry): #174 (PR #175) and #99 (PR #176) below.
 
 Fewer terms per price (2026-12-26, `state/2026-12-26-fewer-terms.md`): the control variate of #99 on the Lewis sum, with a step from Chernoff bounds of

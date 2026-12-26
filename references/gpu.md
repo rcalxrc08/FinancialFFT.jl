@@ -44,6 +44,8 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   than a tuple. Arrays of tuples of dual numbers are slower to read than separate arrays.
 - Count the launches of a gradient with `CUDA.@profile trace = true`: before #160 a Zygote gradient of a Heston smile launched 133 kernels for 0.4 ms of work, one for each step and each
   argument. A reverse rule for a whole formula, with several cotangents a pass, is what lowers them; faster kernels do not matter there.
+- A lazy cotangent (`@thunk`) is free with Zygote only: Mooncake's `@from_rrule` evaluates it. Return `NoTangent()` for what is a constant.
+- No product of three with an irrational in a broadcast (`a * invπ * x`): in Float32 Zygote does not compile it on the device. Multiply the numbers first.
 - Do not guard a quotient by `u = 0` inside a device broadcast: take that term out of the sum, in closed form (`cos_first_term`,
   the indices start at 1). Three guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
   Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode, and so does `s / (iszero(u) + u)` on Julia 1.10.

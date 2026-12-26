@@ -113,6 +113,28 @@ end
             @test FinancialFFT.adapt(Array, f_gpu)(0.1) ≈ density(BlackScholesProcess(σ), Underlying(100.0, d), ZeroRate(r), FFTDensityInverter(), T)(0.1) rtol = 1e-12
         end
 
+        # The shape of a calibration loss, in the number type to use on a small GPU: Heston has reverse rules of its own there (#160).
+        @testset "Float32 gradients of a Heston smile, GPU vs CPU" begin
+            Ks, calls = collect(80.0:10.0:120.0), [true, false, true, false, true]
+            x = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
+            smile_sum(method, payoff) = x -> sum(pricer(HestonProcess(x[3], x[4], zero(x[3]), x[5], x[6], x[7]), Underlying(x[1], oftype(x[1], 0.01)), ZeroRate(x[2]), method, payoff))
+            # 1.1e-3 is the rounding of the Carr-Madan transform of 2^19 points for a binary, on the CPU too
+            toll = 2e-3
+            # the default reference of a control variate, in the number type of the model
+            in_float32(method) = method
+            in_float32(method::ControlVariate) = ControlVariate(method.method)
+            for (kind, smile_type, backends) in ((:european_smile, FinancialMonteCarlo.EuropeanOptionSmile, ("ForwardDiff" => ForwardDiff.gradient, "Zygote" => (f, x) -> Zygote.gradient(f, x)[1], "Mooncake" => mooncake_gradient)), (:binary_smile, FinancialMonteCarlo.BinaryEuropeanOptionSmile, ("Zygote" => (f, x) -> Zygote.gradient(f, x)[1],)))
+                @testset "$(case.name) $kind" for case in filter(case -> haskey(case.payoffs, kind), METHOD_CASES)
+                    method = in_float32(case.method)
+                    reference = ForwardDiff.gradient(smile_sum(method, smile_type(1.0, Ks, calls)), x)
+                    f = smile_sum(FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode()), smile_type(1.0f0, CuArray(Float32.(Ks)), CuArray(calls)))
+                    @testset "$name" for (name, gradient) in backends
+                        @test max_abs_diff(gradient(f, Float32.(x)), reference) < toll * maximum(abs, reference)
+                    end
+                end
+            end
+        end
+
         @testset "Smiles, GPU vs CPU" begin
             model = MertonProcess(0.2, 5.0, 0.03, 0.02)
             zero_rate = ZeroRate(0.02)

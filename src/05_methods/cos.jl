@@ -165,7 +165,7 @@ function cos_smile_put(kind, ψ, u, x, a_K, W)
     r = cos_modulus.(Ref(kind), ψ, u, x, W)
     p = cos_phase.(Ref(kind), u)
     l = cos_payoff_length.(a_K, W)
-    return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
+    return cos_put_sums(kind, lazy_sums(phased_cos, 1, r, p, u, transpose(l)), r, p, l, a_K, W)
 end
 @inline cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * sqrt(@muladd(1 + u * u)) / u
 @inline cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) / u

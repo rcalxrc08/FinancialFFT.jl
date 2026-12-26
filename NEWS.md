@@ -3,8 +3,9 @@
 ## Unreleased
 
 - Zygote gradients of Heston prices are faster (#160). On the GPU a smile of 101 strikes with `CosMethod` takes 1.9-2.4 ms in place of 6.9-8.0 ms (Float32, MX150), with `LewisMethod(400, 4001)`
-  2.4 in place of 5.2: 32 and 51 kernels in place of 133 and 118. On the CPU they take 0.5-0.85 of the time and about a third of the memory. Mooncake on the GPU is
+  2.0 in place of 5.2: 32 and 47 kernels in place of 133 and 118. On the CPU they take 0.5-0.85 of the time and about a third of the memory. Mooncake on the GPU is
   faster too, 2.8 in place of 4.7 ms with `CosMethod(256)`. Same prices and derivatives, up to rounding.
+- Zygote on the GPU in Float32 works again with `CarrMadanLewisMethod`, and with the binaries of `LewisMethod`: a kernel did not compile.
 
 ## 0.11.9 (2026-12-26)
 

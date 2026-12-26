@@ -126,8 +126,8 @@ function convert_integral_result_to_price_interf(dx_adj, discounted_sum, S0, dT,
 end
 
 function convert_integral_result_to_price_interf(dx_adj, total_sum_lewis, S0, dT, df, opt::BinaryEuropeanOptionSmile)
-    #simplify the following
-    discounted_sum = @. dx_adj * total_sum_lewis * invπ
+    # the numbers first, as in carrmadan_lewis.jl: Zygote on the GPU in Float32
+    discounted_sum = (dx_adj * invπ) .* total_sum_lewis
     return @. df * ifelse(opt.isCall, discounted_sum, 1 - discounted_sum)
 end
 
