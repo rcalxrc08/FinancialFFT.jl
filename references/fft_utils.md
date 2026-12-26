@@ -78,7 +78,7 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
   (#100) were measured one kernel at a time, old and new interleaved in one process: fused where not slower
   (the scalar, once-per-price conversions; the FFT grid; the
   range helpers), plain where `@muladd` measured slower (the Lewis binary integrand, the Lewis smile conversion,
-  `put_to_option` and the smile `call_to_put`).
+  the parity of the put and the smile `call_to_put`).
 
 ## Interpolation at the strikes
 
@@ -91,6 +91,6 @@ a one-point array and summed (CUDA extension). The interpolant is only C⁰: str
 ## Payoff conversions
 
 Everything but COS and the density pricers is priced as a call and converted with `call_to_put` (dispatching on
-vanilla/binary/smile option types). COS and the density pricers expand the put and convert it with `put_to_option`: the
+vanilla/binary/smile option types). COS and the density pricers expand the put and convert it with `option_from_put` (scale and parity in one broadcast): the
 coefficients of a call grow like `exp(b)`, so a call needs the right tail under the share measure, which the range does
 not cover and widening it would only trade for rounding errors.

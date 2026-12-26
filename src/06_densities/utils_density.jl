@@ -59,6 +59,5 @@ function density_integral_price(mcProcess, und, r, f, M, opt, mode)
     # the nodes are inside the range: no mask
     f_z = density_array(f, z .+ log_K_S0, mode)
     df = exp(-rT)
-    put_price = adjust_price_adimensional(column_sums(payoff .* f_z), opt) .* df
-    return put_to_option(put_price, S0 * exp(-dT), df, opt)
+    return option_from_put(column_sums(payoff .* f_z), S0 * exp(-dT), df, opt)
 end

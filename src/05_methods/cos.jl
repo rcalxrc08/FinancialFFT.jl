@@ -112,7 +112,7 @@ smaller(x, y) = ifelse(y < x, y, x)
 larger(x, y) = ifelse(y > x, y, x)
 
 # g_k W for the exponent ψ_re + i ψ_im at u, x the distance of the drift from the start of the range; first flags k = 0.
-@muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_or_zero(ψ_re) * cos(u * x + ψ_im))
+@inline @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_or_zero(ψ_re) * cos(u * x + ψ_im))
 # C_k from g_k: its real part (the weight of -cos(u l) in the payoff) and its imaginary part (that of sin(u l)).
 cos_series_re(::VanillaPayoff, g, u) = @. @muladd(-g / (1 + u * u))
 cos_series_re(::BinaryPayoff, g, _) = zero(g)
@@ -150,8 +150,8 @@ cos_payoff_kind(::BinaryPayoff) = Val(:binary)
 cos_first_term(::Val{:vanilla}, l, h, W) = (l + exp_or_zero(h - l) - exp_or_zero(h)) / W
 cos_first_term(::Val{:binary}, l, _, W) = l / W
 # g_k, over 1 + u_k² for a vanilla
-cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / (W * @muladd(1 + u * u))
-cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / W
+@inline cos_term_coefficient(::Val{:vanilla}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / (W * @muladd(1 + u * u))
+@inline cos_term_coefficient(::Val{:binary}, ψ, u, x, W) = cos_density_coefficient(FinancialFFT.real(ψ), FinancialFFT.imag(ψ), u, x, false) / W
 # One option: one reduction over the terms, each the density coefficient times the integral of the payoff.
 function cos_put_device(kind, ψ, u, x, a_K::Number, W)
     l, h = cos_payoff_length(a_K, W), cos_payoff_end(a_K, W)
@@ -159,20 +159,21 @@ function cos_put_device(kind, ψ, u, x, a_K::Number, W)
 end
 # A smile: S_j with one cos per term and strike, C_k = r_k exp(i p_k), whose modulus and phase have closed forms (no hypot
 # nor atan of two coefficients that underflow to zero together, where they have no derivative). Vanilla: C_k = Re C_k (1 + i / u_k);
-# binary: C_k = i Im C_k and cos(u l + π / 2) = -sin(u l).
-function cos_put_device(kind, ψ, u, x, a_K, W)
+# binary: C_k = i Im C_k and cos(u l + π / 2) = -sin(u l). Its reverse rule is in src/03_utils/cos_payoff_sums.jl (#160).
+cos_put_device(kind, ψ, u, x, a_K, W) = cos_smile_put(kind, ψ, u, x, a_K, W)
+function cos_smile_put(kind, ψ, u, x, a_K, W)
     r = cos_modulus.(Ref(kind), ψ, u, x, W)
     p = cos_phase.(Ref(kind), u)
     l = cos_payoff_length.(a_K, W)
     return cos_put_sums(kind, phased_cos_sum(r, p, u, l), r, p, l, a_K, W)
 end
-cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * sqrt(@muladd(1 + u * u)) / u
-cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) / u
+@inline cos_modulus(kind::Val{:vanilla}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) * sqrt(@muladd(1 + u * u)) / u
+@inline cos_modulus(kind::Val{:binary}, ψ, u, x, W) = -cos_term_coefficient(kind, ψ, u, x, W) / u
 cos_phase(::Val{:vanilla}, u) = atan(inv(u))
 cos_phase(::Val{:binary}, u) = oftype(u, pi) / 2
 cos_put_sums(::Val{:vanilla}, S, r, p, l, a_K, W) = cos_vanilla_sums.(S, cos_total(r, p), l, a_K, W)
 cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
-cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(cos_first_term(Val(:vanilla), l, h, W) + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
+@inline cos_vanilla_sums(S, C, l, a_K, W) = (h = cos_payoff_end(a_K, W); @muladd(cos_first_term(Val(:vanilla), l, h, W) + exp_or_zero(h) * S - exp_or_zero(h - l) * C))
 
 # The range [a, b] of log(S_T / S0) and the number of terms N of a CosMethod, for this model and payoff:
 # cos_range_and_terms(method.grid, model, und, zero_rate, payoff). N, the tail probabilities of the range and the optima of
@@ -430,6 +431,5 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     v_char_exp = @. FinancialFFT.characteristic_exponent_i(u * im, mcProcess, T)
     a_K = @. a + log(S0 / K)
     df = exp(-rT)
-    put_price = adjust_price_adimensional(cos_put(opt, v_char_exp, u, drift - a, a_K, W, du, mode), opt) .* df
-    return put_to_option(put_price, S0 * exp(-dT), df, opt)
+    return option_from_put(cos_put(opt, v_char_exp, u, drift - a, a_K, W, du, mode), S0 * exp(-dT), df, opt)
 end

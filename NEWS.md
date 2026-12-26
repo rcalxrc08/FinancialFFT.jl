@@ -1,5 +1,11 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- Zygote gradients of Heston prices are faster (#160). On the GPU a smile of 101 strikes with `CosMethod` takes 1.9-2.4 ms in place of 6.9-8.0 ms (Float32, MX150), with `LewisMethod(400, 4001)`
+  2.4 in place of 5.2: 32 and 51 kernels in place of 133 and 118. On the CPU they take 0.5-0.85 of the time and about a third of the memory. Mooncake on the GPU is
+  faster too, 2.8 in place of 4.7 ms with `CosMethod(256)`. Same prices and derivatives, up to rounding.
+
 ## 0.11.9 (2026-12-26)
 
 - `CosMethod(ε)` chooses a shorter range and needs 15-35% fewer terms, within the same tolerance (#174). A path outside the range costs the difference between its
