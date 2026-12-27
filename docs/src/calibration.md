@@ -101,8 +101,8 @@ theorem its derivatives are those of the price, divided by the vega ``\nu_i = \p
 and this is how the rules of [`blsimpv`](https://rcalxrc08.github.io/FinancialToolbox.jl/) differentiate it, without
 going through the iterations of its solver. The Jacobian ``J = \partial_x e`` of the errors, an ``n \times 5`` matrix,
 is then one evaluation of the pricer in dual numbers with five partials: ForwardDiff carries them through the
-characteristic exponent, the cosine series of [`CosMethod`](@ref) (its [truncation range](@ref "Truncation range") is
-a constant) and the implied volatility. Forward mode suits a Jacobian with fewer columns than rows; reverse mode
+characteristic exponent, the cosine series of [`CosMethod`](@ref) (its [truncation range](@ref "Truncation range")
+included) and the implied volatility. Forward mode suits a Jacobian with fewer columns than rows; reverse mode
 (Zygote, Mooncake) gives the gradient ``J^\top e`` of the loss in one backward pass, which suits a quasi-Newton method
 on the loss instead.
 

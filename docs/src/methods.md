@@ -97,7 +97,7 @@ derivative of the sum with respect to ``\theta`` is a series of the same kind, w
 package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``. The gradient
 of a Heston smile in three parameters gets 1.5 times faster on Julia 1.12, and 2.4 times on Julia 1.13. The gain is
 larger on 1.13 because its compiler handles recurrences on dual numbers of three or four partials badly
-(JuliaLang/julia#65855).
+([JuliaLang/julia#65855](https://github.com/JuliaLang/julia/issues/65855)).
 
 On the GPU the series stays one broadcast over terms and strikes.
 
@@ -345,7 +345,7 @@ The number of evaluations of the characteristic function, for a smile of Heston:
 
 ```@example methods
 heston_model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
-smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
+smile = EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
 exact = pricer(heston_model, und, zero_rate, LewisMethod(600.0, 20001), smile)
 sized(method) = FinancialFFT.fixed_method(Float64, method, heston_model, und, zero_rate, smile)
 [(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston_model, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]

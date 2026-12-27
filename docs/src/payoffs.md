@@ -9,7 +9,7 @@ Payoffs are defined in FinancialMonteCarlo.jl. Every method prices the following
 barrier option, raises a `MethodError`.
 
 ```@raw html
-<div class="fc-meta"><span>European</span><span>binary</span><span>smiles</span></div>
+<div class="fc-meta"><span>European</span><span>binary</span><span>smiles</span><span>surfaces</span></div>
 <nav class="fc-toc">
 <a href="#Single-options"><b>01</b>Single options</a>
 <a href="#Smiles"><b>02</b>Smiles</a>
@@ -25,6 +25,8 @@ barrier option, raises a `MethodError`.
 | Binary option | `BinaryEuropeanOption(T, K, iscall = true)` | number |
 | Smile of European options | `EuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
 | Smile of binary options | `BinaryEuropeanOptionSmile(T, Ks, iscalls)` | vector, one price per strike |
+| Surface of European options | `EuropeanOptionSurface(Ts, Ks, iscalls)`, a vector of strikes per maturity | vector, the smiles one after the other |
+| Surface of binary options | `BinaryEuropeanOptionSurface(Ts, Ks, iscalls)` | vector, the smiles one after the other |
 
 ```@setup payoffs
 using FinancialFFT, FinancialMonteCarlo
@@ -58,7 +60,14 @@ pricer(model, und, zero_rate, method, smile)
 
 ## Different maturities
 
-Options with different maturities are priced by broadcasting, and `pricer` does not take an array of options.
+The smiles of several maturities make a surface, priced smile by smile:
+
+```@example payoffs
+surface = EuropeanOptionSurface([0.5, 1.0], [[95.0, 105.0], [90.0, 100.0, 110.0]], [[false, true], [false, true, true]])
+pricer(model, und, zero_rate, method, surface)
+```
+
+Any other set of options is priced by broadcasting, and `pricer` does not take an array of options.
 
 ```@example payoffs
 options = [EuropeanOption(0.5, 100.0), BinaryEuropeanOption(1.0, 105.0), EuropeanOption(2.0, 110.0, false)]
