@@ -40,6 +40,22 @@
             @test (@inferred FinancialFFT.density_values(f, [-0.1, 0.0, 0.1])) isa Vector{Float64}
         end
     end
+    # The exponents of Variance Gamma and NIG in Float32 (D-033): differences from 1 that lost their digits.
+    @testset "Variance Gamma and NIG in Float32" begin
+        strikes, calls = collect(7000.0:500.0:13000.0), collect(7000.0:500.0:13000.0) .>= 10000
+        smile_price(Tn, process, p, maturity, method) = pricer(process(Tn.(p)...), Underlying(Tn(10000)), ZeroRate(Tn(0.01)), method, FinancialMonteCarlo.EuropeanOptionSmile(Tn(maturity), Tn.(strikes), calls))
+        # a small σ next to θ: the exponential moment bound came out too large, and the search of the range threw a DomainError
+        # (the sqrt of a negative number) at parameters that Float64 prices
+        @testset "NIG, σ = $σ, θ = $θ, κ = $κ, T = $maturity" for (σ, θ, κ, maturity) in ((0.02, -2.0, 3.1622777, 3.0), (0.02, -10.0, 1.0, 1.0), (0.035, -18.0, 0.1, 0.07), (0.026162477, -16.486624, 0.45077857, 1.0))
+            price32 = smile_price(Float32, NormalInverseGaussianProcess, (σ, θ, κ), maturity, CosMethod(1.0f-4))
+            @test eltype(price32) == Float32
+            @test max_abs_diff(price32, smile_price(Float64, NormalInverseGaussianProcess, (σ, θ, κ), maturity, CosMethod(1e-4))) < 1
+        end
+        # a small κ: the drift had an error of eps / κ, which put 11 to 18 eps S0 in these prices, now 2 to 6
+        @testset "$process, $method" for process in (VarianceGammaProcess, NormalInverseGaussianProcess), method in (CosMethod(256), CarrMadanMethod(400, 12))
+            @test max_abs_diff(smile_price(Float32, process, (0.2, -0.03, 0.01), 1.0, method), smile_price(Float64, process, (0.2, -0.03, 0.01), 1.0, method)) < 9 * eps(Float32) * 10000
+        end
+    end
     # No subnormals (#96, D-012): exp_or_zero is exactly zero below sqrt(floatmin) and exp above, for real and complex
     # arguments and dual numbers; clenshaw_trim drops only a tail below floatmin / eps.
     @testset "exp_or_zero and clenshaw_trim" begin

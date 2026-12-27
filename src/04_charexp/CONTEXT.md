@@ -16,6 +16,7 @@ The characteristic exponent of every supported FinancialMonteCarlo process.
 - A new process: `characteristic_exponent_i`/`_vi` (three-argument if not Lévy), `exponential_moment_bound`, a row in
   `model_cases` of the tests, `docs/src/models.md`.
 - Complex `sqrt` through `sqrt_mod`; real functions of an imaginary input where possible.
+- At a real argument (drift, range) no difference from 1 that loses digits in Float32: `log_one_minus`, `one_minus_sqrt` (D-033).
 - `charexp_and_ders.jl` here is untracked and git-excluded WIP, not included by the module.
 
 ## Outputs

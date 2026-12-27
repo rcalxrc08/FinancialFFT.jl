@@ -492,4 +492,19 @@ were set at the same time.
 - **Limits:** `ControlVariate(CarrMadanMethod(ε))`, whose FFT sizes follow the parameters, still asks for more after a step of 1e-12 in 45% of the same cases: a margin needs the range before the spare nodes,
   which `FFTGrid` does not keep. A plan sized at the start of a calibration still grows at the extreme points that Nelder–Mead tries: the narrower range of D-030 cannot price some that the constant tail did, and
   the plan keeps their sizes (NIG on DAX: 7 times the terms of 0.11.5 over the calibration).
+- **In Float32** the restarts that are gone had a use: some brought a search that had stopped in the rounding of the loss to its optimum. Variance Gamma and NIG on DAX, 320 calibrations with `CosMethod(1f-4)`: 5 ended more
+  than 1% above the best loss, 19 with the margin alone, 9 with D-033 too. In Float64 none does. Release the two together.
 - **Status:** active; completes D-024 and D-030.
+
+## D-033 (2026-12-27) Variance Gamma and NIG in Float32: no difference from 1 at a real argument
+
+- **Decision:** the exponents of Variance Gamma and NIG at a real argument are `log1p(-x)` and `x / (1 + sqrt(1 - x))` (`log_one_minus`, `one_minus_sqrt`, by dispatch on `Real`), and the
+  exponential moment bound of both is the root of its quadratic in the form without a difference of close numbers. At a complex argument the formulas are those of before.
+- **Why:** (1) the bound, `(sqrt(b² + 4a) - b) / 2a`, was off by up to 1.4e-3 (relative) in Float32 where `b² >> 4a`, a small `σ` next to `θ`. The search keeps only `sqrt(eps)` = 3.5e-4 below it, so it
+  took the `sqrt` of a negative number: `CosMethod(1f-4)` threw a `DomainError` at 161 of 600 points of NIG (`σ` 0.02-0.05, `θ` -2 to -22, `κ` 0.1-10, `T` 0.07-3), now only where Float64 throws too. Calibrations in
+  Float32 meet such points. (2) The drift is the exponent at 1, where `x` is of order `κσ²`: `log(1 - x) / κ` has an error of order `eps / κ`, which moves every price.
+- **Measured** (2026-12-27, Float32 against Float64, error over a smile of 13 strikes in units of `eps S0`): 4000 random points per model with `CosMethod(ε)`, median and 90%, Variance Gamma 4.3 and 66 → 2.5 and 13, NIG 6.9 and 68 → 3.8
+  and 24. Calibrations of the two on DAX in Float32 with FinancialCalibrator, 40 starts each, take as many losses as before within their scatter.
+- **Rejected:** the same forms at a complex argument: the noise of the loss of a calibration stays the same within its scatter, and a complex `log1p` is one more function for every back-end.
+- **Limits:** with a very small `κ` (1e-3) `LewisMethod` and `CarrMadanLewisMethod` still lose digits in their series.
+- **Status:** active
