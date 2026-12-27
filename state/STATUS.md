@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-27
 
 ## Current focus
 
+Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
+`references/docs_design.md`.
+
 Unreleased (2026-12-27, #185, D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
 the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
 

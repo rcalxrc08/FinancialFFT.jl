@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 04</span> Every Greek from one code path</p>
+<p class="fc-kicker"><span>Guide</span> Every Greek from one code path</p>
 ```
 
 # Automatic differentiation
@@ -9,11 +9,6 @@ Prices are generic functions of the inputs of the model, the curve, and the payo
 following back-ends, loaded with the corresponding package:
 
 ```@raw html
-<div class="fc-meta"><span>ForwardDiff</span><span>Zygote</span><span>Mooncake</span><span>Enzyme</span></div>
-<nav class="fc-toc">
-<a href="#Choosing-a-back-end"><b>01</b>Choosing a back-end</a>
-<a href="#Known-limitations"><b>02</b>Known limitations</a>
-</nav>
 </div>
 ```
 
@@ -136,7 +131,7 @@ Which back-end to use:
   On the GPU ForwardDiff is the fastest for every method, at 1.1 to 5 prices
   in Float32, since the dual numbers ride in the kernels of the price; use Float32 there.
 - **A Jacobian with more outputs than inputs** (a smile in the parameters of the model, the step of a
-  Levenberg–Marquardt calibration, see [Calibration](calibration.md)): ForwardDiff, which gets every output in one
+  Levenberg–Marquardt calibration, as in [FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/calibration/)): ForwardDiff, which gets every output in one
   pass. A reverse-mode back-end needs one backward pass per strike.
 - **A gradient in many inputs** (every strike of a smile, the points of a curve): Enzyme in reverse mode, whose
   backward pass costs about 2 to 4 times the function whatever the number of inputs (2.3 smiles for the 101 strikes),
