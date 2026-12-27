@@ -492,6 +492,8 @@ were set at the same time.
 - **Limits:** `ControlVariate(CarrMadanMethod(ε))`, whose FFT sizes follow the parameters, still asks for more after a step of 1e-12 in 45% of the same cases: a margin needs the range before the spare nodes,
   which `FFTGrid` does not keep. A plan sized at the start of a calibration still grows at the extreme points that Nelder–Mead tries: the narrower range of D-030 cannot price some that the constant tail did, and
   the plan keeps their sizes (NIG on DAX: 7 times the terms of 0.11.5 over the calibration).
+- **In Float32** the restarts that are gone had a use: some brought a search that had stopped in the rounding of the loss to its optimum. Variance Gamma and NIG on DAX, 320 calibrations with `CosMethod(1f-4)`: 5 ended more
+  than 1% above the best loss, 19 with the margin alone, 9 with D-033 too. In Float64 none does. Release the two together.
 - **Status:** active; completes D-024 and D-030.
 
 ## D-033 (2026-12-27) Variance Gamma and NIG in Float32: no difference from 1 at a real argument
