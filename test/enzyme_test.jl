@@ -37,7 +37,7 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
     # CosMethod outside SerialMode: the path of the GPU on arrays of the host, one for an option and one for a smile (#155). A
-    # guard on the frequency u = 0 in the vanilla smile gave a NaN in reverse mode (an ifelse; a sum, on Julia 1.10 only).
+    # guard on the frequency u = 0 in the vanilla smile gave a NaN in reverse mode (an ifelse).
     @testset "CosMethod(24), MultiThreading, $(nameof(option_type)), $shape, $mode_name (#155)" for (option_type, smile_type) in ((EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile), (BinaryEuropeanOption, FinancialMonteCarlo.BinaryEuropeanOptionSmile)), shape in ("option", "smile"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
         Ks = collect(70.0:5.0:130.0)
         payoff = shape == "option" ? option_type(0.1, 105.0) : smile_type(0.1, Ks, Ks .>= 100.0)
@@ -46,8 +46,8 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.01, 0.2]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-11
     end
-    # Enzyme over ForwardDiff, as in the implicit derivatives of FinancialCalibrator. In 0.11.2 the min and max of dual numbers
-    # in the COS payoff did not compile on Julia 1.10. A smile holds constant arrays: runtime activity.
+    # Enzyme over ForwardDiff, as in the implicit derivatives of FinancialCalibrator. The COS payoff has no min or max of dual
+    # numbers for it (0.11.3). A smile holds constant arrays: runtime activity.
     @testset "Enzyme $mode_name over ForwardDiff, CosMethod(64), $shape" for shape in ("option", "smile"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
         Ks = collect(70.0:10.0:130.0)
         payoff = shape == "option" ? EuropeanOption(0.5, 105.0) : FinancialMonteCarlo.EuropeanOptionSmile(0.5, Ks, Ks .>= 100.0)
