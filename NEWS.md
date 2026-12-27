@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `FinancialMonteCarlo.widen!` on the plan of a tolerance grows the sizes with a small margin (#185). Without it a calibration could start again after a change of its parameters by a rounding, since 0.11.9 mostly
+  with `CosMethod(ε)`, where the range follows the parameters. The tolerance is met as before.
 - NIG in Float32 with `CosMethod(ε)` no longer throws a `DomainError` where `σ` is small next to `θ`, and the Float32 prices of Variance Gamma and NIG are more accurate, 2 to 7 times on a smile with `κ = 0.01` and `CosMethod` or `CarrMadanMethod`: the drift had an error of
   `eps / κ`. Float64 prices change by rounding only.
 

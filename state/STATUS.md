@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-27
 
 ## Current focus
 
+Unreleased (2026-12-27, #185, D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
+the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
+
 Float32 (2026-12-27, D-033, not released): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
 `LewisMethod` in Float32 with a very small `κ`, and #177.
 
