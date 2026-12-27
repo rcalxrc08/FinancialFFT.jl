@@ -473,9 +473,12 @@ where it *covers* the required one, else replaced by a union that covers both.
 
 | Method | The chosen size covers the required one if | Union |
 |:--|:--|:--|
-| Lewis | ``A_c \geq A_r`` and ``h_c \leq h_r`` | ``\max A``, ``\min h`` |
+| Lewis | ``A_c \geq A_r`` and ``h_c \leq h_r`` | ``\max(A_c, m A_r)``, ``\min(h_c, h_r / m)`` |
 | Carr–Madan | ``A_c \geq A_r`` and ``b_c \geq b_r`` | ``\max A``, ``\max b`` |
-| COS | ``\delta_c \leq \delta_r`` on each side and ``N_c \geq \rho N_r`` | ``\min \delta``, the larger of the two ``\rho N`` |
+| COS | ``\delta_c \leq \delta_r`` on each side and ``N_c \geq \rho N_r`` | ``\min(\delta_c, 7 \delta_r / 8)``, the larger of ``\rho N_c`` and ``m \rho N_r`` |
+
+The margin ``m = 33 / 32``, and the eighth of a tail, are there for the next check: the required sizes follow the parameters, and without them a step at the
+rounding of the parameters could ask for more again. An FFT has none, because its next length is twice as long.
 
 The rule of COS needs the terms for a wider range, with
 

@@ -475,3 +475,21 @@ were set at the same time.
 - **Rejected:** a forward formula with several sums in a tuple, or the reduction of a lazy broadcast for dual numbers: ForwardDiff up to 1.6 and 2.9 times slower. One pass with every cotangent
   of the smile in a tuple: slower than two passes of complex numbers.
 - **Status:** active; replaces the Zygote part of D-018.
+
+## D-032 (2026-12-27, #185) A plan grows to the required sizes and a margin
+
+- **Decision:** `grid_union` takes the required sizes with a margin: 1/32 of the range, of the inverse spacing (Lewis) and of the terms (COS), an eighth of each tail (COS). `covers` has none, so
+  what it accepts meets the tolerance. The FFT grids get no margin, since a required grid has no spare nodes and the next length is twice as long: where the
+  required grid covers the chosen one it is the union as it is.
+- **Why:** a calibration checks its plan at the optimum, before and after its polish, and starts again where a size is short. Since D-030 the tails follow the parameters, and the
+  union of the exact sizes was short at the next point by one term or by the last digits of a tail. Over 300 random pairs of models, a plan that had grown asked for more after a relative step
+  of 1e-12 in 52% of the cases with `CosMethod(ε)` (0% in 0.11.5), 53% with `ControlVariate(LewisMethod(ε))`, and in 14% with `LewisMethod(ε)` and `CarrMadanLewisMethod(ε)`, at the same point too, from the
+  rounding of the union; now 0% for steps up to 1e-3. On DAX, six models and three optimizers with `CosMethod(1e-6)` (Variance Gamma 1e-4): 16 restarts within 1% of the last check, now none; NIG with `NelderMead()`
+  260 losses, now 185 (118 in 0.11.7); the default first stage 1-5 losses fewer or the same. The optima are those of before, their losses within 1.5e-8.
+- **Rejected:** a slack in `covers`: the sizes of the optimum could miss the tolerance. The constant tails of D-022 in the plans: the restarts go, and so do the fewer terms of D-030 (LBFGS up to 3 times the
+  terms). A plan that does not grow where a trial point stays `Inf`, or that takes only the sizes of the optimum when a calibration starts again (both in FinancialCalibrator): fewer terms for NIG, but Variance
+  Gamma with `NelderMead()` from 123 to 269 losses.
+- **Limits:** `ControlVariate(CarrMadanMethod(ε))`, whose FFT sizes follow the parameters, still asks for more after a step of 1e-12 in 45% of the same cases: a margin needs the range before the spare nodes,
+  which `FFTGrid` does not keep. A plan sized at the start of a calibration still grows at the extreme points that Nelder–Mead tries: the narrower range of D-030 cannot price some that the constant tail did, and
+  the plan keeps their sizes (NIG on DAX: 7 times the terms of 0.11.5 over the calibration).
+- **Status:** active; completes D-024 and D-030.

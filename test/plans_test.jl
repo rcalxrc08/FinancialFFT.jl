@@ -128,6 +128,21 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
         @test threaded == [pricer(wide, und, zero_rate, method, smile) for smile in smiles]
     end
 
+    # A plan that grew covers the parameters next to those it grew for: a calibration that ends there does not start again for a rounding (D-032). From the
+    # start of a calibration to its optimum on a DAX surface. Not the control variate of Carr-Madan: no margin in an FFT, whose sizes follow the parameters there.
+    @testset "sizes next to those of a plan that grew, $(name(method)), $model_name" for (method, ε) in zip(tolerances_[1:5], (1e-6, 1e-6, 1e-4, 1e-4, 1e-6)), (model_name, build, start, optimum) in (("NIG", p -> NormalInverseGaussianProcess(p...), (0.2, -0.03, 0.16), (0.16, -0.316, 0.265)), ("Merton", p -> MertonProcess(p...), (0.2, 0.5, -0.1, 0.2), (0.122, 0.749, -0.18, 0.12)), ("Heston", p -> HestonProcess(p[1], p[2], 0.0, p[3], p[4], p[5]), (0.3, 0.2, 1.0, -0.5, 0.04), (1.14, 0.208, 6.1, -0.692, 0.0522)))
+        smiles = vanilla.((0.25, 0.5, 1.0, 3.0))
+        plan = init(method, build(start), und, zero_rate)
+        foreach(smile -> solve(plan, smile), smiles)
+        foreach(smile -> FinancialMonteCarlo.widen!(with_model(plan, build(optimum)), smile), smiles)
+        for x in (0.0, 1e-12, -1e-12, 1e-8, -1e-8, 1e-5, -1e-5, 1e-3, -1e-3)
+            model = build(optimum .* (1 + x))
+            @test !any([FinancialMonteCarlo.widen!(with_model(plan, model), smile) for smile in smiles])
+        end
+        reference = pricer(build(optimum), und, zero_rate, LewisMethod(2000.0, 40001), smiles[3])
+        @test maximum(abs.(solve(with_model(plan, build(optimum)), smiles[3]) .- reference)) < ε
+    end
+
     @testset "float types, $(name(method))" for method in (grids..., LewisMethod(1.0f-2), CosMethod(1.0f-2), CarrMadanMethod(1.0f-1), CarrMadanLewisMethod(1.0f-1), ControlVariate(LewisMethod(1.0f-2)))
         und32, rate32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
         smile32 = FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32.(Ks), iscall)
