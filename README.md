@@ -40,7 +40,7 @@ Currently supports [DualNumbers.jl](https://github.com/JuliaDiff/DualNumbers.jl)
 for Automatic Differentiation (where it makes sense), see the [limitations](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Known-limitations) and [which back-end to use](https://rcalxrc08.github.io/FinancialFFT.jl/ad/#Choosing-a-back-end), and GPU execution through [CUDA.jl](https://github.com/JuliaGPU/CUDA.jl), where ForwardDiff.jl, Zygote.jl and Mooncake.jl differentiate the prices.
 
 ## How to Install
-The package needs Julia 1.10 or later. It is in a custom registry, with FinancialMonteCarlo.jl. To install them simply type on the Julia REPL the following:
+The package needs Julia 1.11 or later. It is in a custom registry, with FinancialMonteCarlo.jl. To install them simply type on the Julia REPL the following:
 ```julia
 ] registry add https://github.com/rcalxrc08/LocalRegistry.git
 ] add FinancialFFT, FinancialMonteCarlo
