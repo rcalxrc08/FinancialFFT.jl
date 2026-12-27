@@ -131,7 +131,7 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
 - **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
   For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-028, `range.md`).
-  `widen!` checks them at the parameters of the plan and grows those that miss the tolerance (`covers`, `grid_union`; moved
+  `widen!` checks them at the parameters of the plan and grows those that miss the tolerance, with a margin (`covers`, `grid_union`, D-032; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
   `kπ / (b - a)` move with the range of each maturity: nothing is shared.

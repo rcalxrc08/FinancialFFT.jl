@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-26
+the index an agent reads first._ Updated: 2026-12-27
 
 ## Current focus
+
+Unreleased (2026-12-27, #185, D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
+the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
 
 0.11.10 (2026-12-26, LocalRegistry): #160 below.
 

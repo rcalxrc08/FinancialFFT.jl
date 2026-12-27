@@ -159,18 +159,25 @@ with_grid(method::CosMethod, grid) = CosMethod(grid, method.mode)
 with_grid(method::CarrMadanMethod, grid) = CarrMadanMethod(grid, method.α, method.mode)
 with_grid(method::CarrMadanLewisMethod, grid) = CarrMadanLewisMethod(grid, method.mode)
 
+# The sizes required at a point follow its parameters (D-030), and a union of the exact sizes is short at the next point by a term, or by the last digits of
+# a tail, and by rounding at the same point: a calibration then starts again for nothing. So a plan grows to the required sizes and a margin
+# (D-032): 1/32 of a range, a spacing or the terms, an eighth of a tail. covers has none: what it accepts meets the tolerance.
+with_margin(size) = 33 * size / 32
+
 # Lewis: as wide, and its nodes as close: the truncation error falls with A and the aliasing error with the spacing
 # 2A / (N - 1). The union is the wider range at the finer spacing, with an odd number of nodes, as quadrature_grid.
 covers(chosen::QuadratureGrid, required::QuadratureGrid) = chosen.A >= required.A && chosen.A * (required.N - 1) <= required.A * (chosen.N - 1)
 function grid_union(chosen::QuadratureGrid, required::QuadratureGrid)
-    h = min(2 * chosen.A / (chosen.N - 1), 2 * required.A / (required.N - 1))
-    half = ceil(Int, max(chosen.A, required.A) / h)
-    return QuadratureGrid(half * h, 2 * half + 1)
+    nodes_over_A = max((chosen.N - 1) / chosen.A, with_margin((required.N - 1) / required.A))
+    half = ceil(Int, max(chosen.A, with_margin(required.A)) * nodes_over_A / 2)
+    return QuadratureGrid(2 * half / nodes_over_A, 2 * half + 1)
 end
 # The FFT methods: A as large (the strike step π / A of the interpolation and the truncation) and the strike grid
-# [-b, b), b = π N / A, as wide (the aliasing). The union has both, the spare nodes in A, as fft_grid_parameters.
+# [-b, b), b = π N / A, as wide (the aliasing). The union has both, the spare nodes in A, as fft_grid_parameters. No margin: a required grid has no spare
+# nodes left, and the next length is twice as long. Where it covers the chosen one it is the union, without rounding.
 covers(chosen::FFTGrid, required::FFTGrid) = chosen.A >= required.A && required.A * 2^chosen.Npow >= chosen.A * 2^required.Npow
 function grid_union(chosen::FFTGrid, required::FFTGrid)
+    covers(required, chosen) && return required
     # N / A of the wider strike grid
     N_over_A = max(2^chosen.Npow / chosen.A, 2^required.Npow / required.A)
     Npow = ceil(Int, log2(max(chosen.A, required.A) * N_over_A))
@@ -183,6 +190,6 @@ scaled_terms(grid::CosPlannedTerms, tail) = ceil(Int, grid.N * max(maximum(map((
 covers(chosen::CosPlannedTerms, required::CosPlannedTerms) = all(map(<=, chosen.tail, required.tail)) && chosen.N >= scaled_terms(required, chosen.tail)
 # The optima of the later parameters: only where a search starts.
 function grid_union(chosen::CosPlannedTerms, required::CosPlannedTerms)
-    tail = map(min, chosen.tail, required.tail)
-    return CosPlannedTerms(max(scaled_terms(chosen, tail), scaled_terms(required, tail)), tail, required.lower, required.upper)
+    tail = map((t, t_required) -> min(t, 7 * t_required / 8), chosen.tail, required.tail)
+    return CosPlannedTerms(max(scaled_terms(chosen, tail), ceil(Int, with_margin(scaled_terms(required, tail)))), tail, required.lower, required.upper)
 end

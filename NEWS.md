@@ -1,5 +1,10 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- `FinancialMonteCarlo.widen!` on the plan of a tolerance grows the sizes with a small margin (#185). Without it a calibration could start again after a change of its parameters by a rounding, since 0.11.9 mostly
+  with `CosMethod(ε)`, where the range follows the parameters. The tolerance is met as before.
+
 ## 0.11.10 (2026-12-26)
 
 - Zygote gradients of Heston prices are faster (#160). On the GPU a smile of 101 strikes with `CosMethod` takes 1.9-2.4 ms in place of 6.9-8.0 ms (Float32, MX150), with `LewisMethod(400, 4001)`
