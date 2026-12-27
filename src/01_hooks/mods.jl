@@ -29,9 +29,9 @@ exp_mod(x) = exp_or_zero(real(x)) * cos(imag(x))
 v_value_mod(s::Base.IEEEFloat) = s
 v_value_mod(s::Number) = innermost_value(s)
 # Quantities that are constants for differentiation (truncation ranges, grids): the value without derivatives. Use it
-# inside ChainRulesCore.@ignore_derivatives, which Zygote honors (and which keeps it from tracing the computation of the
-# quantity). The value covers the dual numbers, the Taylor series and ReverseDiff, which does not honor the macro;
-# Mooncake ignores the macro too, so its extension makes this hook a primitive with zero derivative.
+# inside a function marked @non_differentiable, which Zygote honors (and which keeps it from tracing the computation of the
+# quantity). The value covers the dual numbers, the Taylor series and ReverseDiff, which does not honor the mark;
+# Mooncake ignores the mark too, so its extension makes this hook a primitive with zero derivative.
 ignore_derivatives_mod(x) = v_value_mod(x)
 # On an array, one call: the broadcast is the same for every back-end, and Enzyme, whose extension marks the hook
 # inactive, can tell that the result is a constant (a broadcast of the hook over an active array is not).

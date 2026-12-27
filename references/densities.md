@@ -43,8 +43,8 @@ GPU (MX150), Heston smile of 101 strikes, Float32: price 4.7 → 0.8 ms, gradien
 - `DensityInverter`, which priced with a density in log-moneyness and needed `xmax`, was removed in its favour.
 - Gives an `FFTDensity`: one FFT (`fft_density_values`) on the Chernoff range of COS, and cubic Lagrange interpolation on
   four nodes (`lagrange_cubic`), with gathers, so that every back-end differentiates it and it runs on the device; the
-  range goes through `ignore_derivatives_mod`, a zero-derivative primitive in the Mooncake extension (Mooncake ignores
-  `@ignore_derivatives`, and a grid moving with the parameters adds the derivative of the interpolation error to the
+  range (`density_range`, shared with `CosDensityMethod`) goes through `ignore_derivatives_mod`, a zero-derivative primitive in the Mooncake extension (Mooncake ignores
+  the marks of ChainRules, and a grid moving with the parameters adds the derivative of the interpolation error to the
   scores).
 - The FFT input is Hermitian (#44): the exponent is evaluated on the frequencies `k = 0, …, 2^(N-1)` only, on a constant
   grid `u_im = -i u_k` (the minus sign, since `brfft` has the `+i` sign), with the phase `(drift - corr - a) u_im`

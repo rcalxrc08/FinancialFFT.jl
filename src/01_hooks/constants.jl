@@ -28,9 +28,16 @@ const CONSTANTS = (
     to_float_type,
     transform_length,
     clenshaw_last_index,
+    fft_density_length,
+    # the node at the left of a point of FFTDensity
+    stencil_index,
     # integer index arrays: Mooncake would broadcast them over its dual numbers, which on the GPU fails in floor(Int, ·) (#63)
     lagrange_stencil,
     lagrange_stencils,
+    # the zero that makes a number an array on the device, whose method is in the extension of CUDA (#189)
+    zero_on_device,
+    # the weights of the adjoint of brfft_mod
+    brfft_adjoint_weights,
     # the grids, nodes and weights of the pricers, given or from a tolerance, and what a plan keeps of them
     hermitian_trapezoid_signs,
     carr_madan_damping,
@@ -54,11 +61,12 @@ const CONSTANTS = (
     # a dictionary behind a lock (FinancialMonteCarlo.jl#94)
     planned_method,
     planned_transform,
-    # the densities
+    # the densities. check_density_values returns nothing, but without a rule Enzyme and Mooncake differentiate its sum
+    check_density_values,
+    density_range,
     inside_range,
     density_integration_grid,
     constant_integration_grid,
-    cos_density_range,
     cos_density_frequencies,
     cos_series_weights,
     cos_density_strike_sums,
@@ -67,9 +75,9 @@ const CONSTANTS = (
     density_stencils
 )
 
-# Not marked @non_differentiable: they run inside a marked function or an @ignore_derivatives block. Elsewhere Zygote
+# Not marked @non_differentiable: they run inside a marked function. Elsewhere Zygote
 # differentiates the hooks as the identity on floats (#106).
-const NOT_CHAINRULES = (v_value_mod, ignore_derivatives_mod, exponential_moment_bound, chernoff_optimum, chernoff_optimum_and_bound, compute_chernorff_limits, density_integration_grid, fft_density_nodes)
+const NOT_CHAINRULES = (v_value_mod, ignore_derivatives_mod, exponential_moment_bound, chernoff_optimum, chernoff_optimum_and_bound, compute_chernorff_limits, density_integration_grid)
 # Not inactive for Enzyme. The first ones need no rule: a check returns nothing, a length and the signs are integers. The
 # frequencies of CosDensity are stored next to its active coefficients, and a constant array there needs runtime activity (D-014).
 const NOT_ENZYME = (CHECKS..., transform_length, hermitian_trapezoid_signs, cos_density_frequencies)

@@ -50,15 +50,19 @@ struct FFTDensity{num_1, num_2} <: AbstractDensity
 end
 Adapt.@adapt_structure FFTDensity
 
+# The number of points of a transform, a constant for differentiation: 2^N of the grid, 2^(N - 1) of its non-negative
+# frequencies but the first.
+fft_density_length(N) = 2^N
+ChainRulesCore.@non_differentiable fft_density_length(::Any)
+
 function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::FFTDensityInverter, T)
     mode = FinancialMonteCarlo.execution_mode(method)
     N = method.N
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
-    # the range is a constant for differentiation: a grid moving with the parameters would add the derivative of the
-    # interpolation error to the scores (Mooncake ignores @ignore_derivatives, hence the hook)
-    a, b = ChainRulesCore.@ignore_derivatives ignore_derivatives_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
-    n = ChainRulesCore.@ignore_derivatives 2^N
+    # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #189)
+    a, b = density_range(mcProcess, rT, dT, T)
+    n = fft_density_length(N)
     A = (b - a) / 2
     values = fft_density_values(mcProcess, und, zero_rate, N, A, a, T, mode)
     dx = 2 * A / n
@@ -76,18 +80,26 @@ end
 # eps.
 # -i u_k for k = 0, …, n2, a constant for differentiation (A comes from the range), in a function of its own so that the
 # Enzyme extension can mark it inactive (on Julia 1.11 and 1.12 Enzyme cannot tell this constant array from active
-# memory in the broadcasts below). A vector, not a range: Mooncake, which ignores @ignore_derivatives, fails on the
+# memory in the broadcasts below). A vector, not a range: Mooncake, which ignores the mark, fails on the
 # TwicePrecision of a float range. The comprehension captures a value, not the type FT: Julia 1.11 types a captured type
 # as DataType, and the grid as a Vector of unknown element type.
 function fft_density_nodes(A, n2, mode)
     zero_FT = zero(float_type(A))
     return adapt_array([complex(zero_FT, -k * (π / A)) for k = 0:n2], mode)
 end
+ChainRulesCore.@non_differentiable fft_density_nodes(::Any, ::Any, ::Any)
+# The internal check of the values: a NaN anywhere makes the integral NaN. A constant for differentiation: no back-end
+# differentiates the sum.
+function check_density_values(values, twice_A, n2)
+    @assert !isnan(sum(values) * twice_A / (2 * n2)) "Returned result is NaN"
+    return nothing
+end
+ChainRulesCore.@non_differentiable check_density_values(::Any, ::Any, ::Any)
 
 function fft_density_values(mcProcess, und, r, N, A, a, T, mode)
-    n2 = ChainRulesCore.@ignore_derivatives 2^(N - 1)
+    n2 = fft_density_length(N - 1)
     FT = float_type(A)
-    u_im = ChainRulesCore.@ignore_derivatives fft_density_nodes(A, n2, mode)
+    u_im = fft_density_nodes(A, n2, mode)
     # the integrals of the rate and of the dividend, each a number or a curve (#94)
     drift_rd = FinancialMonteCarlo.integral(r.r, T) - FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     corr = FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
@@ -98,7 +110,7 @@ function fft_density_values(mcProcess, und, r, N, A, a, T, mode)
     Y_r = brfft_mod((@. exp_or_zero(char_exp + phase * u_im)), 2 * n2)
     twice_A = 2 * A
     density_vals_adj = density_floor.(Y_r ./ twice_A, eps(FT))
-    ChainRulesCore.@ignore_derivatives @assert !isnan(sum(density_vals_adj) * twice_A / (2 * n2)) "Returned result is NaN"
+    check_density_values(density_vals_adj, twice_A, n2)
     return density_vals_adj
 end
 
@@ -114,6 +126,7 @@ end
 # Index of the node at the left of s (a position in units of dx from the first node), moved inwards at the ends so that
 # the four nodes of the stencil exist; then the floored interpolation.
 stencil_index(s, n) = clamp(floor(Int, v_value_mod(s)), 1, n - 3)
+ChainRulesCore.@non_differentiable stencil_index(::Any, ::Any)
 function interpolate_density(t, v_m1, v_0, v_1, v_2)
     value = lagrange_cubic(t, v_m1, v_0, v_1, v_2)
     return density_floor(value, eps(float_type(value)))
@@ -122,7 +135,7 @@ end
 function density_value(f::FFTDensity, y)
     v = f.values
     s = (clamp(y, f.a, f.b) - f.a) / f.dx
-    i = ChainRulesCore.@ignore_derivatives stencil_index(s, length(v))
+    i = stencil_index(s, length(v))
     # 1-based: the node i (0-based) is v[i + 1]
     return interpolate_density(s - i, v[i], v[i+1], v[i+2], v[i+3])
 end

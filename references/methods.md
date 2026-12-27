@@ -41,7 +41,7 @@ Quadrature weights come from PatternVectors.
   (signs `(-1)^j`, `dx/2` and 0 at the dropped end, the inverse of the denominator with one real division, `inv_denominator`)
   are floats even when the exponent is a dual, the drift is a phase in the exponent, and the real constant of the
   exponent (`-(1 + α) corr`, `correction / 2`) leaves the FFT for the scalar factor of the prices.
-- Carr-Madan computes the weights in a loop of their own (`carr_madan_weights`, inside `@ignore_derivatives`), which
+- Carr-Madan computes the weights in a loop of their own (`carr_madan_weights`, marked `@non_differentiable`), which
   measured faster. Measured on Merton against the previous commit: Carr-Madan 35% faster (price) and 19% (ForwardDiff).
 - Both kernels take the trapezoidal sum on the whole line, a Hermitian vector given by its N + 1 entries on the nodes
   `0, dx, …, A` (weight 0 at `A`), and transform it with `brfft_mod` of length 2N (#43, D-011): the log-strike step is
@@ -64,7 +64,7 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 The derivations are in `docs/src/error_control.md`: keep it in step.
 
 - `CarrMadanMethod(ε; α, Npow_max)` and `CarrMadanLewisMethod(ε; Npow_max)` choose `A`, `Npow` at pricing time: the
-  pricers call `fft_grid(method.grid, method, process, zero_rate, payoff)`, inside `@ignore_derivatives`, with `A_min`,
+  pricers call `fft_grid(method.grid, method, process, zero_rate, payoff)`, marked `@non_differentiable`, with `A_min`,
   `b_min` through `ignore_derivatives_mod` (ReverseDiff would track the Chernoff bound, Mooncake would differentiate
   `A`): the parameters are constants on every back-end (tested).
 - Interpolation and truncation: `scale/π ∫ |ψ(v)| w(πv/A) dv` with `w = min(L₆ θ⁶, 1 + Λ₆)` below `A` and 1 above (L₆,

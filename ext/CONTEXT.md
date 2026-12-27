@@ -6,7 +6,7 @@ One extension per AD back-end and for CUDA; the package loads and works without 
 
 | Load | Why |
 |:--|:--|
-| `FinancialFFTCUDAExt.jl` | `grid_interpolate` of a number on the device |
+| `FinancialFFTCUDAExt.jl` | `grid_interpolate` of a number on the device, with `zero_on_device` (declared in `src/03_utils/interpolation.jl`) |
 | `FinancialFFTDualNumbersExt.jl` | `brfft_mod` by components (one shared plan), hooks, `sincos_mod` |
 | `FinancialFFTHyperDualNumbersExt.jl` | the same for hyper-duals |
 | `FinancialFFTForwardDiffExt.jl` | one batched `brfft` with the partials along a new last dimension (nested duals recurse); `clenshaw_exp_sums_parts` of dual smiles at plain θ, the θ partials as one more coefficient partial (#128, D-021), and of dual points with plain coefficients (the delta of a COS smile) as two plain smiles (#155) |

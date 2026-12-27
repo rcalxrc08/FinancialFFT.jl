@@ -84,6 +84,15 @@
         @test gradient(score) ≈ ForwardDiff.gradient(score, [σ])[1] rtol = 1e-10
         @test gradient(scores) ≈ ForwardDiff.gradient(scores, [σ])[1] rtol = 1e-10
     end
+    # In Float32, against ForwardDiff on the same density: the constants of the grid (#189) keep the type.
+    @testset "$(nameof(typeof(method))) scores in Float32, $backend" for method in (FFTDensityInverter(), CosDensityMethod()), (backend, gradient) in ("Zygote" => (h, x) -> Zygote.gradient(h, x)[1], "Mooncake" => mooncake_gradient)
+        f32(s) = density(MertonProcess(s[1], s[2], 0.03f0, 0.02f0), Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0), method, 1.0f0)
+        x0 = Float32[0.2, 5]
+        for score in (s -> log(f32(s)(0.1f0)), s -> sum(log.(FinancialFFT.density_values(f32(s), Float32[-0.4, 0, 0.6]))))
+            @test score(x0) isa Float32
+            @test gradient(score, x0) ≈ ForwardDiff.gradient(score, x0) rtol = 1e-4
+        end
+    end
     # FFTDensityInverter prices with the density it returns
     @test pricer(model(σ), und, ZeroRate(r), FFTDensityInverter(), EuropeanOption(T, 105.0)) ≈ pricer(model(σ), und, ZeroRate(r), CosDensityMethod(), EuropeanOption(T, 105.0)) atol = 1e-9
     @test_throws MethodError density(model(σ), und, ZeroRate(r), LewisMethod(600.0, 20000), T)
