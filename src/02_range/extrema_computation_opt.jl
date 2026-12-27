@@ -84,10 +84,13 @@ end
 # beyond it the exponent returns meaningless finite values and the Chernoff bound does not hold.
 exponential_moment_bound(model, mul) = Inf
 exponential_moment_bound(model::FinancialMonteCarlo.KouProcess, mul) = v_value_mod(mul > 0 ? model.λ₊ : model.λ₋)
-# Positive root in s of 1 - a s² - mul b s = 0, where the argument of the log (VG) or of the sqrt (NIG) vanishes.
+# Positive root in s of 1 - a s² - mul b s = 0, where the argument of the log (VG) or of the sqrt (NIG) vanishes. Without the
+# difference of two close numbers when mul b > 0 and b² is well above 4a (a small σ next to θ): in Float32 the bound was off by up to
+# 1.4e-3 (relative), past the sqrt(eps) that the search keeps below it, and the argument there was negative.
 function quadratic_moment_bound(a, b, mul)
-    a, b = v_value_mod(a), v_value_mod(b)
-    return (sqrt(b^2 + 4 * a) - mul * b) / (2 * a)
+    a, b = v_value_mod(a), mul * v_value_mod(b)
+    q = sqrt(b^2 + 4 * a)
+    return b > 0 ? 2 / (q + b) : (q - b) / (2 * a)
 end
 exponential_moment_bound(model::FinancialMonteCarlo.VarianceGammaProcess, mul) = quadratic_moment_bound(model.σ^2 * model.κ / 2, model.θ * model.κ, mul)
 exponential_moment_bound(model::FinancialMonteCarlo.NormalInverseGaussianProcess, mul) = quadratic_moment_bound(model.σ^2 * model.κ, 2 * model.θ * model.κ, mul)

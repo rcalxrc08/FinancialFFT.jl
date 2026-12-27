@@ -1,5 +1,10 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- NIG in Float32 with `CosMethod(ε)` no longer throws a `DomainError` where `σ` is small next to `θ`, and the Float32 prices of Variance Gamma and NIG are more accurate, 2 to 7 times on a smile with `κ = 0.01` and `CosMethod` or `CarrMadanMethod`: the drift had an error of
+  `eps / κ`. Float64 prices change by rounding only.
+
 ## 0.11.10 (2026-12-26)
 
 - Zygote gradients of Heston prices are faster (#160). On the GPU a smile of 101 strikes with `CosMethod` takes 1.9-2.4 ms in place of 6.9-8.0 ms (Float32, MX150), with `LewisMethod(400, 4001)`

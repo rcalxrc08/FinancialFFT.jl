@@ -475,3 +475,16 @@ were set at the same time.
 - **Rejected:** a forward formula with several sums in a tuple, or the reduction of a lazy broadcast for dual numbers: ForwardDiff up to 1.6 and 2.9 times slower. One pass with every cotangent
   of the smile in a tuple: slower than two passes of complex numbers.
 - **Status:** active; replaces the Zygote part of D-018.
+
+## D-033 (2026-12-27) Variance Gamma and NIG in Float32: no difference from 1 at a real argument
+
+- **Decision:** the exponents of Variance Gamma and NIG at a real argument are `log1p(-x)` and `x / (1 + sqrt(1 - x))` (`log_one_minus`, `one_minus_sqrt`, by dispatch on `Real`), and the
+  exponential moment bound of both is the root of its quadratic in the form without a difference of close numbers. At a complex argument the formulas are those of before.
+- **Why:** (1) the bound, `(sqrt(b² + 4a) - b) / 2a`, was off by up to 1.4e-3 (relative) in Float32 where `b² >> 4a`, a small `σ` next to `θ`. The search keeps only `sqrt(eps)` = 3.5e-4 below it, so it
+  took the `sqrt` of a negative number: `CosMethod(1f-4)` threw a `DomainError` at 161 of 600 points of NIG (`σ` 0.02-0.05, `θ` -2 to -22, `κ` 0.1-10, `T` 0.07-3), now only where Float64 throws too. Calibrations in
+  Float32 meet such points. (2) The drift is the exponent at 1, where `x` is of order `κσ²`: `log(1 - x) / κ` has an error of order `eps / κ`, which moves every price.
+- **Measured** (2026-12-27, Float32 against Float64, error over a smile of 13 strikes in units of `eps S0`): 4000 random points per model with `CosMethod(ε)`, median and 90%, Variance Gamma 4.3 and 66 → 2.5 and 13, NIG 6.9 and 68 → 3.8
+  and 24. Calibrations of the two on DAX in Float32 with FinancialCalibrator, 40 starts each, take as many losses as before within their scatter.
+- **Rejected:** the same forms at a complex argument: the noise of the loss of a calibration stays the same within its scatter, and a complex `log1p` is one more function for every back-end.
+- **Limits:** with a very small `κ` (1e-3) `LewisMethod` and `CarrMadanLewisMethod` still lose digits in their series.
+- **Status:** active

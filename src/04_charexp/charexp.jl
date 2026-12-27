@@ -67,13 +67,21 @@ function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProce
     return val_
 end
 
+# log(1 - x) and 1 - sqrt(1 - x) of the exponents of Variance Gamma and NIG. At a real argument (the drift, the exponents of the
+# range) x is small, κ times a number of order σ², and the difference from 1 loses its digits: in Float32 the drift had errors up to 23 and
+# 27 eps, half an eps with these forms (D-033). A complex argument keeps the plain formulas: there the error is in the terms of a
+# series, and the noise of the loss of a calibration did not get smaller with the other forms.
+log_one_minus(x) = log(1 - x)
+log_one_minus(x::Real) = log1p(-x)
+one_minus_sqrt(x) = 1 - sqrt_mod(1 - x)
+one_minus_sqrt(x::Real) = x / (1 + sqrt_mod(1 - x))
 function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess)
     σ = mcProcess.σ
     θ = mcProcess.θ
     κ = mcProcess.κ
     adj_σ = σ^2 * κ / 2
     adj_θ = θ * κ
-    val_ = -inv(κ) * log(1 - imv * (imv * adj_σ + adj_θ))
+    val_ = -inv(κ) * log_one_minus(imv * (imv * adj_σ + adj_θ))
 
     return val_
 end
@@ -94,7 +102,7 @@ function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.NormalInv
     κ = mcProcess.κ
     adj_σ = σ^2 * κ
     adj_θ = 2 * θ * κ
-    val_ = (1 - sqrt_mod(1 - imv * (imv * adj_σ + adj_θ))) / κ
+    val_ = one_minus_sqrt(imv * (imv * adj_σ + adj_θ)) / κ
 
     return val_
 end

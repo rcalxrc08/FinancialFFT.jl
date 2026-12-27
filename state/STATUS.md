@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-26
+the index an agent reads first._ Updated: 2026-12-27
 
 ## Current focus
+
+Float32 (2026-12-27, D-033, not released): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
+`LewisMethod` in Float32 with a very small `κ`, and #177.
 
 0.11.10 (2026-12-26, LocalRegistry): #160 below.
 

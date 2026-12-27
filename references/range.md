@@ -38,7 +38,8 @@ _`src/02_range/extrema_computation_opt.jl`: the range `[a, b]` of COS and of the
 - The search never evaluates beyond `B (1 - sqrt(eps))`, with `B = exponential_moment_bound(process, mul[, T])`, where
   `E[exp(mul s X)]` stops being finite (Kou `λ₊`/`λ₋`, VG/NIG from the log/sqrt argument, Heston from the moment
   explosion time, hence the `T`; `Inf` otherwise): past it `characteristic_exponent_i` returns meaningless finite
-  values. A new process with semi-heavy tails needs an `exponential_moment_bound` method.
+  values. A new process with semi-heavy tails needs an `exponential_moment_bound` method, accurate to `sqrt(eps)` in Float32 too: that of VG and NIG is the
+  root of a quadratic, in the form without a difference of close numbers (`quadratic_moment_bound`, D-033).
 - Tolerances: `scaled_tolerance(FT, 1e-14)`, `sqrt(eps(FT))` on the optimal `s` (also for the aliasing bound of
   `fft_parameters.jl`).
 - The range is for `log(S_T / S0)`: on `y = log(S_T / K)` it moves by `log(S0 / K)`, with the same width, so `CosMethod`
