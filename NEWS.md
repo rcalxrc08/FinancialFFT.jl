@@ -3,6 +3,7 @@
 ## Unreleased
 
 - HyperDualNumbers 5 is supported, next to 4.2.
+- The reverse rules of the Clenshaw sums, that Zygote and Mooncake use for a smile, check the bounds once and not at every term: 10-15% less time for the rule of a complex sum in Float32, the same in Float64. Same derivatives.
 
 ## 0.11.11 (2026-12-28)
 

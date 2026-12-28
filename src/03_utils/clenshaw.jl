@@ -106,6 +106,7 @@ clenshaw_cotangent(::ChainRulesCore.AbstractZero) = false
 # Real throughout: @muladd fuses the cotangents, the derivative sums (written d = d ± k * (…), which the macro fuses, unlike
 # -= and +=) and the rotation, which can only reduce its drift between the refreshes (#72).
 # The kernels write the cotangents of the coefficients into c̄_re, c̄_im (c̄), or add them there with Val(true), and return θ̄.
+# eachindex checks once that the arrays match, so the loops need no other check of the bounds.
 @inline clenshaw_store!(::Val{false}, c̄, i, x) = (@inbounds c̄[i] = x; nothing)
 @inline clenshaw_store!(::Val{true}, c̄, i, x) = (@inbounds c̄[i] += x; nothing)
 @muladd function clenshaw_exp_sum_pullback!(c̄_re, c̄_im, c_re, c_im, θ, ā, b̄, add::Val)
@@ -114,7 +115,7 @@ clenshaw_cotangent(::ChainRulesCore.AbstractZero) = false
     s_1, c_1 = sincos(θ)
     co, si = one(T), zero(T)
     d_re = d_im = zero(T)
-    for (i, k) in zip(eachindex(c_re), 0:(n-1))
+    @inbounds for (i, k) in zip(eachindex(c̄_re, c̄_im, c_re, c_im), 0:(n-1))
         if k % 32 == 0
             si, co = sincos(k * θ)
         end
@@ -154,7 +155,7 @@ end
     s_1, c_1 = sincos(θ)
     co, si = one(T), zero(T)
     d = zero(T)
-    for (i, k) in zip(eachindex(coefficients), 0:(n-1))
+    @inbounds for (i, k) in zip(eachindex(c̄, coefficients), 0:(n-1))
         if k % 32 == 0
             si, co = sincos(k * θ)
         end
