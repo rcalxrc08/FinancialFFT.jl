@@ -1,5 +1,9 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- `LogNormalMixture` works with every method (#82): options, binaries, smiles, surfaces and densities, on the CPU and the GPU, with every AD backend.
+
 ## 0.11.11 (2026-12-28)
 
 - Julia 1.11 or later: Julia 1.10 is no longer supported.

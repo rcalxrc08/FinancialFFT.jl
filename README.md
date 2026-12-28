@@ -26,6 +26,7 @@ It currently contains the following capabilities:
     - Black Scholes
     - Heston
     - Kou
+    - Lognormal mixture
     - Merton
     - Normal Inverse Gaussian
     - Variance Gamma

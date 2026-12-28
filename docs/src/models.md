@@ -107,9 +107,21 @@ Heston is not a Lévy process: its exponent is not linear in ``T``, it has no cl
 strip shrinks as ``T`` grows (Andersen and Piterbarg, see [References](references.md#Models)). It is the formulation of
 Albrecher et al., defined directly at each maturity.
 
-`LogNormalMixture` is also not Lévy. Its driftless log price is a mixture of normal laws, so its characteristic exponent
-is the log-sum-exp of the component exponents at the given maturity. `ShiftedProcess` shifts an inner model's spot and
-strikes by the deterministic forward component; Fourier prices are obtained after shifting each strike.
+### Mixture of lognormals
+
+`LogNormalMixture` is not a Lévy process either. The price at ``T`` is lognormal with the volatility ``\eta_j`` with probability
+``w_j``, each component with the same forward, so its exponent is the logarithm of a weighted sum, at each maturity:
+
+```math
+\log E\left[e^{u X_T}\right] = \log \sum_{j} w_j \, e^{\frac{\eta_j^2 T}{2} \left(u^2 - u\right)}, \qquad \sum_j w_j = 1.
+```
+
+It is ``0`` at ``u = 1``: every component is a martingale, and the drift correction vanishes. The package takes the component that
+decays slowest out of the sum, so that no exponential overflows and the logarithm keeps its digits at the frequencies where the
+others underflow. ``E[e^{u X_T}]`` is finite for every ``u``: the wings of the smile grow slower than linearly, as those of
+Black–Scholes, whose implied volatility they approach at the largest ``\eta_j``. The price of any option is the weighted sum of
+its Black–Scholes prices, which FinancialClosedForms.jl returns as `AnalyticMethod`: use it where the closed form exists, and the
+Fourier methods for binaries, densities and smiles in one code path with the other models.
 
 ## Curves
 

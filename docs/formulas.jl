@@ -71,7 +71,8 @@ function process_table()
         "| $(m.name) | `$(m.constructor)` | ``" * latex(ψ) * "`` |"
     end
     heston = "| Heston | `HestonProcess(σ, σ₀, λ, κ, ρ, θ)` | not a Lévy process, see below |"
-    return markdown_table(["| Process | Constructor | ``\\psi(u)`` |", "|:--|:--|:--|"], [collect(rows); heston])
+    mixture = "| Mixture of lognormals | `LogNormalMixture((η₁, …, ηₙ), (w₁, …, wₙ₋₁))` | not a Lévy process, see below |"
+    return markdown_table(["| Process | Constructor | ``\\psi(u)`` |", "|:--|:--|:--|"], [collect(rows); heston; mixture])
 end
 
 # The correction of the simulations of FinancialMonteCarlo (compute_drift): it must be the same ψ(1), or the Monte Carlo

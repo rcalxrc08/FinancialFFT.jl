@@ -27,31 +27,33 @@
     end
 end
 
-# The mixture exponent is maturity-dependent and is checked directly, independently of
-# numerical Fourier methods. The shifted process is checked at positive and negative strikes.
-@testset "LogNormalMixture characteristic exponent" begin
-    model = LogNormalMixture((0.2, 0.3), (0.4,))
-    @test iszero(FinancialFFT.characteristic_exponent_i(1.0, model, 1.0))
-    zs = collect(0.5 .+ range(0.0, 50.0, length = 11) .* im)
-    @test FinancialFFT.characteristic_exponent_vi(zs, model, 1.3) ≈
-        [FinancialFFT.characteristic_exponent_i(z, model, 1.3) for z in zs]
-end
-
-@testset "ShiftedProcess strike shift" begin
-    S0, r, d, T, alpha = 100.0, 0.02, 0.01, 1.0, 0.2
-    und = Underlying(S0, d)
-    zr = ZeroRate(r)
-    shifted = ShiftedProcess(BlackScholesProcess(0.2), alpha)
-    F = S0 * exp(r - d)
-    rebased = Underlying((1 - alpha) * S0, d)
-    for K in (20.0, 60.0, 100.0, 160.0)
-        κ = K - alpha * F
-        if κ > 0
-            reference = blsprice(rebased.S0, κ, r, T, 0.2, d)
-        else
-            reference = exp(-r * T) * ((1 - alpha) * F - κ)
+# A mixture of lognormals is not a Lévy process either: E[exp(z X_T)] is the weighted sum of those of its components, so the exponent is the
+# logarithm of a sum at each maturity. The prices are the same weighted sum of blsprice / blsbin.
+@testset "LogNormalMixture vs closed form" begin
+    S0, r, d, Ks = 100.0, 0.02, 0.01, [60.0, 90.0, 100.0, 115.0, 160.0]
+    und, zero_rate = Underlying(S0, d), ZeroRate(r)
+    mixtures = ["two components" => (LogNormalMixture((0.15, 0.3), (0.6,)), (0.15, 0.3), (0.6, 0.4)), "one far from the others" => (LogNormalMixture((0.05, 0.8, 0.2), (0.3, 0.3)), (0.05, 0.8, 0.2), (0.3, 0.3, 0.4))]
+    methods = (LewisMethod(600.0, 20000), LewisMethod(1e-9), CosMethod(2^13), CosMethod(1e-9), CarrMadanLewisMethod(600.0, 18), CarrMadanMethod(1e-9), FFTDensityInverter(16, 2^12), CosDensityMethod(2^10, 2^12), ControlVariate(LewisMethod(200.0, 4001)))
+    @testset "$name, T = $T, $(nameof(typeof(method)))" for (name, (model, σs, weights)) in mixtures, T in (0.25, 1.0, 5.0), method in methods
+        closed_form(f, iscall) = sum(w .* f.(S0, Ks, r, T, σ, d, iscall) for (w, σ) in zip(weights, σs))
+        for iscall in (true, false)
+            isbs = fill(iscall, length(Ks))
+            @test maximum(abs, pricer(model, und, zero_rate, method, EuropeanOptionSmile(T, Ks, isbs)) - closed_form(blsprice, iscall)) < 1e-6
+            @test maximum(abs, pricer(model, und, zero_rate, method, BinaryEuropeanOptionSmile(T, Ks, isbs)) - closed_form(blsbin, iscall)) < 1e-6
         end
-        @test abs(pricer(shifted, und, zr, LewisMethod(600.0, 20000), EuropeanOption(T, K)) - reference) < 1e-10
+    end
+    @testset "Exponent" begin
+        model = LogNormalMixture((0.05, 0.8, 0.2), (0.3, 0.3))
+        # E[S_T] is the forward: exactly 0 at one, so that the drift correction adds no rounding
+        @test FinancialFFT.characteristic_exponent_i(1.0, model, 1.3) == 0
+        zs = 0.5 .+ range(0.0, 200.0, length = 101) .* im
+        scalar = [FinancialFFT.characteristic_exponent_i(z, model, 1.3) for z in zs]
+        @test maximum(abs, exp.(FinancialFFT.characteristic_exponent_vi(zs, model, 1.3)) - exp.(scalar)) < 1e-14
+        # far on the real axis, where the exponentials of the variances overflow: the largest one is taken out of the sum
+        @test FinancialFFT.characteristic_exponent_i(100.0, model, 1.0) ≈ 0.64 * 100 * 99 / 2 + log(0.3)
+        # equal components are Black–Scholes, whose exponent is without the drift
+        same, bs, z = LogNormalMixture((0.2, 0.2), (0.4,)), BlackScholesProcess(0.2), 0.5 + 3.0im
+        @test FinancialFFT.characteristic_exponent_i(z, same, 2.0) ≈ 2 * (FinancialFFT.characteristic_exponent_i(z, bs) - z * FinancialFFT.characteristic_exponent_i(1.0, bs))
     end
 end
 

@@ -94,7 +94,7 @@ carr_madan_damping(difference::ModelDifference, T, α) = min(carr_madan_damping(
 # Whether exponential_moment_bound was declared: its default is Inf, so an infinite bound counts only for the models known to have
 # every moment. A new model with every moment finite adds a method.
 moment_bound_declared(model, T) = isfinite(exponential_moment_bound(model, 1, T)) || isfinite(exponential_moment_bound(model, -1, T))
-moment_bound_declared(::Union{BlackScholesProcess, MertonProcess, FinancialMonteCarlo.HestonProcess}, _) = true
+moment_bound_declared(::Union{BlackScholesProcess, MertonProcess, FinancialMonteCarlo.LogNormalMixture, FinancialMonteCarlo.HestonProcess}, _) = true
 # The largest p and q with E[S_T^p] and E[S_T^-q] finite: 1 and 0 for every model.
 moment_strip(model, T) = moment_bound_declared(model, T) ? (exponential_moment_bound(model, 1, T), exponential_moment_bound(model, -1, T)) : (true, false)
 
