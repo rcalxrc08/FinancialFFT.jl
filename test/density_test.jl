@@ -70,7 +70,7 @@
         scores(s) = sum(log.(FinancialFFT.density_values(density(model(s[1]), und, ZeroRate(r), FFTDensityInverter(), T), y)))
         exact = ForwardDiff.derivative(s -> log(lognormal(k, s)), σ)
         exact_sum = sum(ForwardDiff.derivative(s -> log(lognormal(x, s)), σ) for x in y)
-        gradient = Dict("DualNumbers" => h -> DualNumbers.epsilon(h([Dual(σ, 1.0)])), "HyperDualNumbers" => h -> HyperDualNumbers.eps1(h([hyper(σ, 1.0, 1.0, 0.0)])), "TaylorSeries" => h -> TaylorSeries.getcoeff(h([σ + Taylor1(1)]), 1), "ForwardDiff" => h -> ForwardDiff.gradient(h, [σ])[1], "ReverseDiff" => h -> ReverseDiff.gradient(h, [σ])[1], "Zygote" => h -> Zygote.gradient(h, [σ])[1][1], "Mooncake" => h -> mooncake_gradient(h, [σ])[1])[backend]
+        gradient = Dict("DualNumbers" => h -> DualNumbers.epsilon(h([Dual(σ, 1.0)])), "HyperDualNumbers" => h -> HyperDualNumbers.epsilon1(h([Hyper(σ, 1.0, 1.0, 0.0)])), "TaylorSeries" => h -> TaylorSeries.getcoeff(h([σ + Taylor1(1)]), 1), "ForwardDiff" => h -> ForwardDiff.gradient(h, [σ])[1], "ReverseDiff" => h -> ReverseDiff.gradient(h, [σ])[1], "Zygote" => h -> Zygote.gradient(h, [σ])[1][1], "Mooncake" => h -> mooncake_gradient(h, [σ])[1])[backend]
         @test gradient(score) ≈ exact rtol = 1e-10
         @test gradient(scores) ≈ exact_sum rtol = 1e-10
     end

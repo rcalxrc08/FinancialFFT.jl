@@ -8,6 +8,8 @@ the index an agent reads first._ Updated: 2026-12-28
 #167 (2026-12-28, D-035, not released): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers. Open: a run of the GPU suite; `benchmark/home_page.jl` of
 FinancialCalibrator names `CosTolerance` and `QuadratureTolerance`, now `Tolerance`.
 
+HyperDualNumbers 5 (2026-12-28), next to 4.2: it removes `hyper`, `eps1` and the other old names; the code has `Hyper`, `epsilon1`, `epsilon2` and `epsilon12`, which are in both.
+
 Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
 `references/docs_design.md`.
 
