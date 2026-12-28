@@ -16,8 +16,8 @@
             end
             @testset "HyperDualNumbers ∂S0 ∂σ" begin
                 hyper_args = Any[args...]
-                hyper_args[1] = hyper(BS_ARGS.S0, 1.0, 0.0, 0.0)
-                hyper_args[5] = hyper(BS_ARGS.sigma, 0.0, 1.0, 0.0)
+                hyper_args[1] = Hyper(BS_ARGS.S0, 1.0, 0.0, 0.0)
+                hyper_args[5] = Hyper(BS_ARGS.sigma, 0.0, 1.0, 0.0)
                 test_within(() -> max_abs_diff(f(hyper_args...), g(hyper_args...)), toll.hyper)
             end
             @testset "TaylorSeries σ" begin
