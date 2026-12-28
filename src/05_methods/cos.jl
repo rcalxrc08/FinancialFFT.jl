@@ -169,7 +169,9 @@ cos_put_sums(::Val{:binary}, S, _, _, l, _, W) = @. l / W + S
 # those optima, with its derivatives (#64, D-016). With a constant range the derivatives were those of a series whose
 # range does not follow the parameters: once it has not converged, they are not the derivatives of the price
 # (FinancialCalibrator.jl#66: a Heston calibration with CosMethod(128) stopped, its gradient 9% off near the optimum).
-function cos_range_and_terms(grid, model, und, zero_rate, opt)
+# Not inlined: with the constants of a tolerance given, the compiler would inline it into the pricer, and the reverse mode of Enzyme would sum the parts of the
+# derivative in the rate in another order (3 ulps on a Heston smile, #167).
+@noinline function cos_range_and_terms(grid, model, und, zero_rate, opt)
     s_minus, s_plus, log_tail, N = cos_bound_and_terms(grid, model, und, zero_rate, opt)
     T = opt.T
     drift = FinancialMonteCarlo.integral(zero_rate.r, T) - FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
