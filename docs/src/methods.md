@@ -145,7 +145,7 @@ On the same smiles:
 
 ```@example methods
 cosm = CosMethod(1e-9)
-last(FinancialFFT.cos_range_and_terms(cosm.grid, model, und, zero_rate, smile)), smile_error(cosm)
+FinancialFFT.fixed_size(cosm, model, und, zero_rate, smile).grid.N, smile_error(cosm)
 ```
 
 #### Accuracy of the derivatives
