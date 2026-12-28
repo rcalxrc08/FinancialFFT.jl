@@ -7,15 +7,6 @@
 
 
 ```@raw html
-<nav class="fc-toc">
-<a href="#Fourier-pricing"><b>01</b>Fourier pricing</a>
-<a href="#Models"><b>02</b>Models</a>
-<a href="#Tail-bounds"><b>03</b>Tail bounds</a>
-<a href="#Calibration"><b>04</b>Calibration</a>
-<a href="#Implicit-function-theorem"><b>05</b>Implicit function theorem</a>
-<a href="#Sensitivities-from-densities"><b>06</b>Sensitivities from densities</a>
-<a href="#Fourier-Greeks"><b>07</b>Fourier Greeks</a>
-</nav>
 </div>
 ```
 ## Fourier pricing
@@ -40,7 +31,7 @@
   9(51), 118–120, 1955. The recurrence that sums the cosine series of a smile, and of a density, at one `sincos` per
   point.
 - W. M. Gentleman, *An Error Analysis of Goertzel's (Watt's) Method for Computing Fourier Coefficients*, The Computer
-  Journal 12(2), 1969. Reinsch's form of the recurrence, accurate near ``\theta = 0`` ([Summing the series of a smile](@ref)).
+  Journal 12(2), 1969. Reinsch's form of the recurrence, accurate near ``\theta = 0`` ([Series of a smile](@ref)).
 - J. Oliver, *An Error Analysis of the Modified Clenshaw Method for Evaluating Chebyshev and Fourier Series*, IMA Journal
   of Applied Mathematics 20(3), 379–391, 1977. The error bounds of the plain and modified recurrences.
 - A. Fog, *Instruction Tables: Lists of Instruction Latencies, Throughputs and Micro-Operation Breakdowns for Intel, AMD
@@ -80,27 +71,6 @@
   ([Finding the minimum](@ref)).
 - R. P. Brent, *Algorithms for Minimization without Derivatives*, Prentice-Hall, 1973, Chapter 4. The root finder of
   the truncation range.
-
-## Calibration
-
-- K. Levenberg, *A Method for the Solution of Certain Non-Linear Problems in Least Squares*, Quarterly of Applied
-  Mathematics 2(2), 164–168, 1944.
-- D. W. Marquardt, *An Algorithm for Least-Squares Estimation of Nonlinear Parameters*, Journal of the Society for
-  Industrial and Applied Mathematics 11(2), 431–441, 1963. The damping scaled by the diagonal of ``J^\top J``
-  ([Levenberg–Marquardt](@ref)).
-- J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd edition, Springer, 2006, Chapter 10: nonlinear least
-  squares, Gauss–Newton and Levenberg–Marquardt.
-- P. Jäckel, *Let's Be Rational*, Wilmott 2015(75), 40–53, 2015. The implied volatility of `blsimpv` in
-  FinancialToolbox.jl, used for the model and quoted volatilities.
-
-## Implicit function theorem
-
-- W. Rudin, *Principles of Mathematical Analysis*, 3rd edition, McGraw-Hill, 1976, Theorem 9.28.
-- S. G. Krantz and H. R. Parks, *The Implicit Function Theorem: History, Theory, and Applications*, Birkhäuser, 2002.
-
-It gives the derivatives of the model volatilities ([Derivatives of the model volatilities](@ref)) and the sensitivities
-of the calibrated parameters to the quotes ([Sensitivity of the calibrated parameters to the quotes](@ref)) without
-differentiating a solver.
 
 ## Sensitivities from densities
 

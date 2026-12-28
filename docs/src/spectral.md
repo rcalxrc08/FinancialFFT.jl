@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Theory 01</span> Greeks of every order from one Taylor series</p>
+<p class="fc-kicker"><span>Theory</span> Greeks of every order from one Taylor series</p>
 ```
 
 # The Dual Spectral Theorem
@@ -12,15 +12,6 @@ parameters included. Behind it is the Dual Spectral Theorem, the frequency space
 differentiate the same price on the two sides of the Fourier transform.
 
 ```@raw html
-<div class="fc-meta"><span>LewisMethod</span><span>TaylorSeries</span><span>Faà di Bruno</span><span>Lévy models</span><span class="is-live">computed at build time</span></div>
-<nav class="fc-toc">
-<a href="#Every-order-in-one-pass"><b>01</b>Every order in one pass</a>
-<a href="#Why-it-works"><b>02</b>Why it works</a>
-<a href="#Two-families-of-contracts"><b>03</b>Two families of contracts</a>
-<a href="#Polynomial-multipliers"><b>04</b>Polynomial multipliers</a>
-<a href="#Every-other-parameter"><b>05</b>Every other parameter</a>
-<a href="#Limits"><b>06</b>Limits</a>
-</nav>
 </div>
 ```
 

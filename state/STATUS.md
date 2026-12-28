@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
+`references/docs_design.md`.
+
 0.11.11 (2026-12-28, LocalRegistry): #185, D-033 and the end of Julia 1.10 below. The GPU suite passes on Julia 1.13, 577 of 577.
 
 Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
