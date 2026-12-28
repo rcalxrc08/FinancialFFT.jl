@@ -106,8 +106,8 @@ export CosMethod
 # The length l_j and the end h_j of the part of the range [a_j, a_j + W] of a strike where the put pays.
 cos_payoff_length(a_j, W) = larger(smaller(-a_j, W), zero(W))
 cos_payoff_end(a_j, W) = smaller(a_j + W, zero(W))
-# min and max through <: those of dual numbers go through isless, which reads the bits of a float as an integer, and Enzyme
-# over ForwardDiff then fails to compile on Julia 1.10 (IllegalTypeAnalysisException). A NaN in x stays.
+# min and max through <: those of dual numbers go through isless, which reads the bits of a float as an integer: an
+# obstacle to Enzyme over ForwardDiff. A NaN in x stays.
 smaller(x, y) = ifelse(y < x, y, x)
 larger(x, y) = ifelse(y > x, y, x)
 
@@ -215,7 +215,6 @@ function cos_range(model, T, drift, log_tail, optima)
     return chernoff_extremum(model, T, log_tail[1], optima[1], -1, driftT), chernoff_extremum(model, T, log_tail[2], optima[2], 1, driftT)
 end
 # The log of the tail probability of each side of the fixed form: that of compute_chernorff_limits by default, or the ones given.
-# ::Type{FT}: a type that a closure captures as a value is not inferred on Julia 1.10.
 cos_log_tail(::Nothing, ::Type{FT}) where {FT} = cos_log_tail(scaled_tolerance(FT, 1e-14), FT)
 cos_log_tail(tail::Real, ::Type{FT}) where {FT} = cos_log_tail((tail, tail), FT)
 cos_log_tail(tail::Tuple, ::Type{FT}) where {FT} = map(t -> log(to_float_type(FT, t)), tail)

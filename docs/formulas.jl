@@ -5,10 +5,14 @@
 using Symbolics, Latexify, Markdown, FinancialMonteCarlo, FinancialFFT, TaylorSeries
 const SymbolicUtils = Symbolics.SymbolicUtils
 
-# Two hooks, for symbolic parameters only: the constructors of FinancialMonteCarlo check their domain (σ > 0, ...), which a
-# symbolic condition cannot decide, and exp_or_zero tests the size of its argument to flush tiny exponentials (#96).
+# Hooks for symbolic parameters only: the constructors of FinancialMonteCarlo check their domain (σ > 0, ...), which a
+# symbolic condition cannot decide, exp_or_zero tests the size of its argument to flush tiny exponentials (#96), and the
+# exponents of Variance Gamma and NIG are written for the reader, not as log1p and a quotient, their forms at a real
+# argument (D-033).
 FinancialMonteCarlo.check_domain(::Num, value, msg::AbstractString) = nothing
 FinancialFFT.exp_or_zero(x::Num) = exp(x)
+FinancialFFT.log_one_minus(x::Num) = log(1 - x)
+FinancialFFT.one_minus_sqrt(x::Num) = 1 - sqrt(1 - x)
 
 display_math(lines) = Markdown.parse(join(("```math\n$l\n```" for l in lines), "\n\n"))
 markdown_table(header, rows) = Markdown.parse(join([header; collect(rows)], "\n"))

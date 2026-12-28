@@ -47,8 +47,8 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
 - A lazy cotangent (`@thunk`) is free with Zygote only: Mooncake's `@from_rrule` evaluates it. Return `NoTangent()` for what is a constant.
 - No product of three with an irrational in a broadcast (`a * invπ * x`): in Float32 Zygote does not compile it on the device. Multiply the numbers first.
 - Do not guard a quotient by `u = 0` inside a device broadcast: take that term out of the sum, in closed form (`cos_first_term`,
-  the indices start at 1). Three guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
-  Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode, and so does `s / (iszero(u) + u)` on Julia 1.10.
+  the indices start at 1). Two guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
+  Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode.
 - The `gpu` suite runs METHOD_CASES (prices, ForwardDiff, Zygote) in `CudaMode`, with smile strikes as `CuArray`s, and
   compares other models and smiles with the CPU. GPU timings: `benchmark/ad_gpu.jl`. #92: a surface is launch-bound per
   maturity on the GPU.
