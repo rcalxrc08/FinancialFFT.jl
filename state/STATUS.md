@@ -7,6 +7,8 @@ the index an agent reads first._ Updated: 2026-12-28
 
 `LogNormalMixture` with every method (2026-12-28, PR #198, closes #82, not released); `ShiftedProcess` has an issue of its own.
 
+HyperDualNumbers 5 (2026-12-28), next to 4.2: it removes `hyper`, `eps1` and the other old names; the code has `Hyper`, `epsilon1`, `epsilon2` and `epsilon12`, which are in both.
+
 Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
 `references/docs_design.md`.
 

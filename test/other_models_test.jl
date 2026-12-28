@@ -162,7 +162,7 @@ end
     opt = EuropeanOption(T, K)
     @testset "HyperDualNumbers rate, VarianceGamma $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 18), 1e-3))
         model = VarianceGammaProcess(0.2, 0.03, 0.01)
-        zero_rate = ZeroRate(hyper(0.02, 1.0, 1.0, 0.0))
+        zero_rate = ZeroRate(Hyper(0.02, 1.0, 1.0, 0.0))
         test_within(() -> max_abs_diff(pricer(model, und, zero_rate, method, opt), pricer(model, und, zero_rate, reference_method, opt)), toll)
     end
     kou_price(method) = (σ, λ, p, λ₊, λ₋) -> pricer(KouProcess(σ, λ, p, λ₊, λ₋), und, ZeroRate(0.02), method, opt)

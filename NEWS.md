@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `LogNormalMixture` works with every method (#82): options, binaries, smiles, surfaces and densities, on the CPU and the GPU, with every AD backend.
+- HyperDualNumbers 5 is supported, next to 4.2.
 
 ## 0.11.11 (2026-12-28)
 

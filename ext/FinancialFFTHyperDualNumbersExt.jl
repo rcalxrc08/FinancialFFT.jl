@@ -7,7 +7,7 @@ import FinancialFFT: brfft_mod, brfft_plan, TransformLength
 function brfft_mod(x::AbstractVector{T}, transform::TransformLength) where {T <: Hyper{<:Complex}}
     value = HyperDualNumbers.value.(x)
     plan = brfft_plan(value, transform)
-    return hyper.(plan * value, plan * HyperDualNumbers.epsilon1.(x), plan * HyperDualNumbers.epsilon2.(x), plan * HyperDualNumbers.epsilon12.(x))
+    return Hyper.(plan * value, plan * HyperDualNumbers.epsilon1.(x), plan * HyperDualNumbers.epsilon2.(x), plan * HyperDualNumbers.epsilon12.(x))
 end
 
 end

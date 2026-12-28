@@ -22,7 +22,7 @@
         # for their fft!), against Float64: the delta.
         @testset "$name, BigFloat derivatives, $backend" for (name, method) in type_methods[3:5], backend in ("ForwardDiff", "DualNumbers", "HyperDualNumbers", "TaylorSeries", "Zygote")
             price(s, Tn) = pricer(MertonProcess(Tn(0.2), Tn(5), Tn(0.03), Tn(0.02)), Underlying(s, Tn(0.01)), ZeroRate(Tn(0.02)), method, EuropeanOption(Tn(1), Tn(100)))
-            derivative = Dict("ForwardDiff" => (f, s) -> ForwardDiff.derivative(f, s), "DualNumbers" => (f, s) -> DualNumbers.epsilon(f(Dual(s, one(s)))), "HyperDualNumbers" => (f, s) -> HyperDualNumbers.eps1(f(hyper(s, one(s), one(s), zero(s)))), "TaylorSeries" => (f, s) -> TaylorSeries.getcoeff(f(s + Taylor1(typeof(s), 1)), 1), "Zygote" => (f, s) -> Zygote.gradient(f, s)[1])[backend]
+            derivative = Dict("ForwardDiff" => (f, s) -> ForwardDiff.derivative(f, s), "DualNumbers" => (f, s) -> DualNumbers.epsilon(f(Dual(s, one(s)))), "HyperDualNumbers" => (f, s) -> HyperDualNumbers.epsilon1(f(Hyper(s, one(s), one(s), zero(s)))), "TaylorSeries" => (f, s) -> TaylorSeries.getcoeff(f(s + Taylor1(typeof(s), 1)), 1), "Zygote" => (f, s) -> Zygote.gradient(f, s)[1])[backend]
             deltabig = derivative(s -> price(s, BigFloat), BigFloat(100))
             @test deltabig isa BigFloat
             @test abs(deltabig - derivative(s -> price(s, Float64), 100.0)) < 1e-9
