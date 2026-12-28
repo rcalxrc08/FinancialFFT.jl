@@ -11,15 +11,13 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `imag_mod` and `conj_mod` hooks).
 - Non-differentiable setup (grids, ranges, pattern vectors, checks) is a named function marked
   `ChainRulesCore.@non_differentiable` and called without a closure (D-013, #98): a `@ignore_derivatives` block costs
-  Zygote ~2.4 μs (0.7.20) for the closure it traces. The macro remains where it is never traced (the weights inside the
-  pullback of `brfft_mod`) and on Carr-Madan and `FFTDensityInverter`, where it costs under 0.4% of a gradient. What
-  follows holds for the marked functions as it did for the macro.
-  ReverseDiff, Mooncake and Enzyme ignore `@ignore_derivatives`: wrap quantities that must stay constants (truncation
-  ranges, grid bounds) in `ignore_derivatives_mod` inside the macro (`@ignore_derivatives ignore_derivatives_mod.(…)`),
+  Zygote ~2.4 μs (0.7.20; nothing measurable with 0.7.25) for the closure it traces. No block is left in the package (#189, D-034).
+  ReverseDiff, Mooncake and Enzyme ignore the mark, as they do the macro: wrap quantities that must stay constants (truncation
+  ranges, grid bounds) in `ignore_derivatives_mod` inside the marked function (`density_range`),
   or they become tracked and break integer conversions. That hook takes the value through `v_value_mod`, which is
   FinancialToolbox's `PrimalValues.innermost_value` (dual numbers, Taylor series, tracked reals, nested ones included;
   the identity on IEEE floats, #145), and is a zero-derivative primitive in the Mooncake extension (on IEEE floats and, since #106, on arrays of them: on
-  the GPU Mooncake differentiated the broadcast of the hook as the identity); the macro is still needed for Zygote, and
+  the GPU Mooncake differentiated the broadcast of the hook as the identity); the mark is still needed for Zygote, and
   keeps it from tracing the computation: outside a marked function Zygote differentiates the hook on a scalar as the
   identity (a single CosDensity option lost the put in its derivative in S0, #106).
   `v_value_mod` alone is the identity for Mooncake on floats: a constant that must not move under Mooncake goes through
@@ -37,7 +35,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   the result of an inactive function returning its (scalar) argument for the argument itself, so `x - value(x)` had
   no derivative (`log_moneyness_value` of the `CosDensityMethod` price, single options, #106; CI only).
 - A variable assigned both inside a closure of `@ignore_derivatives` and outside it is boxed (`Core.Box`) and hides
-  every type after it: give it another name inside (`grid_interpolate`, `density_array` of `FFTDensity`).
+  every type after it: one more reason for a named function.
 
 ## Number types (extensions)
 

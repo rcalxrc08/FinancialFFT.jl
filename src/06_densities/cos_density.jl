@@ -43,17 +43,13 @@ struct CosDensity{num_1, num_2, num_3} <: AbstractDensity
     end
 end
 
-# The range of the density, its frequencies and the weights of its series (the k = 0 term halved): constants for
+# The frequencies of the density and the weights of its series (the k = 0 term halved): constants for
 # differentiation, in functions marked @non_differentiable (#98). The frequencies are those of cos_frequencies, in a
 # function of their own: the density stores them next to its active coefficients, so the Enzyme extension cannot mark
 # them inactive (a constant array stored with active data needs runtime activity). Unlike those of the COS pricer, which
-# follow its range (#64), they are constants.
-# The range through ignore_derivatives_mod, not v_value_mod: Mooncake ignores the mark, and only the hook is a
-# zero-derivative primitive for it (with v_value_mod its gradients moved the range, 1e-8 off on the GPU, #106).
-cos_density_range(mcProcess, rT, dT, T) = ignore_derivatives_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
+# follow its range (#64), they are constants, as the range is (density_range).
 cos_density_frequencies(du, N, mode) = FinancialFFT.adapt_array([k * du for k = 0:N], mode)
 cos_series_weights(N) = PatternVector(N + 1, InitialValuePattern(Int8(1), Int8(2)))
-ChainRulesCore.@non_differentiable cos_density_range(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable cos_density_frequencies(::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable cos_series_weights(::Any)
 
@@ -63,7 +59,7 @@ function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonte
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
-    a, b = cos_density_range(mcProcess, rT, dT, T)
+    a, b = density_range(mcProcess, rT, dT, T)
     bma = b - a
     du = pi / bma
     u = cos_density_frequencies(du, N, mode)

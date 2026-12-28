@@ -9,7 +9,7 @@ _Why each dependency exists, hard or weak, and its compat floor._ (Layer 3 refer
 | `FFTW` | hard | Float32/Float64 FFTs | 1 |
 | `FFTA` | hard | FFTs of other floats (#50) | 0.3 |
 | `PatternVectors` | hard (LocalRegistry) | quadrature weights | 0.1.9 (GPU `dot`, unthunked cotangents, out-of-line error) |
-| `ChainRulesCore` | hard | Zygote rules, `@ignore_derivatives` | 1 |
+| `ChainRulesCore` | hard | Zygote rules, `@non_differentiable` | 1 |
 | `MuladdMacro` | hard | `@muladd` | 0.2 |
 | `IrrationalConstants` | hard | `twoπ`, `invπ` | 0.2 |
 | `LinearAlgebra` | hard (stdlib) | `dot` with the PatternVector weights of Lewis (PatternVectors 0.1.10 lazy `dot`) | 1 |

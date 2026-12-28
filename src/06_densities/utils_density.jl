@@ -1,5 +1,12 @@
 # Shared by the densities and by the methods that price with them.
 
+# The range [a, b] of a density, a constant for differentiation: a grid moving with the parameters would add the derivative
+# of the interpolation error to the scores of the FFT density. Through ignore_derivatives_mod, not v_value_mod: Mooncake
+# ignores the mark, and only the hook is a zero-derivative primitive for it (with v_value_mod its gradients moved the
+# range, 1e-8 off on the GPU, #106).
+density_range(mcProcess, rT, dT, T) = ignore_derivatives_mod.(compute_chernorff_limits(mcProcess, rT, dT, T))
+ChainRulesCore.@non_differentiable density_range(::Any, ::Any, ::Any, ::Any)
+
 # Zero outside the range [f.a, f.b] of the density, where its expansion or its grid says nothing (the cosine series is
 # periodic there). The test is on the values: the range is a constant for differentiation.
 mask_outside_range(f, y::Number, value) = ifelse(f.a <= v_value_mod(y) <= f.b, value, zero(value))
@@ -25,7 +32,7 @@ end
 
 # Log-moneyness z = log(S_T / K) from the left end a of the range of a density to the strike, M Simpson intervals for each
 # strike (one per column), and the weights of Simpson's rule times the put payoff: a constant for differentiation, in a
-# function of its own so that the Enzyme extension can mark it inactive (Enzyme ignores @ignore_derivatives, and cannot
+# function of its own so that the Enzyme extension can mark it inactive (Enzyme ignores the marks of ChainRules, and cannot
 # tell that the ends of the range, fields of a density with active values, are constants). The density is ~ε at a.
 function density_integration_grid(a, b, log_K_S0_val, M, opt, mode)
     z_min = @. a - log_K_S0_val

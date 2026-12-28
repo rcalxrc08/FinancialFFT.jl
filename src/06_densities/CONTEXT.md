@@ -7,7 +7,7 @@ The `density` interface, `CosDensity`, `FFTDensity` and the pricer of every dens
 | Load | Why |
 |:--|:--|
 | `density.jl` | `density`, `AbstractDensity`, `density_values` |
-| `utils_density.jl` | `mask_outside_range`, `density_integral_price`, `density_integration_grid` |
+| `utils_density.jl` | `density_range` (constant for differentiation), `mask_outside_range`, `density_integral_price`, `density_integration_grid` |
 | `cos_density.jl` | `CosDensityMethod`, `CosDensity`, `density_value`/`density_array`, `density_array_points` (the points eight at a time, #123) |
 | `fft_density.jl` | `FFTDensityInverter`, `FFTDensity`, `fft_density_values`, `lagrange_cubic` |
 | `references/densities.md` | the interface, the two density types, the Hermitian FFT and its measurements |
@@ -21,7 +21,8 @@ The `density` interface, `CosDensity`, `FFTDensity` and the pricer of every dens
 - A density method with an `M` field prices through `density_integral_price` (Simpson, put, parity).
   `CosDensity` has its own method: the same Simpson sums in closed form (geometric series in `cos_density_strike_sums`,
   constants for every back-end), the derivatives in `S0` and `K` through the phase `δ` (#106).
-- The grid of `FFTDensity` stays a constant for AD (`ignore_derivatives_mod`).
+- The grid of `FFTDensity` stays a constant for AD: the range, the lengths, the nodes, the check of the values and the index of the
+  stencil are functions of the list of constants (#189, D-034).
 - VibratoMonteCarlo consumes `density` (its FFT density will be removed in favour of this one, Vibrato#37).
 
 ## Outputs

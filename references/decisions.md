@@ -136,7 +136,7 @@ were set at the same time.
   smile, CosDensity and FFTDensityInverter 2-5% faster, Lewis option −2%, none slower (control: an unchanged
   Carr-Madan-Lewis smile −2%, the noise).
 - **Consequences:** the rule in `CLAUDE.md` and `autodiff.md`. Carr-Madan and the FFT density keep their blocks (under 0.1%
-  and 0.4% of their gradients). A variable assigned in a block no longer risks a `Core.Box`.
+  and 0.4% of their gradients; replaced since, D-034). A variable assigned in a block no longer risks a `Core.Box`.
 - **Status:** active
 
 ## D-014 (2026-12-03) Enzyme: inactive setup where nothing is stored, a rule for `exp_mod`, `@inbounds` Clenshaw loops
@@ -508,3 +508,17 @@ were set at the same time.
 - **Rejected:** the same forms at a complex argument: the noise of the loss of a calibration stays the same within its scatter, and a complex `log1p` is one more function for every back-end.
 - **Limits:** with a very small `κ` (1e-3) `LewisMethod` and `CarrMadanLewisMethod` still lose digits in their series.
 - **Status:** active
+
+## D-034 (2026-12-27, #189) No `@ignore_derivatives` block is left
+
+- **Decision:** the seven blocks left by D-013 (the weights of `brfft_adjoint`; the range, the two lengths, the nodes, the check and the index of the stencil of the FFT density) and that of the CUDA
+  extension are functions of `CONSTANTS`: `brfft_adjoint_weights`, `density_range` (shared by the two densities, before `cos_density_range`), `fft_density_length`, `fft_density_nodes`, `check_density_values`,
+  `stencil_index`, `zero_on_device`. No exception for any back-end.
+- **`zero_on_device`** is declared in the package without a method, and the CUDA extension adds the only one: the list cannot name a function of an extension, and the rules of Enzyme and Mooncake come from the list.
+- **`check_density_values`** has an Enzyme rule, unlike the checks of the constructors, because it sums an active array. It throws under every back-end as before.
+- **Why:** one way to write a constant, which the suite `constants` checks; Enzyme and Mooncake ignore a block, not a function of the list. Not speed: with Zygote 0.7.25 a block and its function take the same time
+  (within 10 ns of 23 to 991 ns, one process), where 0.7.20 took ~2.4 μs a block.
+- **Measured** (2026-12-27, Julia 1.13.4, Merton, minimum of three alternated fresh processes): the gradient of a log-likelihood of 1000 points with `FFTDensityInverter()`, of the log-density at one point and of a
+  `CarrMadanMethod` price, with ForwardDiff, Zygote, Mooncake and Enzyme, take 0.96-1.02 of the time of before, less than the spread between rounds. Prices, densities and gradients are the same bit for bit.
+- **Limits:** the CUDA extension was not run on a GPU.
+- **Status:** active; completes D-013.
