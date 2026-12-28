@@ -1,5 +1,5 @@
-# The nodes of LewisMethod: given, or chosen at pricing time from a price tolerance (#48).
-struct QuadratureGrid{num <: Number, num_1 <: Integer}
+# The nodes of LewisMethod, given: those of a price tolerance (#48) are chosen at pricing time (fixed_size below).
+struct QuadratureGrid{num <: Number, num_1 <: Integer} <: FixedSize
     A::num
     N::num_1
     function QuadratureGrid(A::num, N::num_1) where {num <: Number, num_1 <: Integer}
@@ -7,15 +7,6 @@ struct QuadratureGrid{num <: Number, num_1 <: Integer}
         return new{num, num_1}(A, N)
     end
 end
-struct QuadratureTolerance{num <: Real, num_1 <: Integer}
-    ε::num
-    N_max::num_1
-    function QuadratureTolerance(ε::num, N_max::num_1) where {num <: Real, num_1 <: Integer}
-        check_quadrature_tolerance(ε, N_max)
-        return new{num, num_1}(ε, N_max)
-    end
-end
-quadrature_grid(grid::QuadratureGrid, method, mcProcess, und, zero_rate, opt) = (grid.A, grid.N)
 
 """
     LewisMethod(A, N; mode = SerialMode())
@@ -45,40 +36,44 @@ rounding: `ε` must stay above the floor of the formula, about `eps() * max(S0, 
 - `N_max` (keyword): the largest number of nodes the tolerance may ask for; more throws an `ArgumentError`.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct LewisMethod{G <: Union{QuadratureGrid, QuadratureTolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractIntegralMethod
+struct LewisMethod{G <: Union{QuadratureGrid, Tolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractIntegralMethod{G}
     grid::G
     mode::modeType
-    function LewisMethod(grid::G, mode::modeType) where {G <: Union{QuadratureGrid, QuadratureTolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
+    function LewisMethod(grid::G, mode::modeType) where {G <: Union{QuadratureGrid, Tolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
         return new{G, modeType}(grid, mode)
     end
 end
 LewisMethod(A::Number, N::Integer, mode::FinancialMonteCarlo.AbstractMode) = LewisMethod(QuadratureGrid(A, N), mode)
 LewisMethod(A::Number, N::Integer; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = LewisMethod(QuadratureGrid(A, N), mode)
-LewisMethod(ε::AbstractFloat; N_max::Integer = 2^20 + 1, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = LewisMethod(QuadratureTolerance(ε, N_max), mode)
+LewisMethod(ε::AbstractFloat; N_max::Integer = 2^20 + 1, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = LewisMethod(Tolerance(ε, N_max), mode)
 export LewisMethod;
 
-# quadrature_grid(method.grid, method, model, underlying, zero_rate, payoff): the half-width A and the number of nodes N
-# that method uses for this model and payoff, the given ones or those its tolerance gives; LewisMethod(quadrature_grid(...)...)
-# prices with them without choosing them again.
-function quadrature_grid(grid::QuadratureTolerance, ::LewisMethod, model, und, zero_rate, opt)
-    setup = lewis_error_setup(model, und, zero_rate, opt, grid.ε)
+# The documented call (LewisMethod): the half-width A and the number of nodes N that method uses for this model and payoff, the given ones or those its
+# tolerance gives; LewisMethod(quadrature_grid(method.grid, method, ...)...) prices with them without choosing them again.
+function quadrature_grid(_, method::LewisMethod, model, und, zero_rate, opt)
+    grid = fixed_size(method, model, und, zero_rate, opt).grid
+    return grid.A, grid.N
+end
+# The size of LewisMethod(ε): A and N for the model and the strikes of opt.
+function fixed_size(method::LewisMethod{<:Tolerance}, model, und, zero_rate, opt)
+    setup = lewis_error_setup(model, und, zero_rate, opt, method.grid.ε)
     A_min = truncation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε)
     # The rule is trapezoidal (weight 1 on every node), so its copies sit at the multiples of L = 2π / h, h = 2A / (N - 1),
     # with weight 1, as for the Carr-Madan methods (#104). Weight 2 on the first copy covers the others: for
     # a vanilla option they decrease geometrically, by exp(-L / 2) < 1/2.
     L_min = lewis_aliasing_distance(setup, model, opt, 2 * one(setup.ε))
-    return lewis_grid(A_min, L_min, grid)
+    return @set method.grid = lewis_grid(A_min, L_min, method.grid)
 end
 # The nodes from the smallest half-width and the smallest distance of the copies.
-function lewis_grid(A_min, L_min, grid::QuadratureTolerance)
+function lewis_grid(A_min, L_min, tolerance)
     # constants for differentiation (ReverseDiff and Mooncake do not honor @ignore_derivatives), before the integer conversion
     A_min, L_min = ignore_derivatives_mod(A_min), ignore_derivatives_mod(L_min)
     # h <= 2π / L_min and A >= A_min with an odd N (the node 0 keeps its weight); the spare nodes go to A
     half = ceil(Int, A_min * L_min / twoπ)
     N = 2 * half + 1
-    N > grid.N_max && throw(ArgumentError("a tolerance of $(grid.ε) needs $N nodes, more than N_max = $(grid.N_max)"))
+    N > tolerance.size_max && throw(ArgumentError("a tolerance of $(tolerance.ε) needs $N nodes, more than N_max = $(tolerance.size_max)"))
     # not pi * half: an irrational times an integer is a Float64
-    return half * (twoπ / L_min), N
+    return QuadratureGrid(half * (twoπ / L_min), N)
 end
 
 function evaluate_integrand_lewis_v2(v, corr_adj, char_exp_v, ::FinancialMonteCarlo.EuropeanOption)
@@ -195,13 +190,12 @@ end
 
 # The n_half nodes of [0, A] among the N symmetric ones (2j - (N - 1)) A / (N - 1), and their weights (the node 0 counts
 # once): constants for differentiation, in a function marked @non_differentiable and called without a closure (a
-# ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs, #98), as quadrature_grid.
+# ChainRulesCore.@ignore_derivatives block costs Zygote ~2.4 μs, #98), as fixed_size.
 function lewis_nodes(A, N, n_half, mode)
     j = (N-n_half):(N-1)
     # a comprehension: collect of the broadcast copied an array it had already built (#111)
     return adapt_array([(2 * j_ - (N - 1)) * (A / (N - 1)) for j_ in j], mode), PatternVector(n_half, InitialValuePattern(Int8(isodd(N) ? 1 : 2), Int8(2)))
 end
-ChainRulesCore.@non_differentiable quadrature_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable lewis_nodes(::Any, ::Any, ::Any, ::Any)
 
 """
@@ -224,16 +218,18 @@ strikes of a smile are moved to the GPU, wherever they are, and its prices stay 
 
 Returns a price, or a vector of prices for smiles.
 """
-function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::FinancialFFT.LewisMethod, abstractPayoff_::FourierPayoff)
+function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::FinancialFFT.LewisMethod{<:QuadratureGrid}, abstractPayoff_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     abstractPayoff = FinancialMonteCarlo.to_mode(abstractPayoff_, mode)
+    N = method.grid.N
     # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
-    A_grid, N = quadrature_grid(method.grid, method, mcProcess, und, zero_rate, abstractPayoff)
     FT = lewis_float_type(mcProcess, und, zero_rate, abstractPayoff.T)
-    A = to_float_type(FT, A_grid)
+    A = to_float_type(FT, method.grid.A)
     v, weights = lewis_nodes(A, N, cld(N, 2), mode)
     return lewis_price(mcProcess, und, zero_rate, abstractPayoff, lewis_exponent(v, mcProcess, abstractPayoff.T), v, weights, A / (N - 1), mode)
 end
+# A tolerance, whatever the method: the pricer of the size that it gives.
+pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AbstractIntegrationMethod{<:Tolerance}, payoff::FourierPayoff) = pricer(mcProcess, und, zero_rate, fixed_size(method, mcProcess, und, zero_rate, payoff), payoff)
 # The floating-point type of the nodes for a payoff of maturity T.
 lewis_float_type(mcProcess, und, zero_rate, T) = float_type(und.S0, FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T), FinancialFFT.characteristic_exponent_i(1, mcProcess, T))
 ChainRulesCore.@non_differentiable lewis_float_type(::Any, ::Any, ::Any, ::Any)

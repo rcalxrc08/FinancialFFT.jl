@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+#167 (2026-12-28, D-035, not released): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers. Open: a run of the GPU suite; `benchmark/home_page.jl` of
+FinancialCalibrator names `CosTolerance` and `QuadratureTolerance`, now `Tolerance`.
+
 Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
 `references/docs_design.md`.
 

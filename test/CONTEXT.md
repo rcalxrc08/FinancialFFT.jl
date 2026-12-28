@@ -12,7 +12,7 @@ The suites, how to select them, what CI runs.
 | `extrema_computation_test.jl` | the Chernoff range |
 | `fft_parameters_test.jl` | grids from a tolerance; parameters constant on every back-end |
 | `control_variate_test.jl` | `ControlVariate` (#99): tolerances on every model and on random ones, no declared moment, every method, given references |
-| `plans_test.jl` | the pricing plans (`init`, `solve`, …): the prices and derivatives of `pricer` on every method and back-end, the sizes from a tolerance, threads |
+| `plans_test.jl` | the pricing plans (`init`, `solve`, …): the prices and derivatives of `pricer` on every method and back-end, the sizes from a tolerance, of a method of a user too (#167), threads |
 | `black_scholes_test.jl` | every method against FinancialToolbox |
 | `gradients_test.jl` | every back-end against the closed-form Greeks |
 | `enzyme_test.jl` | Enzyme forward and reverse (loads Enzyme itself) |

@@ -17,12 +17,12 @@ With a tolerance `ε`, `A` and `Npow` are chosen at pricing time so that the err
 - `ε`: tolerance on the prices (`ε > 0`); `Npow_max`: the largest `Npow` allowed.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct CarrMadanLewisMethod{G <: Union{FFTGrid, FFTTolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractFFTMethod
+struct CarrMadanLewisMethod{G <: Union{FFTGrid, Tolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractFFTMethod{G}
     grid::G
     mode::modeType
 end
 CarrMadanLewisMethod(A::Number, Npow::Integer; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanLewisMethod(FFTGrid(A, Npow), mode)
-CarrMadanLewisMethod(ε::Real; Npow_max::Integer = 23, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanLewisMethod(FFTTolerance(ε, Npow_max), mode)
+CarrMadanLewisMethod(ε::Real; Npow_max::Integer = 23, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanLewisMethod(Tolerance(ε, Npow_max, nothing, check_npow_max), mode)
 
 export CarrMadanLewisMethod;
 # The binary call is minus the strike derivative of the Lewis formula: abs2(x_im) becomes x_im, and sqrt(S0 * K) becomes sqrt(S0 / K).
@@ -37,11 +37,11 @@ binary_lewis_inverse_denominator(x) = inv_denominator(1 // 2 + x * im)
 lewis_inverse_denominator(::VanillaPayoff) = vanilla_lewis_inverse_denominator
 lewis_inverse_denominator(::BinaryPayoff) = binary_lewis_inverse_denominator
 
-function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanLewisMethod, opt_::FourierPayoff)
+function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanLewisMethod{<:FFTGrid}, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
-    A_grid, Npow = fft_grid(method.grid, method, mcProcess, und, zero_rate, opt)
-    A = to_float_type(fft_float_type(und, zero_rate, opt.T), A_grid)
+    Npow = method.grid.Npow
+    A = to_float_type(fft_float_type(und, zero_rate, opt.T), method.grid.A)
     x = fft_nodes(A, 2^Npow, mode)
     # the exponent on the line of LewisMethod, at the nodes of the FFT
     return carr_madan_lewis_price(mcProcess, und, zero_rate, opt, lewis_exponent(x, mcProcess, opt.T), x, A, 2 * 2^Npow)

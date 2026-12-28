@@ -1,5 +1,11 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- Internal: one type for the tolerance of every method, `FinancialFFT.Tolerance`, in place of `QuadratureTolerance`, `FFTTolerance` and `CosTolerance`, and the sizing of a method as the parameter of its supertype (#167). A method of
+  your own with a tolerance is a subtype, `FinancialFFT.AbstractIntegralMethod{S}`, with a method for `FinancialFFT.fixed_size`: the pricing plans keep its sizes as those of the others. Same prices and derivatives, bit for bit.
+- `CosDensityMethod` and `FFTDensityInverter` hold their parameters in a `grid` field as the other methods: `method.N` and `method.M` are now `method.grid.N` and `method.grid.M`. The constructors do not change.
+
 ## 0.11.11 (2026-12-28)
 
 - Julia 1.11 or later: Julia 1.10 is no longer supported.

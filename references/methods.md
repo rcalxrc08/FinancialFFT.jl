@@ -8,6 +8,14 @@ reference.)
 - Each method is a configurator struct subtyping `FinancialMonteCarlo.AbstractMethod` via `AbstractFFTMethod`
   (Carr-Madan, Carr-Madan-Lewis; use `fft`) or `AbstractIntegralMethod` (Lewis, COS; direct quadrature/cosine sums),
   `AbstractDensityMethod <: AbstractIntegralMethod` for the density methods (`src/01_hooks/abstracts.jl`).
+- The parameter of these supertypes is the sizing of the method, its field `grid` (#167, D-035): a `Tolerance(ε, size_max, gradient_tolerance)`, one type for every method, or a
+  `FixedSize`, whose numbers do differ: `QuadratureGrid(A, N)`, `FFTGrid(A, Npow)`, `CosTerms(N, tail)`, `CosPlannedTerms`, `DensityGrid(N, M)`. `AbstractIntegrationMethod{<:Tolerance}` is every
+  method with a tolerance. `ControlVariate` is `AbstractIntegralMethod{Sizing}`: its size is that of the method inside.
+- `fixed_size(method, model, und, zero_rate, payoff)` is the same method with the size that its tolerance gives, a constant for differentiation. The pricers take a `FixedSize`, and one `pricer` for
+  `AbstractIntegrationMethod{<:Tolerance}` prices with `fixed_size`. A new method with a tolerance is a subtype with a field `grid`, a `pricer` for its given size and a `fixed_size`: the plans
+  keep its sizes without more. A given size of a new type adds `covers` and `grid_union` for `widen!`, and `kept_grid` if a plan should keep its numbers in another type.
+- `size_max` is in the unit of the size of the method (nodes, terms, the power of two of the FFT), so the constructor of the method gives its check (`check_nodes`, `check_npow_max`), its default and the
+  name of its keyword, `N_max` or `Npow_max`.
 - Pricing is `pricer(process, underlying, zero_rate, method, payoff)`, extending `FinancialMonteCarlo.pricer`, always with five
   arguments: the execution mode is a field of the method (FinancialMonteCarlo 0.6, #55), `mode` as a keyword of every
   public constructor (default `SerialMode()`), and the inner constructors take every field positionally, so that
@@ -50,7 +58,7 @@ Quadrature weights come from PatternVectors.
   planning against 10-20): at a fixed `(A, Npow)` a price is 10-55% slower, at equal accuracy (`(A/2, Npow - 1)`, what
   the tolerance mode picks) 1.0-2.5 times faster. A single complex FFT of length N packing the even and odd outputs
   measured slower than `brfft` (reverse copies, interleave).
-- `FFTGrid(A, Npow)` and `FFTTolerance(ε, Npow_max)` (the `grid` field) are defined here.
+- `FFTGrid(A, Npow)`, the given size of the two methods with an FFT, is defined here.
 
 ## Carr-Madan-Lewis (`carrmadan_lewis.jl`)
 
@@ -63,8 +71,8 @@ derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_
 
 The derivations are in `docs/src/error_control.md`: keep it in step.
 
-- `CarrMadanMethod(ε; α, Npow_max)` and `CarrMadanLewisMethod(ε; Npow_max)` choose `A`, `Npow` at pricing time: the
-  pricers call `fft_grid(method.grid, method, process, zero_rate, payoff)`, marked `@non_differentiable`, with `A_min`,
+- `CarrMadanMethod(ε; α, Npow_max)` and `CarrMadanLewisMethod(ε; Npow_max)` choose `A`, `Npow` at pricing time, in
+  `fixed_size`, marked `@non_differentiable`, with `A_min`,
   `b_min` through `ignore_derivatives_mod` (ReverseDiff would track the Chernoff bound, Mooncake would differentiate
   `A`): the parameters are constants on every back-end (tested).
 - Interpolation and truncation: `scale/π ∫ |ψ(v)| w(πv/A) dv` with `w = min(L₆ θ⁶, 1 + Λ₆)` below `A` and 1 above (L₆,
@@ -79,8 +87,7 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
 - Then `Npow = ceil(log2(A_min b_min / π))`, `A = π 2^Npow / b_min`. Measured errors 0.13-0.31 ε on six models, both
   methods, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9}, vanilla and binary (2026-11-26, #104; Simpson: 0.25-0.57 ε with one more
   power of two in most cases).
-- `LewisMethod(ε; N_max = 2^20 + 1)` (#48): `QuadratureGrid(A, N)` / `QuadratureTolerance(ε, N_max)` in the `grid` field
-  (`lewis.jl`), `quadrature_grid` resolves them (inactive for Enzyme). Truncation: the same modulus and scale as
+- `LewisMethod(ε; N_max = 2^20 + 1)` (#48): `fixed_size` gives its `QuadratureGrid(A, N)` (`lewis.jl`); `quadrature_grid`, the call that the docstring documents, returns the pair `(A, N)`. Truncation: the same modulus and scale as
   Carr-Madan-Lewis (`lewis_error_setup`, the Lewis integrand on `1/2 + iv`), `truncation_frequency_bound` (no interpolation: the tail
   sum beyond `A`, one reverse cumulative sum over the nodes instead of the bisection of Carr-Madan), `≤ ε/2`. Aliasing: the rule is trapezoidal, copies at the multiples of `L = 2π/h` with weight
   1 and none at half the period; `lewis_aliasing_distance` with weight 2 (the first copy covers the geometric rest),
@@ -90,8 +97,8 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
   `LewisMethod(600, 20000)` (2.4 ms), choosing the grid 93 μs (270 μs with the bisection of Carr-Madan, 30 sums of 2048
   terms; the modulus itself 45 μs); the low-variance Heston of #48 gets A = 2278
   (Heston's exponent decays only exponentially in v, slowly with a small variance).
-- `CosMethod(ε; gradient_tolerance = nothing, N_max = 2^20)` (#48, #101, #148): `CosTerms(N)` / `CosTolerance(ε, N_max, gradient_tolerance)` in the `grid` field (`cos.jl`),
-  `cos_range_and_terms` resolves the range of log(S_T/S0) and `N`, its constants in `cos_bound_and_terms` (inactive for
+- `CosMethod(ε; gradient_tolerance = nothing, N_max = 2^20)` (#48, #101, #148): `fixed_size` gives `CosPlannedTerms`, `N`, the two tails and the optima of the range (`cos.jl`), used as they are by the price that
+  asked for them; `cos_range_and_terms` gives the range of log(S_T/S0) and `N`, its constants in `cos_bound_and_terms` (inactive for
   Enzyme), the range itself differentiated (#64, D-016). Series truncation: the terms are
   below `|φ(u_k)|` times `cos_payoff_envelope` on the range of the largest strike, which covers the smile (#155; vanilla
   `2[e^h √(1 + 1/u²) + e^a]/(1+u²)`, binary
@@ -107,7 +114,7 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
   `cos_log_tail`): a looser tail narrows the range of the fixed form, which keeps its derivatives (D-016). Heston
   smile at 96 terms: 2e-5 → 1e-7 with `tail = 1e-8`; FinancialCalibrator.jl#66, Heston on DAX: at 128 terms the implied
   volatilities err by 9e-6 with a 1e-8 tail, 3.4e-4 with the default (256 terms with the default: 7e-7). `cos_fixed_method` returns the fixed form
-  that prices as `CosMethod(ε)` does at given parameters (the `N` and the two tails of `cos_tolerance_choice`), bit for bit.
+  that prices as `CosMethod(ε)` does at given parameters (the `N` and the two tails of `fixed_size`), bit for bit.
 - `truncation_frequency_bound` (Lewis and COS) sums the terms from the largest frequency down, stops where the sum reaches
   `ε / 2` and skips blocks of 16 nodes between two negligible terms (2026-12-22): the same node as the sum of all 2048 in
   960 cases (ten models, T from 0.004 to 10, ε from 1e-2 to 1e-12, vanilla and binary, Float32 and Float64, with and
@@ -128,9 +135,11 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
   Each maturity costs `T ψ₁` instead of logs and exponentials. Heston keeps the part of its exponent without the maturity
   (`HestonGridValues`, D-028, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
   maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
-- **A tolerance**: `SizedMethods` keeps the size chosen for each (maturity, kind of payoff, extreme strikes) at the
+- **A tolerance**, of any method (`AbstractIntegrationMethod{<:Tolerance}`) or of the method inside a `ControlVariate`: `SizedMethods` keeps the size that `fixed_size` chose for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
-  For COS the optima of the range at the first price are kept too, the start of the searches at other parameters (D-028, `range.md`).
+  For COS the optima of the range at the first price are kept too (`KeptOptimum`, by `kept_grid`), the start of the searches at other parameters (D-028, `range.md`). `ControlVariate(CosMethod(ε))` and the others without a `difference_size`
+  leave the tolerance to the method inside, which sizes every price, in a plan as in `pricer`. The type of the kept methods comes from inference (`Base.promote_op`), as that of the elements of an empty
+  broadcast.
   `widen!` checks them at the parameters of the plan and grows those that miss the tolerance, with a margin (`covers`, `grid_union`, D-032; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
@@ -189,9 +198,9 @@ leaves it where it is: it subtracts two prices, not two integrands (#99).
 
 ## Control variate (`control_variate.jl`, #99, D-029, suite `control_variate`)
 
-`ControlVariate(method)` is `method(model) - method(reference) + closed form`, both on the method that `difference_method` returns: the given one by default,
+`ControlVariate(method)` is `method(model) - method(reference) + closed form`, both on the method that `difference_method` returns (that of `difference_size`, with what the two models share): the given one by default,
 the nodes for the difference with `LewisMethod(ε)` and `CarrMadanMethod(ε)`, one damping for the two with `CarrMadanMethod`. A new method works without anything;
-it adds a `difference_method` only if a difference needs fewer nodes. The closed form is FinancialClosedForms' `AnalyticMethod`, and `blsbin` for binaries,
+it adds a `difference_size` only if a difference needs fewer nodes. The closed form is FinancialClosedForms' `AnalyticMethod`, and `blsbin` for binaries,
 which it does not have.
 
 - **Sizes:** the truncation of Lewis on the sum of the two moduli (as many nodes as on the modulus of the difference, and it covers the

@@ -6,9 +6,9 @@ The method type hierarchy and the scalar hooks every kernel calls instead of `re
 
 | Load | Why |
 |:--|:--|
-| `abstracts.jl` | `AbstractIntegrationMethod`, `AbstractFFTMethod`, `AbstractIntegralMethod`, `AbstractDensityMethod` |
+| `abstracts.jl` | the sizing of a method, `Sizing`: `Tolerance` or a `FixedSize`; `AbstractIntegrationMethod`, `AbstractFFTMethod`, `AbstractIntegralMethod`, `AbstractDensityMethod`, with the sizing as parameter; `fixed_size` (#167, D-035) |
 | `mods.jl` | `exp_or_zero`, `exp_mod`, `sincos_mod`, `sqrt_mod`, `v_value_mod` (FinancialToolbox's `innermost_value`, the identity on IEEE floats, #145), `ignore_derivatives_mod` |
-| `checks.jl` | `check_domain` and one `@non_differentiable` validation per constructor (`check_fft_grid`, `check_lewis`, …) |
+| `checks.jl` | `check_domain` and one `@non_differentiable` validation per constructor (`check_fft_grid`, `check_lewis`, …, `check_tolerance` for every tolerance) |
 | `constants.jl` | `CONSTANTS`, the constants for differentiation of every stage, from which the Enzyme and Mooncake extensions define their rules, and what each back-end leaves out (#166, D-027); included last |
 | `references/autodiff.md` | which extension overloads which hook and why |
 | `references/conventions.md` | before adding a hook |

@@ -21,7 +21,7 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
             test_within(() -> max_abs_diff(collect(only(Enzyme.gradient(mode, Const(price), args))), reference), toll.enzyme)
         end
     end
-    # LewisMethod(ε) and CosMethod(ε): the grid comes from quadrature_grid and cos_range_and_terms, inactive for Enzyme (#48)
+    # LewisMethod(ε) and CosMethod(ε): the size comes from fixed_size, inactive for Enzyme (#48)
     @testset "$(nameof(typeof(method)))(ε) $(kind) $mode_name" for method in (LewisMethod(1e-10), CosMethod(1e-10)), kind in (:european, :binary), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
         price = enzyme_bs_pricer(method, Val(kind), true)
         g = analytic_bs_pricer(kind, true)

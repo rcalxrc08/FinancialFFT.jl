@@ -12,16 +12,12 @@ their smiles.
 - `M`: number of Simpson intervals for each strike (even, `M > 2`); the density does not use it.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct CosDensityMethod{num_1 <: Integer, num_2 <: Integer, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractDensityMethod
-    N::num_1
-    M::num_2
+struct CosDensityMethod{G <: DensityGrid, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractDensityMethod{G}
+    grid::G
     mode::modeType
-    function CosDensityMethod(N::num_1, M::num_2, mode::modeType) where {num_1 <: Integer, num_2 <: Integer, modeType <: FinancialMonteCarlo.AbstractMode}
-        check_density_method(N, M)
-        return new{num_1, num_2, modeType}(N, M, mode)
-    end
 end
-CosDensityMethod(N::Integer = 128, M::Integer = 2^10; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosDensityMethod(N, M, mode)
+CosDensityMethod(N::Integer, M::Integer, mode::FinancialMonteCarlo.AbstractMode) = CosDensityMethod(DensityGrid(N, M), mode)
+CosDensityMethod(N::Integer = 128, M::Integer = 2^10; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosDensityMethod(DensityGrid(N, M), mode)
 export CosDensityMethod
 
 """
@@ -55,7 +51,7 @@ ChainRulesCore.@non_differentiable cos_series_weights(::Any)
 
 function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosDensityMethod, T)
     mode = FinancialMonteCarlo.execution_mode(method)
-    N = method.N
+    N = method.grid.N
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #98)
