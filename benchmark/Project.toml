@@ -11,8 +11,8 @@ ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
 Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
-[sources]
-FinancialFFT = {path = ".."}
+[sources.FinancialFFT]
+path = ".."
 
 [compat]
 BenchmarkTools = "1"
@@ -21,7 +21,7 @@ Enzyme = "0.13"
 FinancialFFT = "0.11"
 FinancialMonteCarlo = "0.12.4, 0.13"
 ForwardDiff = "0.10, 1"
-HyperDualNumbers = "4.2"
+HyperDualNumbers = "4.2, 5"
 Mooncake = "0.5"
 ReverseDiff = "1.18"
 TaylorSeries = "0.15 - 0.23"
