@@ -5,10 +5,13 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
-#167 (2026-12-28, D-035, not released): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers. Open: a run of the GPU suite; `benchmark/home_page.jl` of
-FinancialCalibrator names `CosTolerance` and `QuadratureTolerance`, now `Tolerance`.
+0.11.12 (2026-12-28, LocalRegistry): the four changes below. GPU suite 629 of 629 (MX150, CUDA 6.6.0, HyperDualNumbers 5).
 
-`LogNormalMixture` with every method (2026-12-28, PR #198, closes #82, not released); `ShiftedProcess` has an issue of its own.
+#167 (2026-12-28, D-035): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers.
+
+`ControlVariate` (2026-12-28, PR #202): the rates go to the closed form as they are (FinancialClosedForms 0.1.9), and `CarrMadanMethod(ε)` inside it takes hyper-dual numbers.
+
+`LogNormalMixture` with every method (2026-12-28, PR #198, closes #82); `ShiftedProcess` has an issue of its own.
 
 HyperDualNumbers 5 (2026-12-28), next to 4.2: it removes `hyper`, `eps1` and the other old names; the code has `Hyper`, `epsilon1`, `epsilon2` and `epsilon12`, which are in both.
 
@@ -22,7 +25,7 @@ Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, 
 #185 (D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
 the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
 
-#189 (2026-12-27, D-034, not released): the last `@ignore_derivatives` blocks are functions of `CONSTANTS`; same results, same times. Open: a run of the GPU suite, for `zero_on_device` of the CUDA extension.
+#189 (2026-12-27, D-034): the last `@ignore_derivatives` blocks are functions of `CONSTANTS`; same results, same times.
 
 Float32 (D-033): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
 `LewisMethod` in Float32 with a very small `κ`, and #177.

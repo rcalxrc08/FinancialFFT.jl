@@ -1,6 +1,6 @@
 # FinancialFFT.jl release notes
 
-## Unreleased
+## 0.11.12 (2026-12-28)
 
 - `LogNormalMixture` works with every method (#82): options, binaries, smiles, surfaces and densities, on the CPU and the GPU, with every AD backend.
 - Internal: one type for the tolerance of every method, `FinancialFFT.Tolerance`, in place of `QuadratureTolerance`, `FFTTolerance` and `CosTolerance`, and the sizing of a method as the parameter of its supertype (#167). A method of
