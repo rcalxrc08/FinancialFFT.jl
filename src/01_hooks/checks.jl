@@ -16,10 +16,13 @@ function check_fft_grid(A, Npow)
     check_domain(Npow > 2, Npow, "Npow must be greater than 2")
     check_domain(Npow < 24, Npow, "Npow must be smaller than 24 (overflow)")
 end
-function check_fft_tolerance(ε, Npow_max)
+# check_size: the check of size_max, check_nodes or check_npow_max
+function check_tolerance(ε, size_max, gradient_tolerance, check_size)
     check_domain(ε > 0, ε, "the tolerance must be positive")
-    check_domain(2 < Npow_max < 24, Npow_max, "Npow_max must be between 3 and 23")
+    check_size(size_max)
+    isnothing(gradient_tolerance) || check_domain(gradient_tolerance > 0, gradient_tolerance, "the gradient tolerance must be positive")
 end
+check_npow_max(Npow_max) = check_domain(2 < Npow_max < 24, Npow_max, "Npow_max must be between 3 and 23")
 check_damping(α) = check_domain(α > 0, α, "α must be positive")
 check_nodes(N) = check_domain(N > 2, N, "N must be greater than 2")
 check_cos_tail(::Nothing) = nothing
@@ -29,22 +32,14 @@ function check_lewis(A, N)
     check_domain(A > 0, A, "A must be positive")
     check_nodes(N)
 end
-function check_quadrature_tolerance(ε, N_max)
-    check_domain(ε > 0, ε, "the tolerance must be positive")
-    check_nodes(N_max)
-end
-check_gradient_tolerance(::Nothing) = nothing
-check_gradient_tolerance(ε) = check_domain(ε > 0, ε, "the gradient tolerance must be positive")
 function check_density_method(N, M)
     check_nodes(N)
     check_domain(M > 2 && iseven(M), M, "M must be even and greater than 2")
 end
 ChainRulesCore.@non_differentiable check_fft_grid(::Any, ::Any)
-ChainRulesCore.@non_differentiable check_fft_tolerance(::Any, ::Any)
+ChainRulesCore.@non_differentiable check_tolerance(::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable check_damping(::Any)
 ChainRulesCore.@non_differentiable check_nodes(::Any)
 ChainRulesCore.@non_differentiable check_cos_tail(::Any)
 ChainRulesCore.@non_differentiable check_lewis(::Any, ::Any)
-ChainRulesCore.@non_differentiable check_quadrature_tolerance(::Any, ::Any)
-ChainRulesCore.@non_differentiable check_gradient_tolerance(::Any)
 ChainRulesCore.@non_differentiable check_density_method(::Any, ::Any)

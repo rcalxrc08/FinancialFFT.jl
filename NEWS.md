@@ -3,7 +3,11 @@
 ## Unreleased
 
 - `LogNormalMixture` works with every method (#82): options, binaries, smiles, surfaces and densities, on the CPU and the GPU, with every AD backend.
+- Internal: one type for the tolerance of every method, `FinancialFFT.Tolerance`, in place of `QuadratureTolerance`, `FFTTolerance` and `CosTolerance`, and the sizing of a method as the parameter of its supertype (#167). A method of
+  your own with a tolerance is a subtype, `FinancialFFT.AbstractIntegralMethod{S}`, with a method for `FinancialFFT.fixed_size`: the pricing plans keep its sizes as those of the others. The prices and the derivatives do not change (the derivative of `CosMethod(ε)` in the rate moves by the last digits, with Enzyme in reverse mode).
+- `CosDensityMethod` and `FFTDensityInverter` hold their parameters in a `grid` field as the other methods: `method.N` and `method.M` are now `method.grid.N` and `method.grid.M`. The constructors do not change.
 - HyperDualNumbers 5 is supported, next to 4.2.
+- The reverse rules of the Clenshaw sums, that Zygote and Mooncake use for a smile, check the bounds once and not at every term: 10-15% less time for the rule of a complex sum in Float32, the same in Float64. Same derivatives.
 
 ## 0.11.11 (2026-12-28)
 

@@ -522,3 +522,20 @@ were set at the same time.
   `CarrMadanMethod` price, with ForwardDiff, Zygote, Mooncake and Enzyme, take 0.96-1.02 of the time of before, less than the spread between rounds. Prices, densities and gradients are the same bit for bit.
 - **Limits:** the CUDA extension was not run on a GPU.
 - **Status:** active; completes D-013.
+
+## D-035 (2026-12-28, #167) One type for a tolerance, and the sizing as the parameter of the supertype
+
+- **Decision:** `Tolerance(ε, size_max, gradient_tolerance)` replaces `QuadratureTolerance`, `FFTTolerance` and `CosTolerance`; the given sizes are `FixedSize`. The sizing of a method is the parameter of its supertype,
+  `LewisMethod{G, M} <: AbstractIntegralMethod{G}`. `fixed_size(method, model, und, zero_rate, payoff)` replaces `fft_grid`, `quadrature_grid` with a tolerance, `cos_tolerance_choice` and `fixed_method`. The pricers take a
+  given size, and one `pricer` sizes every tolerance.
+- **Why:** the plans listed the methods by hand (`ToleranceMethod`, `GridMethod`): a method that was not there took the default plan, with the right prices, and chose its size at every one of them.
+- **`ControlVariate`** is `AbstractIntegralMethod{Sizing}`, and a plan reads the sizing of the method inside from its type parameter. The declaration of a struct cannot take the sizing out of `M`: it would need a third parameter,
+  which changes the type and the `show` of a public method, and an `AbstractIntegralMethod{<:Tolerance}` whose `pricer` is ambiguous with that of the tolerances. A method without a `difference_size` keeps its tolerance inside and sizes every price, as before.
+- **`CosPlannedTerms`** is what `CosMethod(ε)` becomes. It holds the optima of the range as found, for the price that asked for them (`TailOptimum`), or as a plan keeps them (`KeptOptimum`, D-028): a search
+  from a kept optimum at every price would cost some evaluations of the exponent for the same bits.
+- **`DensityGrid(N, M)`** is the given size of the density methods, in their field `grid` as in the others: #109 can add a `Tolerance` without a new type. `method.N` and `method.M` are `method.grid.N` and `method.grid.M`.
+- **The type of the methods that a plan keeps** comes from inference, where there was one method of `fixed_method_type` for each: a new method would have to add its own.
+- **Same numbers:** prices, sizes and gradients are those of before bit for bit, but the derivative in the rate of `CosMethod(ε)` with Enzyme in reverse mode, up to 4 ulps away: the compiler inlines the range
+  elsewhere, and the adjoint sums its parts in another order. `@noinline` on `cos_range_and_terms` moved the ulps to other cases.
+- **Rejected:** a `Tolerance` with a type parameter for each family, which would be three types again; `size_max` checked in `Tolerance` alone, since its unit is that of the method.
+- **Status:** active

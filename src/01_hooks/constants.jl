@@ -7,7 +7,7 @@
 # result shares no array with its arguments.
 
 # The checks of the constructors.
-const CHECKS = (check_fft_grid, check_fft_tolerance, check_damping, check_nodes, check_cos_tail, check_lewis, check_quadrature_tolerance, check_gradient_tolerance, check_density_method)
+const CHECKS = (check_fft_grid, check_tolerance, check_damping, check_nodes, check_cos_tail, check_lewis, check_density_method)
 const CONSTANTS = (
     # the hooks that strip derivatives. On an array ignore_derivatives_mod is one call: Mooncake differentiates its broadcast
     # as the identity on the GPU (#106)
@@ -38,14 +38,14 @@ const CONSTANTS = (
     zero_on_device,
     # the weights of the adjoint of brfft_mod
     brfft_adjoint_weights,
-    # the grids, nodes and weights of the pricers, given or from a tolerance, and what a plan keeps of them
+    # the size that a tolerance gives (#167)
+    fixed_size,
+    # the grids, nodes and weights of the pricers, and what a plan keeps of them
     hermitian_trapezoid_signs,
     carr_madan_damping,
     carr_madan_weights,
     fft_nodes,
-    fft_grid,
     fft_float_type,
-    quadrature_grid,
     lewis_nodes,
     lewis_float_type,
     # the arguments of the exponent at the nodes of a plan

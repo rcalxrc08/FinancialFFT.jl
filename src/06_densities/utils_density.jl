@@ -1,5 +1,15 @@
 # Shared by the densities and by the methods that price with them.
 
+# The given size of a density method: N, its cosine terms or the power of two of its grid points, and the M Simpson intervals of a price.
+struct DensityGrid{num_1 <: Integer, num_2 <: Integer} <: FixedSize
+    N::num_1
+    M::num_2
+    function DensityGrid(N::num_1, M::num_2) where {num_1 <: Integer, num_2 <: Integer}
+        check_density_method(N, M)
+        return new{num_1, num_2}(N, M)
+    end
+end
+
 # The range [a, b] of a density, a constant for differentiation: a grid moving with the parameters would add the derivative
 # of the interpolation error to the scores of the FFT density. Through ignore_derivatives_mod, not v_value_mod: Mooncake
 # ignores the mark, and only the hook is a zero-derivative primitive for it (with v_value_mod its gradients moved the
@@ -23,11 +33,11 @@ end
 density_put_payoff(::VanillaPayoff) = z -> 1 - exp(z)
 density_put_payoff(::BinaryPayoff) = z -> one(z)
 
-function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::AbstractDensityMethod, opt_::FourierPayoff)
+function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::AbstractDensityMethod{<:FixedSize}, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
     f = density(mcProcess, und, r, method, opt.T)
-    return density_integral_price(mcProcess, und, r, f, method.M, opt, mode)
+    return density_integral_price(mcProcess, und, r, f, method.grid.M, opt, mode)
 end
 
 # Log-moneyness z = log(S_T / K) from the left end a of the range of a density to the strike, M Simpson intervals for each

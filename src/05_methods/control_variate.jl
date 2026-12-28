@@ -1,7 +1,7 @@
 # A control variate on top of a method (#99): the method prices the model and a reference with a closed form on the same
 # nodes, and their difference is added to the closed form. Every method is linear in the characteristic function, so this is
 # the method applied to the difference of the two, and nothing here depends on the method. What a method may add is the size it
-# needs for a difference (difference_method, at the end of this file), smaller than for a price:
+# needs for a difference (difference_size, at the end of this file), smaller than for a price:
 # the function of the log-strike k that LewisMethod rebuilds decays like exp(-|k| / 2) whatever the model, and the step of the
 # quadrature follows from that length, while the difference of two prices is one of two time values, which decays like the tails of the laws.
 # COS has no such term (its range is that of the law): there the subtraction gains nothing (D-029).
@@ -30,7 +30,8 @@ model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
 pricer(model, Underlying(100.0), ZeroRate(0.02), ControlVariate(LewisMethod(1e-6)), EuropeanOption(1.0, 110.0))
 ```
 """
-struct ControlVariate{M <: AbstractIntegrationMethod, R <: Union{Nothing, FinancialMonteCarlo.BaseProcess}} <: AbstractIntegralMethod
+struct ControlVariate{M <: AbstractIntegrationMethod, R <: Union{Nothing, FinancialMonteCarlo.BaseProcess}} <: AbstractIntegralMethod{Sizing}
+    # its size is that of this method. The supertype says Sizing and no more: the declaration of a struct cannot take the sizing out of M, where a plan reads it (plans.jl)
     method::M
     reference::R
 end
@@ -79,16 +80,17 @@ end
 
 # --- the size of a method for a difference ---
 
-# The method that prices both models: as given by default. A method adds its own to choose the nodes from its tolerance for the difference, or to share
-# what would otherwise follow each model. A constant for differentiation.
-difference_method(method, difference, und, zero_rate, opt) = method
-difference_method(method::LewisMethod{<:QuadratureTolerance}, difference, und, zero_rate, opt) = fixed_method(lewis_float_type(difference, und, zero_rate, opt.T), method, difference, und, zero_rate, opt)
+# The method with the size for a difference: as given by default, a tolerance included, which then sizes each price. A method adds its own to choose
+# the size from its tolerance for the difference.
+difference_size(method, difference, und, zero_rate, opt) = method
+fixed_size(method::ControlVariate, model, und, zero_rate, opt) = @set method.method = difference_size(method.method, ModelDifference(model, control_reference(method.reference, model, opt.T)), und, zero_rate, opt)
+# The method that prices both models: with that size, and what would otherwise follow each model shared. A constant for differentiation.
+difference_method(method, difference, und, zero_rate, opt) = shared_method(difference_size(method, difference, und, zero_rate, opt), difference, und, zero_rate, opt)
+shared_method(method, difference, und, zero_rate, opt) = method
 # one damping for the two models, whose copies would not cancel otherwise
-difference_method(method::CarrMadanMethod{<:FFTGrid}, difference, und, zero_rate, opt) = CarrMadanMethod(method.grid, carr_madan_damping(difference, opt.T, to_float_type(fft_float_type(und, zero_rate, opt.T), method.α)), method.mode)
-difference_method(method::CarrMadanMethod{<:FFTTolerance}, difference, und, zero_rate, opt) = difference_method(fixed_method(fft_float_type(und, zero_rate, opt.T), method, difference, und, zero_rate, opt), difference, und, zero_rate, opt)
+shared_method(method::CarrMadanMethod, difference, und, zero_rate, opt) = @set method.α = carr_madan_damping(difference, opt.T, to_float_type(fft_float_type(und, zero_rate, opt.T), method.α))
 ChainRulesCore.@non_differentiable difference_method(::Any, ::Any, ::Any, ::Any, ::Any)
 
-lewis_float_type(difference::ModelDifference, und, zero_rate, T) = promote_type(lewis_float_type(difference.model, und, zero_rate, T), lewis_float_type(difference.reference, und, zero_rate, T))
 carr_madan_damping(difference::ModelDifference, T, α) = min(carr_madan_damping(difference.model, T, α), carr_madan_damping(difference.reference, T, α))
 
 # Whether exponential_moment_bound was declared: its default is Inf, so an infinite bound counts only for the models known to have
@@ -149,19 +151,19 @@ function difference_aliasing_distance(difference::ModelDifference, setup, σ, op
 end
 
 # LewisMethod(ε): half of ε for the truncation, a quarter for each side of the aliasing.
-function quadrature_grid(grid::QuadratureTolerance, ::LewisMethod, difference::ModelDifference, und, zero_rate, opt)
-    setup = lewis_error_setup(difference.model, und, zero_rate, opt, grid.ε)
-    reference_modulus = lewis_error_setup(difference.reference, und, zero_rate, opt, grid.ε).modulus
+function difference_size(method::LewisMethod{<:Tolerance}, difference, und, zero_rate, opt)
+    setup = lewis_error_setup(difference.model, und, zero_rate, opt, method.grid.ε)
+    reference_modulus = lewis_error_setup(difference.reference, und, zero_rate, opt, method.grid.ε).modulus
     # the sum of the two moduli, not the modulus of the difference: as many nodes on every model but Black–Scholes itself,
     # and it covers the derivatives too where the two models are close
     modulus(v) = setup.modulus(v) + reference_modulus(v)
     A_min = truncation_frequency_bound(modulus, setup.scale, setup.ε / 2, setup.ε)
-    return lewis_grid(A_min, difference_aliasing_distance(difference, setup, one(setup.ε) / 2, opt), grid)
+    return @set method.grid = lewis_grid(A_min, difference_aliasing_distance(difference, setup, one(setup.ε) / 2, opt), method.grid)
 end
 
 # CarrMadanMethod(ε): half of ε for the interpolation and the truncation, a quarter for each side of the aliasing.
-function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, difference::ModelDifference, und, zero_rate, opt)
-    FT, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(difference.model, und, zero_rate, opt, grid.ε)
+function difference_size(method::CarrMadanMethod{<:Tolerance}, difference, und, zero_rate, opt)
+    FT, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(difference.model, und, zero_rate, opt, method.grid.ε)
     F0 = S0 * exp(-dT)
     α_d = to_float_type(FT, carr_madan_damping(difference, T, to_float_type(FT, method.α)))
     den = carr_madan_factor(opt)
@@ -175,5 +177,5 @@ function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, difference::Model
     A_min = interpolation_frequency_bound(modulus, scale, ε / 2, ε)
     # the strike grid [-b, b) has to hold the strikes and the six nodes around them: the copies of a difference can be closer than a far strike
     b_strikes = max(abs(log(K_min / S0)), abs(log(K_max / S0))) + 4 * (pi / A_min)
-    return fft_grid_parameters(A_min, max(difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2, b_strikes), grid.Npow_max, ε)
+    return @set method.grid = fft_grid_parameters(A_min, max(difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2, b_strikes), method.grid.size_max, ε)
 end

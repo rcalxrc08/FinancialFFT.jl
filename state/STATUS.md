@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+#167 (2026-12-28, D-035, not released): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers. Open: a run of the GPU suite; `benchmark/home_page.jl` of
+FinancialCalibrator names `CosTolerance` and `QuadratureTolerance`, now `Tolerance`.
+
 `LogNormalMixture` with every method (2026-12-28, PR #198, closes #82, not released); `ShiftedProcess` has an issue of its own.
 
 HyperDualNumbers 5 (2026-12-28), next to 4.2: it removes `hyper`, `eps1` and the other old names; the code has `Hyper`, `epsilon1`, `epsilon2` and `epsilon12`, which are in both.

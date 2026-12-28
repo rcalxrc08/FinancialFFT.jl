@@ -63,7 +63,7 @@ function tolerance_methods(model)
     method = CosMethod(1e-6)
     methods = Pair{String, Any}["CosMethod(1e-6)"=>method]
     isdefined(FinancialFFT, :cos_fixed_method) && push!(methods, "fixed form of CosMethod(1e-6)" => FinancialFFT.cos_fixed_method(method, model, und, ZeroRate(r), TOLERANCE_SMILE))
-    hasfield(FinancialFFT.CosTolerance, :gradient_tolerance) && push!(methods, "CosMethod(1e-6; gradient_tolerance = 1e-6)" => CosMethod(1e-6; gradient_tolerance = 1e-6))
+    hasmethod(CosMethod, Tuple{Float64}, (:gradient_tolerance,)) && push!(methods, "CosMethod(1e-6; gradient_tolerance = 1e-6)" => CosMethod(1e-6; gradient_tolerance = 1e-6))
     return methods
 end
 

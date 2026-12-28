@@ -123,7 +123,7 @@ function fft_grid_parameters(A_min, b_min, Npow_max, ε)
     Npow = max(3, ceil(Int, log2(A_min * b_min * invπ)))
     Npow > Npow_max && throw(ArgumentError("a tolerance of $ε needs 2^$Npow nodes, more than 2^$Npow_max"))
     # not pi * 2^Npow: an irrational times an integer is a Float64
-    return 2^Npow * (pi / b_min), Npow
+    return FFTGrid(2^Npow * (pi / b_min), Npow)
 end
 
 # Strikes, maturity and market quantities of a payoff, without derivatives, and the tolerance, in the float type FT.
@@ -138,9 +138,9 @@ function fft_error_setup(model, und, zero_rate, opt, ε)
     return FT, T, to_float_type(FT, S0), to_float_type(FT, rT), to_float_type(FT, dT), minimum(K), maximum(K), corr, to_float_type(FT, ε)
 end
 
-# The grid of CarrMadanMethod(ε): A and Npow for the model and the strikes of opt.
-function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, model, und, zero_rate, opt)
-    FT, T, S0, rT, dT, K_min, _, corr, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
+# The size of CarrMadanMethod(ε): A and Npow for the model and the strikes of opt.
+function fixed_size(method::CarrMadanMethod{<:Tolerance}, model, und, zero_rate, opt)
+    FT, T, S0, rT, dT, K_min, _, corr, ε = fft_error_setup(model, und, zero_rate, opt, method.grid.ε)
     drift = rT - dT
     F0 = S0 * exp(-dT)
     α_d = to_float_type(FT, v_value_mod(carr_madan_damping(model, T, to_float_type(FT, method.α))))
@@ -154,7 +154,7 @@ function fft_grid(grid::FFTTolerance, method::CarrMadanMethod, model, und, zero_
     log_epss = log(ε / 8 / P)
     # copy at -2b: G <= P; copy at +2b: Chernoff
     b_min = max(-log_epss / γ, aliasing_chernoff_bound(model, T, c, γ, k_min, drift, corr, log_epss)) / 2
-    return fft_grid_parameters(interpolation_frequency_bound(modulus, scale, ε / 2, ε), b_min, grid.Npow_max, ε)
+    return @set method.grid = fft_grid_parameters(interpolation_frequency_bound(modulus, scale, ε / 2, ε), b_min, method.grid.size_max, ε)
 end
 
 # The Lewis integrand on the line 1/2 + iv, shared by CarrMadanLewisMethod(ε) and LewisMethod(ε): the price is
@@ -185,9 +185,9 @@ function lewis_aliasing_distance(setup, model, opt, w)
     return 2 * log(4 * w * max(F0, K_max * exp(-rT)) / ε)
 end
 
-# The grid of CarrMadanLewisMethod(ε): trapezoidal copies at ±2b, weight 2 (covering the further ones).
-function fft_grid(grid::FFTTolerance, ::CarrMadanLewisMethod, model, und, zero_rate, opt)
-    setup = lewis_error_setup(model, und, zero_rate, opt, grid.ε)
+# The size of CarrMadanLewisMethod(ε): trapezoidal copies at ±2b, weight 2 (covering the further ones).
+function fixed_size(method::CarrMadanLewisMethod{<:Tolerance}, model, und, zero_rate, opt)
+    setup = lewis_error_setup(model, und, zero_rate, opt, method.grid.ε)
     b_min = lewis_aliasing_distance(setup, model, opt, 2 * one(setup.ε)) / 2
-    return fft_grid_parameters(interpolation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε), b_min, grid.Npow_max, setup.ε)
+    return @set method.grid = fft_grid_parameters(interpolation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε), b_min, method.grid.size_max, setup.ε)
 end

@@ -5,6 +5,7 @@ import FinancialMonteCarlo: BinaryEuropeanOptionSmile, EuropeanOptionSmile
 using IrrationalConstants: twoπ, invπ
 using FinancialClosedForms: AnalyticMethod
 using FinancialToolbox: blsbin
+using Accessors: @set
 using FinancialToolbox.PrimalValues: innermost_value
 using LinearAlgebra: dot
 include("01_hooks/abstracts.jl")

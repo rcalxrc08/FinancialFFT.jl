@@ -1,7 +1,6 @@
-# The number of terms of CosMethod (and the tail probabilities of its range): given, or chosen at pricing time from a price
-# tolerance (#48).
+# The number of terms of CosMethod (and the tail probabilities of its range), given: those of a price tolerance (#48) are chosen at pricing time (fixed_size below).
 const CosTail = Union{Nothing, Real, Tuple{Real, Real}}
-struct CosTerms{num_1 <: Integer, num_2 <: CosTail}
+struct CosTerms{num_1 <: Integer, num_2 <: CosTail} <: FixedSize
     N::num_1
     # the tail probability of each side of the range, those of the lower and of the upper side, or nothing for 1e-14 (scaled by the machine
     # epsilon of the type)
@@ -12,24 +11,13 @@ struct CosTerms{num_1 <: Integer, num_2 <: CosTail}
         return new{num_1, num_2}(N, tail)
     end
 end
-# The terms and the two tails that a pricing plan chose from a tolerance, with the optima of the range at the parameters of that choice:
-# the searches at other parameters start there (D-028).
-struct CosPlannedTerms{num_1 <: Integer, num_2 <: Real}
+# The terms and the two tails that a tolerance gives, with the optima of the range at the parameters of that choice: a TailOptimum is used as it is, by the
+# price it was found for; from a KeptOptimum, that of a pricing plan, start the searches at other parameters (D-028).
+struct CosPlannedTerms{num_1 <: Integer, num_2 <: Real, optimumType <: Union{TailOptimum, KeptOptimum}} <: FixedSize
     N::num_1
     tail::Tuple{num_2, num_2}
-    lower::KeptOptimum{num_2}
-    upper::KeptOptimum{num_2}
-end
-struct CosTolerance{num <: Real, num_1 <: Integer, num_2 <: Union{Nothing, Real}}
-    ε::num
-    N_max::num_1
-    # the tolerance of the relative derivatives θ ∂V/∂θ, or nothing for the price alone (#148)
-    gradient_tolerance::num_2
-    function CosTolerance(ε::num, N_max::num_1, gradient_tolerance::num_2 = nothing) where {num <: Real, num_1 <: Integer, num_2 <: Union{Nothing, Real}}
-        check_quadrature_tolerance(ε, N_max)
-        check_gradient_tolerance(gradient_tolerance)
-        return new{num, num_1, num_2}(ε, N_max, gradient_tolerance)
-    end
+    lower::optimumType
+    upper::optimumType
 end
 
 """
@@ -76,16 +64,16 @@ the same series accuracy, at the cost of the truncated mass) still gives the der
 - `N_max` (keyword): the largest number of terms the tolerance may ask for; more throws an `ArgumentError`.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct CosMethod{G <: Union{CosTerms, CosPlannedTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: FinancialFFT.AbstractIntegralMethod
+struct CosMethod{G <: Union{CosTerms, CosPlannedTerms, Tolerance}, modeType <: FinancialMonteCarlo.AbstractMode} <: FinancialFFT.AbstractIntegralMethod{G}
     grid::G
     mode::modeType
-    function CosMethod(grid::G, mode::modeType) where {G <: Union{CosTerms, CosPlannedTerms, CosTolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
+    function CosMethod(grid::G, mode::modeType) where {G <: Union{CosTerms, CosPlannedTerms, Tolerance}, modeType <: FinancialMonteCarlo.AbstractMode}
         return new{G, modeType}(grid, mode)
     end
 end
 CosMethod(N::Integer, mode::FinancialMonteCarlo.AbstractMode) = CosMethod(CosTerms(N), mode)
 CosMethod(N::Integer; tail::CosTail = nothing, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTerms(N, tail), mode)
-CosMethod(ε::AbstractFloat; gradient_tolerance::Union{Nothing, Real} = nothing, N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(CosTolerance(ε, N_max, gradient_tolerance), mode)
+CosMethod(ε::AbstractFloat; gradient_tolerance::Union{Nothing, Real} = nothing, N_max::Integer = 2^20, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CosMethod(Tolerance(ε, N_max, gradient_tolerance), mode)
 export CosMethod
 # The expansion is on the put, whose payoff is bounded. The coefficients of a call grow like exp(b): they lose accuracy
 # to rounding when the range is wide, and the heavy right tail they need is beyond it when it is not. Parity needs neither.
@@ -190,7 +178,7 @@ function cos_range_and_terms(grid, model, und, zero_rate, opt)
 end
 # The constants of the fixed form: the optima of the range at its tail (1e-14 by default, the range of
 # compute_chernorff_limits), N as given.
-function cos_bound_and_terms(grid::Union{CosTerms, CosPlannedTerms}, model, und, zero_rate, opt)
+function cos_bound_and_terms(grid, model, und, zero_rate, opt)
     T = v_value_mod(opt.T)
     rT = v_value_mod(FinancialMonteCarlo.integral(zero_rate.r, T))
     dT = v_value_mod(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T))
@@ -198,6 +186,8 @@ function cos_bound_and_terms(grid::Union{CosTerms, CosPlannedTerms}, model, und,
     log_tail = map(ignore_derivatives_mod, cos_log_tail(grid.tail, FT))
     return cos_optima(grid, model, T, log_tail)..., log_tail, grid.N
 end
+# Those of a tolerance, at the parameters it was resolved for: nothing to search.
+cos_bound_and_terms(grid::CosPlannedTerms{<:Any, <:Any, <:TailOptimum}, model, und, zero_rate, opt) = (grid.lower, grid.upper, map(log, grid.tail), grid.N)
 # The optima of the two sides of the range, for the log of the tail probability of each, and the range [a, b] at those optima. A plan starts their
 # searches from the optima it keeps.
 cos_optima(_, model, T, log_tail) = cos_optima(model, T, log_tail)
@@ -279,11 +269,6 @@ function cos_range_tolerance(gradient_tolerance, ε, P)
     return min(ε, ε_g / max(one(ε), 2 * log(4 * P / ε_g)))
 end
 
-function cos_bound_and_terms(grid::CosTolerance, model, und, zero_rate, opt)
-    optima, tail, N = cos_tolerance_choice(grid, model, und, zero_rate, opt)
-    return optima..., map(log, tail), N
-end
-
 # The range of CosMethod(ε): the ends where the error of the periodic extension is ε / 4 on each side (#174). The extension mirrors a path beyond an
 # end back into the range, so the path costs the difference of the payoffs there, not the strike. With y = log(S_T / S0), a path at a distance t
 # costs, before the discount:
@@ -362,8 +347,9 @@ function cos_tails(opt, model, T, setup)
     log_tail_max = log(to_float_type(FT, 1e-4))
     return exp(chernoff_log_tail(RangeErrorExponent{:lower_tail}(model, T, bounds[1]), x_lower, s_lower, log_tail_max)), exp(chernoff_log_tail(RangeErrorExponent{:upper_tail}(model, T, bounds[2]), x_upper, s_upper, log_tail_max))
 end
-# The choice of CosMethod(ε): the optima of the range, its tail probabilities and N.
-function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
+# The size of CosMethod(ε): the optima of the range, its tail probabilities and N.
+function fixed_size(method::CosMethod{<:Tolerance}, model, und, zero_rate, opt)
+    grid = method.grid
     _, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(model, und, zero_rate, opt, grid.ε)
     P = opt isa BinaryPayoff ? exp(-rT) : K_max * exp(-rT)
     drift = rT - dT
@@ -374,9 +360,8 @@ function cos_tolerance_choice(grid::CosTolerance, model, und, zero_rate, opt)
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int
     terms = ceil(u_star * bma * invπ)
-    terms <= grid.N_max || throw(ArgumentError("a tolerance of $(grid.ε) needs $terms terms, more than N_max = $(grid.N_max)"))
-    N = max(8, Int(terms))
-    return optima, tail, N
+    terms <= grid.size_max || throw(ArgumentError("a tolerance of $(grid.ε) needs $terms terms, more than N_max = $(grid.size_max)"))
+    return @set method.grid = CosPlannedTerms(max(8, Int(terms)), tail, optima...)
 end
 
 """
@@ -386,10 +371,10 @@ The `CosMethod(N; tail)` that prices `payoff` as `method` does at these paramete
 `CosMethod(N; tail)`; for `CosMethod(ε)`, the terms and the tail it chooses there, so that the same prices follow
 without choosing them again at every pricing (FinancialCalibrator.jl#55 chooses them once per maturity).
 """
-cos_fixed_method(method::CosMethod{<:CosTerms}, model, und, zero_rate, opt) = method
-function cos_fixed_method(method::CosMethod{<:CosTolerance}, model, und, zero_rate, opt)
-    _, tail, N = cos_tolerance_choice(method.grid, model, und, zero_rate, opt)
-    return CosMethod(N; tail = tail, mode = method.mode)
+cos_fixed_method(method::CosMethod{<:FixedSize}, model, und, zero_rate, opt) = method
+function cos_fixed_method(method::CosMethod{<:Tolerance}, model, und, zero_rate, opt)
+    grid = fixed_size(method, model, und, zero_rate, opt).grid
+    return CosMethod(grid.N; tail = grid.tail, mode = method.mode)
 end
 
 # The constants of the COS pricer, each in a function marked @non_differentiable and called without a closure: a
@@ -411,7 +396,7 @@ cos_frequencies(du, N, mode) = cos_term_indices(N, mode) .* du
 cos_first_term_flags(n) = PatternVector(n, InitialValuePattern(true, false))
 ChainRulesCore.@non_differentiable cos_first_term_flags(::Any)
 
-function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosMethod, opt_::FourierPayoff)
+function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, r::FinancialMonteCarlo.AbstractZeroRateCurve, method::CosMethod{<:FixedSize}, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
     T = opt.T

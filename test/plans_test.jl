@@ -9,6 +9,20 @@ end
 FinancialFFT.characteristic_exponent_i(imv, model::VarianceProcess) = imv * imv * (model.v / 2)
 FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 * (model.v / 2)
 
+# A method of a user with a tolerance (#167): the supertype, whose parameter is the sizing, and the function that gives the size. In no list of the package. It
+# counts its choices: a method that takes the default plan gives the same prices, and chooses a size at every one.
+struct UserMethod{S <: FinancialFFT.Sizing, M <: FinancialMonteCarlo.AbstractMode} <: FinancialFFT.AbstractIntegralMethod{S}
+    grid::S
+    mode::M
+end
+UserMethod(ε) = UserMethod(FinancialFFT.Tolerance(ε, 2^20 + 1), FinancialMonteCarlo.SerialMode())
+const USER_CHOICES = Threads.Atomic{Int}(0)
+function FinancialFFT.fixed_size(method::UserMethod{<:FinancialFFT.Tolerance}, model, und, zero_rate, payoff)
+    Threads.atomic_add!(USER_CHOICES, 1)
+    return UserMethod(FinancialFFT.fixed_size(LewisMethod(method.grid.ε), model, und, zero_rate, payoff).grid, method.mode)
+end
+FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::UserMethod{<:FinancialFFT.QuadratureGrid}, payoff::FinancialFFT.FourierPayoff) = pricer(model, und, zero_rate, LewisMethod(method.grid, method.mode), payoff)
+
 @testset "Plans" begin
     und, zero_rate = Underlying(100.0, 0.01), ZeroRate(0.02)
     Ks, iscall = [80.0, 95.0, 100.0, 120.0], [false, false, true, true]
@@ -125,6 +139,46 @@ FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 
             threaded[i] = solve(shared, smiles[i])
         end
         @test threaded == [pricer(wide, und, zero_rate, method, smile) for smile in smiles]
+    end
+
+    # The reason for the sizing in the supertype (#167): the plan of a method that the package does not know keeps its sizes.
+    @testset "a method of a user with a tolerance" begin
+        method, lewis = UserMethod(1e-6), LewisMethod(1e-6)
+        first_model, other = last(models[2]), last(models[6])
+        choices(f) = (before = USER_CHOICES[]; f(); USER_CHOICES[] - before)
+        plan = @inferred init(method, first_model, und, zero_rate)
+        for payoff in (EuropeanOption(1.0, 105.0), BinaryEuropeanOption(0.5, 105.0, false), vanilla(0.25), binary(2.0), surface)
+            @test pricer(first_model, und, zero_rate, method, payoff) == pricer(first_model, und, zero_rate, lewis, payoff)
+            @test @inferred(solve(plan, payoff)) == pricer(first_model, und, zero_rate, lewis, payoff)
+            # chosen by the first price and kept, for another model too
+            @test choices(() -> (solve(plan, payoff); solve(with_model(plan, other), payoff))) == 0
+        end
+        # the sizes grow as those of LewisMethod
+        lewis_plan = init(lewis, first_model, und, zero_rate)
+        solve(lewis_plan, vanilla(0.25))
+        for model in (other, first_model)
+            moved, lewis_moved = with_model(plan, model), with_model(lewis_plan, model)
+            @test FinancialMonteCarlo.widen!(moved, vanilla(0.25)) == FinancialMonteCarlo.widen!(lewis_moved, vanilla(0.25))
+            @test solve(moved, vanilla(0.25)) == solve(lewis_moved, vanilla(0.25))
+        end
+        # the choice is a constant for differentiation, with no mark of the user
+        price(method) = x -> sum(pricer(BlackScholesProcess(x[2]), Underlying(x[1], 0.01), zero_rate, method, vanilla(0.25)))
+        reference = ForwardDiff.gradient(price(lewis), [100.0, 0.2])
+        for gradient in (ForwardDiff.gradient, (f, x) -> only(Zygote.gradient(f, x)), mooncake_gradient, (f, x) -> only(Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f), x)))
+            @test maximum(abs, gradient(price(method), [100.0, 0.2]) - reference) < 1e-9
+        end
+    end
+
+    # A control variate on a method that does not choose its size for a difference: the method keeps its tolerance and sizes every price, at the first model
+    # and at the others, and there is nothing to widen.
+    @testset "ControlVariate of a method that sizes each price, $(name(method))" for method in (CosMethod(1e-6), CarrMadanLewisMethod(1e-4), UserMethod(1e-6))
+        controlled = ControlVariate(method)
+        plan = @inferred init(controlled, last(models[2]), und, zero_rate)
+        for (_, model) in models[[2, 6]], payoff in (vanilla(0.25), surface)
+            moved = with_model(plan, model)
+            @test @inferred(solve(moved, payoff)) == pricer(model, und, zero_rate, controlled, payoff)
+            @test !FinancialMonteCarlo.widen!(moved, payoff)
+        end
     end
 
     # A plan that grew covers the parameters next to those it grew for: a calibration that ends there does not start again for a rounding (D-032). From the

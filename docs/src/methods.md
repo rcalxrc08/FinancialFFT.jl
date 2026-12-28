@@ -145,7 +145,7 @@ On the same smiles:
 
 ```@example methods
 cosm = CosMethod(1e-9)
-last(FinancialFFT.cos_range_and_terms(cosm.grid, model, und, zero_rate, smile)), smile_error(cosm)
+FinancialFFT.fixed_size(cosm, model, und, zero_rate, smile).grid.N, smile_error(cosm)
 ```
 
 #### Accuracy of the derivatives
@@ -225,7 +225,7 @@ The number of evaluations of the characteristic function, for a smile of Heston:
 heston_model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
 smile = EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
 exact = pricer(heston_model, und, zero_rate, LewisMethod(600.0, 20001), smile)
-sized(method) = FinancialFFT.fixed_method(Float64, method, heston_model, und, zero_rate, smile)
+sized(method) = FinancialFFT.fixed_size(method, heston_model, und, zero_rate, smile)
 half(N) = (N + 1) ÷ 2
 map((1e-2, 1e-4, 1e-6)) do ε
     controlled = ControlVariate(LewisMethod(ε))

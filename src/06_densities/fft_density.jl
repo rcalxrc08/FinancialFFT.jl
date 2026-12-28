@@ -19,16 +19,12 @@ smile share the density, and their prices are the ones of the single options.
 - `M`: number of Simpson intervals for each strike (even, `M > 2`); the density does not use it.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct FFTDensityInverter{num_1 <: Integer, num_2 <: Integer, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractDensityMethod
-    N::num_1
-    M::num_2
+struct FFTDensityInverter{G <: DensityGrid, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractDensityMethod{G}
+    grid::G
     mode::modeType
-    function FFTDensityInverter(N::num_1, M::num_2, mode::modeType) where {num_1 <: Integer, num_2 <: Integer, modeType <: FinancialMonteCarlo.AbstractMode}
-        check_density_method(N, M)
-        return new{num_1, num_2, modeType}(N, M, mode)
-    end
 end
-FFTDensityInverter(N::Integer = 14, M::Integer = 2^10; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = FFTDensityInverter(N, M, mode)
+FFTDensityInverter(N::Integer, M::Integer, mode::FinancialMonteCarlo.AbstractMode) = FFTDensityInverter(DensityGrid(N, M), mode)
+FFTDensityInverter(N::Integer = 14, M::Integer = 2^10; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = FFTDensityInverter(DensityGrid(N, M), mode)
 export FFTDensityInverter
 
 """
@@ -57,7 +53,7 @@ ChainRulesCore.@non_differentiable fft_density_length(::Any)
 
 function density(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::FFTDensityInverter, T)
     mode = FinancialMonteCarlo.execution_mode(method)
-    N = method.N
+    N = method.grid.N
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     # constants for differentiation, from functions marked @non_differentiable (no closure for Zygote to trace, #189)

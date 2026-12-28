@@ -10,10 +10,8 @@
     # a node budget too small for ε = 1e-10
     too_few_nodes = Dict("CarrMadanMethod" => (Npow_max = 8,), "CarrMadanLewisMethod" => (Npow_max = 8,), "LewisMethod" => (N_max = 101,), "CosMethod" => (N_max = 10,))
     smiles(T) = (:vanilla => FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, iscall), :binary => FinancialMonteCarlo.BinaryEuropeanOptionSmile(T, Ks, iscall))
-    # the method with the grid that the tolerance gives for this model and payoff
-    resolved(method::CarrMadanMethod, model, zr, opt; und) = CarrMadanMethod(FinancialFFT.fft_grid(method.grid, method, model, und, zr, opt)..., method.α)
-    resolved(method::CarrMadanLewisMethod, model, zr, opt; und) = CarrMadanLewisMethod(FinancialFFT.fft_grid(method.grid, method, model, und, zr, opt)...)
-    resolved(method::LewisMethod, model, zr, opt; und) = LewisMethod(FinancialFFT.quadrature_grid(method.grid, method, model, und, zr, opt)...)
+    # the method with the size that the tolerance gives for this model and payoff
+    resolved(method, model, zr, opt; und) = FinancialFFT.fixed_size(method, model, und, zr, opt)
     resolved(method::CosMethod, model, zr, opt; und) = FinancialFFT.cos_fixed_method(method, model, und, zr, opt)
     # the float type of the grid, where the method has one (COS has only a number of terms)
     grid_float_type(method) = hasproperty(method.grid, :A) ? typeof(method.grid.A) : nothing
@@ -184,7 +182,7 @@
     end
     # a tolerance near the price keeps a range
     @test abs(pricer(BlackScholesProcess(0.2), Underlying(1.0, d), zero_rate, CosMethod(0.5), EuropeanOption(1.0, 1.0)) - blsprice(1.0, 1.0, r, 1.0, 0.2, d)) < 1e-2
-    @test CosMethod(1e-8) isa CosMethod{<:FinancialFFT.CosTolerance}
+    @test CosMethod(1e-8) isa CosMethod{<:FinancialFFT.Tolerance}
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, CosMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError CosMethod(-1e-8)
     # FinancialFFT#101: Kou with rare up jumps (the DAX optimum of a Kou calibration) has a range [-4.2, 32.2] at T = 1/6,
@@ -193,11 +191,11 @@
         model = KouProcess(0.117, 1.57, 7e-10, 1.00002, 9.12)
         opt = FinancialMonteCarlo.EuropeanOptionSmile(1 / 6, collect(70.0:5.0:130.0), collect(70.0:5.0:130.0) .>= 100.0)
         method = CosMethod(1e-9)
-        @test last(FinancialFFT.cos_range_and_terms(method.grid, model, und, zero_rate, opt)) > 512
+        @test FinancialFFT.cos_fixed_method(method, model, und, zero_rate, opt).grid.N > 512
         @test maximum(abs.(pricer(model, und, zero_rate, method, opt) .- pricer(model, und, zero_rate, LewisMethod(1e-12), opt))) < 1e-9
     end
     @test FinancialFFT.quadrature_grid(LewisMethod(600.0, 20000).grid, LewisMethod(600.0, 20000), BlackScholesProcess(0.2), und, zero_rate, EuropeanOption(1.0, 100.0)) == (600.0, 20000)
-    @test LewisMethod(1e-8) isa LewisMethod{<:FinancialFFT.QuadratureTolerance}
+    @test LewisMethod(1e-8) isa LewisMethod{<:FinancialFFT.Tolerance}
     @test (@inferred pricer(BlackScholesProcess(0.2), und, zero_rate, LewisMethod(1e-8), last(smiles(1.0)[1]))) isa Vector{Float64}
     @test_throws DomainError LewisMethod(-1e-8)
     # A low-variance Heston (4% volatility, T = 1/6): its exponent decays slowly along the line 1/2 + iv, so the tolerance

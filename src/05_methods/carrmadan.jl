@@ -1,6 +1,5 @@
-# The grid of the Carr-Madan methods: given (A, Npow), or computed at pricing time from a price tolerance, when the model
-# and the strikes are known (fft_parameters.jl). fft_grid returns (A, Npow).
-struct FFTGrid{num <: Number, num_1 <: Integer}
+# The grid of the Carr-Madan methods, given (A, Npow). That of a price tolerance is in fft_parameters.jl.
+struct FFTGrid{num <: Number, num_1 <: Integer} <: FixedSize
     A::num
     Npow::num_1
     function FFTGrid(A::num, Npow::num_1) where {num <: Number, num_1 <: Integer}
@@ -8,15 +7,6 @@ struct FFTGrid{num <: Number, num_1 <: Integer}
         return new{num, num_1}(A, Npow)
     end
 end
-struct FFTTolerance{num <: Real, num_1 <: Integer}
-    ε::num
-    Npow_max::num_1
-    function FFTTolerance(ε::num, Npow_max::num_1) where {num <: Real, num_1 <: Integer}
-        check_fft_tolerance(ε, Npow_max)
-        return new{num, num_1}(ε, Npow_max)
-    end
-end
-fft_grid(grid::FFTGrid, method, mcProcess, und, zero_rate, opt) = (grid.A, grid.Npow)
 
 """
     CarrMadanMethod(A, Npow, α = 0.75; mode = SerialMode())
@@ -42,17 +32,17 @@ needed. Choosing them costs about one price: for a model priced many times, comp
 - `ε`: tolerance on the prices (`ε > 0`); `Npow_max`: the largest `Npow` allowed.
 - `mode` (keyword): the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()` with CUDA.jl loaded; `FinancialMonteCarlo.with_mode(method, mode)` changes it.
 """
-struct CarrMadanMethod{G <: Union{FFTGrid, FFTTolerance}, num_2 <: Number, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractFFTMethod
+struct CarrMadanMethod{G <: Union{FFTGrid, Tolerance}, num_2 <: Number, modeType <: FinancialMonteCarlo.AbstractMode} <: AbstractFFTMethod{G}
     grid::G
     α::num_2
     mode::modeType
-    function CarrMadanMethod(grid::G, α::num_2, mode::modeType) where {G <: Union{FFTGrid, FFTTolerance}, num_2 <: Number, modeType <: FinancialMonteCarlo.AbstractMode}
+    function CarrMadanMethod(grid::G, α::num_2, mode::modeType) where {G <: Union{FFTGrid, Tolerance}, num_2 <: Number, modeType <: FinancialMonteCarlo.AbstractMode}
         check_damping(α)
         return new{G, num_2, modeType}(grid, α, mode)
     end
 end
 CarrMadanMethod(A::Number, Npow::Integer, α::Number = 0.75; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanMethod(FFTGrid(A, Npow), α, mode)
-CarrMadanMethod(ε::Real; α::Number = 0.75, Npow_max::Integer = 23, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanMethod(FFTTolerance(ε, Npow_max), α, mode)
+CarrMadanMethod(ε::Real; α::Number = 0.75, Npow_max::Integer = 23, mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = CarrMadanMethod(Tolerance(ε, Npow_max, nothing, check_npow_max), α, mode)
 export CarrMadanMethod;
 
 # E[S^(1 + α)] must be finite: 1 + α stays at most halfway between 1 and the exponential moment bound of the upper tail.
@@ -97,20 +87,19 @@ function fft_nodes(A, N, mode)
     return adapt_array([k * dx for k = 0:N], mode)
 end
 ChainRulesCore.@non_differentiable fft_nodes(::Any, ::Any, ::Any)
-ChainRulesCore.@non_differentiable fft_grid(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable carr_madan_damping(::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable carr_madan_weights(::Any, ::Any, ::Any, ::Any)
 # The floating-point type of the grid of the Carr-Madan methods for a payoff of maturity T.
 fft_float_type(und, zero_rate, T) = float_type(und.S0, FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T), T)
 ChainRulesCore.@non_differentiable fft_float_type(::Any, ::Any, ::Any)
 
-function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanMethod, opt_::FourierPayoff)
+function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::CarrMadanMethod{<:FFTGrid}, opt_::FourierPayoff)
     mode = FinancialMonteCarlo.execution_mode(method)
     # the strikes of a smile go to the device of the mode, wherever they are
     opt = FinancialMonteCarlo.to_mode(opt_, mode)
-    A_grid, Npow = fft_grid(method.grid, method, mcProcess, und, zero_rate, opt)
+    Npow = method.grid.Npow
     FT = fft_float_type(und, zero_rate, opt.T)
-    A = to_float_type(FT, A_grid)
+    A = to_float_type(FT, method.grid.A)
     v = fft_nodes(A, 2^Npow, mode)
     alfa = carr_madan_damping(mcProcess, opt.T, to_float_type(FT, method.α))
     return carr_madan_price(mcProcess, und, zero_rate, opt, carr_madan_exponent(v, alfa, mcProcess, opt.T), v, alfa, A, 2 * 2^Npow)
