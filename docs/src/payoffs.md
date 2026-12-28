@@ -33,7 +33,8 @@ method = CosMethod(2^12)
 ## Single options
 
 ```@example payoffs
-pricer(model, und, zero_rate, method, EuropeanOption(1.0, 105.0)), pricer(model, und, zero_rate, method, BinaryEuropeanOption(1.0, 105.0, false))
+call, binary_put = EuropeanOption(1.0, 105.0), BinaryEuropeanOption(1.0, 105.0, false)
+pricer(model, und, zero_rate, method, call), pricer(model, und, zero_rate, method, binary_put)
 ```
 
 ## Smiles
@@ -56,14 +57,20 @@ pricer(model, und, zero_rate, method, smile)
 The smiles of several maturities make a surface, priced smile by smile:
 
 ```@example payoffs
-surface = EuropeanOptionSurface([0.5, 1.0], [[95.0, 105.0], [90.0, 100.0, 110.0]], [[false, true], [false, true, true]])
+strikes = [[95.0, 105.0], [90.0, 100.0, 110.0]]
+flags = [[false, true], [false, true, true]]
+surface = EuropeanOptionSurface([0.5, 1.0], strikes, flags)
 pricer(model, und, zero_rate, method, surface)
 ```
 
 Any other set of options is priced by broadcasting, and `pricer` does not take an array of options.
 
 ```@example payoffs
-options = [EuropeanOption(0.5, 100.0), BinaryEuropeanOption(1.0, 105.0), EuropeanOption(2.0, 110.0, false)]
+options = [
+    EuropeanOption(0.5, 100.0),
+    BinaryEuropeanOption(1.0, 105.0),
+    EuropeanOption(2.0, 110.0, false),
+]
 pricer.(model, und, zero_rate, method, options)
 ```
 
