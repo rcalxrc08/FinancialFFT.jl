@@ -105,6 +105,8 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Enzyme (#62, `ext/FinancialFFTEnzymeCoreExt.jl`)
 
+- With `set_runtime_activity` an array constant only at run time comes to a rule as `Duplicated` with itself as its shadow: `constant_lane` tests for it. Until 0.11.12 the reverse rule of `brfft_mod`
+  added the adjoint to it, that is to the data of the caller (2026-12-28). A new rule on an array needs the same test.
 - Supported on the CPU, every method and density, forward and reverse (suite `enzyme`, which loads Enzyme itself;
   tolerance `enzyme` in `cases.jl`), through an extension on EnzymeCore, never through Enzyme-specific core code.
 - The extension marks inactive the functions of `CONSTANTS` but `NOT_ENZYME` (#166): the hooks (`ignore_derivatives_mod`

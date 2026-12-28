@@ -63,6 +63,20 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = Float32[0.3, 0.2, 2.0, -0.5, 0.04]
         @test only(Enzyme.gradient(mode, Const(price32), x0)) ≈ ForwardDiff.gradient(price32, x0) rtol = 1e-3
     end
+    # With set_runtime_activity an array constant only at run time comes to the rule of the transform with itself as its shadow: the rule must not
+    # write there (the data of the caller), nor take it for a tangent.
+    @testset "the transform of an array constant at run time, $mode_name, constant = $constant" for (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse), constant in (true, false)
+        pick(constant, data, buffer) = constant ? data : buffer
+        function energy(p, data, constant)
+            spectrum = pick(constant, data, fill(complex(p[1]), length(data)))::Vector{Complex{eltype(p)}}
+            return p[1] * sum(abs2, FinancialFFT.brfft_mod(spectrum, 2 * length(data) - 2)) + p[2]
+        end
+        p, data = [0.3, 0.1], [1.0 + 0.0im, 0.5 + 0.1im, 0.25 + 0.0im]
+        kept = copy(data)
+        reference = ForwardDiff.gradient(q -> energy(q, data .+ zero(eltype(q)), constant), p)
+        @test collect(Enzyme.gradient(Enzyme.set_runtime_activity(mode), energy, p, Const(data), Const(constant))[1]) ≈ reference rtol = 1e-12
+        @test data == kept
+    end
     # Scores of the densities, at a point and at an array of points, against ForwardDiff.
     y = collect(range(-0.5, 0.5, length = 11))
     @testset "$(nameof(typeof(method))) $task $mode_name" for method in (FFTDensityInverter(), CosDensityMethod()), task in ("f(y)", "density_values"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
