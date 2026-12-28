@@ -24,7 +24,7 @@ control variate on any of them; the pricing plans.
 - Four-argument `pricer` only; `mode` is a keyword of every public constructor and a positional field, so `with_mode`
   rebuilds the method.
 - One `pricer` per method for options and smiles; no vectors of strikes or arrays of options.
-- Grid parameters are constants for every back-end (`@ignore_derivatives` + `ignore_derivatives_mod`), except the range
+- Grid parameters are constants for every back-end (`@non_differentiable` + `ignore_derivatives_mod`), except the range
   of `CosMethod`, which keeps its derivatives at constant Chernoff optima (#64, D-016): its frequencies and
   coefficients are not constants either.
 - A `pricer` and its plan share their kernels (`lewis_price`, `carr_madan_price`, `carr_madan_lewis_price`): the prices of

@@ -29,3 +29,9 @@ function grid_interpolate(v, x0, h, k::AbstractArray)
     i, i_m1, i_1, i_2, i_3, i_4 = lagrange_stencils(s, length(v))
     return lagrange_quintic.(s .- i, v[i_m1], v[i], v[i_1], v[i_2], v[i_3], v[i_4])
 end
+
+# One zero on the device, of the float type of a number: the extension of CUDA has the only method, for its grid_interpolate
+# of a number. Declared here for the mark and for the list of src/01_hooks/constants.jl, which cannot name a function of an
+# extension.
+function zero_on_device end
+ChainRulesCore.@non_differentiable zero_on_device(::Any)

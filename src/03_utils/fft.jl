@@ -33,14 +33,16 @@ real_transform(::Type{FT}, n, ::FinancialMonteCarlo.SerialMode) where {FT <: Uni
 mul_mod!(y, plan, x) = copyto!(y, plan * x)
 mul_mod!(y, plan::FFTW.FFTWPlan, x) = FFTW.mul!(y, plan, x)
 
+# The weights of brfft_adjoint (below) on the len entries of an rfft of length n: constants for differentiation.
+brfft_adjoint_weights(n, len) = iseven(n) ? PatternVector(len, PaddedFillPattern(Int8(1), Int8(2), Int8(1))) : PatternVector(len, InitialValuePattern(Int8(1), Int8(2)))
+ChainRulesCore.@non_differentiable brfft_adjoint_weights(::Any, ::Any)
 # The adjoint of brfft_mod(·, n), for the derivatives ∂L/∂Re x + i ∂L/∂Im x of a real cotangent ȳ: the entries
 # 1, …, n/2 - 1 of x stand for two entries of h, hence the weight 2; x_0 and x_{n/2} get the real values of rfft there,
 # since their imaginary parts are ignored (an odd n has no x_{n/2}: the last weight is 2). The weights are a PatternVector,
 # broadcast with the transform on the device too. A plan of rfft can be passed, to be reused.
 function brfft_adjoint(ȳ, n, plan = plan_rfft(ȳ))
     r = plan * ȳ
-    weights = ChainRulesCore.@ignore_derivatives iseven(n) ? PatternVector(length(r), PaddedFillPattern(Int8(1), Int8(2), Int8(1))) : PatternVector(length(r), InitialValuePattern(Int8(1), Int8(2)))
-    return weights .* r
+    return brfft_adjoint_weights(n, length(r)) .* r
 end
 # Zygote (the rule of AbstractFFTs builds its weights on the CPU, which fails on the device).
 function ChainRulesCore.rrule(::typeof(brfft_mod), x::AbstractVector, transform::TransformLength)

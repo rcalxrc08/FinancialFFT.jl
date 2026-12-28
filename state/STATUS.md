@@ -15,6 +15,8 @@ Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, 
 #185 (D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
 the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
 
+#189 (2026-12-27, D-034, not released): the last `@ignore_derivatives` blocks are functions of `CONSTANTS`; same results, same times. Open: a run of the GPU suite, for `zero_on_device` of the CUDA extension.
+
 Float32 (D-033): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
 `LewisMethod` in Float32 with a very small `κ`, and #177.
 
@@ -136,7 +138,7 @@ measured on the runners with `.github/workflows/Lanes.yml` (label `lanes` on a P
 
 ## Enhancements and technical debt
 
-- #98 closed (af1a35a, D-013): Zygote 2-5% faster; Carr-Madan blocks kept (under 0.1%).
+- #98 closed (af1a35a, D-013): Zygote 2-5% faster; the blocks kept then are gone since #189.
 - Enzyme against ForwardDiff (86e5300, D-014): forward wins on smiles and in FinancialCalibrator; reverse improved, still slower below ~5 parameters (next: the Heston exponent broadcast, the Clenshaw tape).
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
 - #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
