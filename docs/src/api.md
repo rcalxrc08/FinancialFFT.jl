@@ -35,7 +35,7 @@ FinancialFFT.CosDensity
 ## Pricing
 
 ```@docs
-pricer(::FinancialMonteCarlo.BaseProcess, ::FinancialMonteCarlo.AbstractUnderlying, ::FinancialMonteCarlo.AbstractZeroRateCurve, ::LewisMethod, ::FinancialFFT.FourierPayoff)
+pricer(::FinancialMonteCarlo.BaseProcess, ::FinancialMonteCarlo.AbstractUnderlying, ::FinancialMonteCarlo.AbstractZeroRateCurve, ::LewisMethod{<:FinancialFFT.QuadratureGrid}, ::FinancialFFT.FourierPayoff)
 ```
 
 [Pricing plans](methods.md#Many-prices-of-one-model) (`init`, `solve`, `with_model`, `with_market`) are functions of
