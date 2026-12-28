@@ -162,7 +162,7 @@ function difference_size(method::CarrMadanMethod{<:Tolerance}, difference, und, 
     # the characteristic function of log(S_T / F) at z
     φ(z, model, corr) = exp_or_zero(characteristic_exponent_i(z, model, T) - z * corr)
     corr_reference = to_float_type(FT, characteristic_exponent_i(1, difference.reference, T))
-    modulus(v) = (z = complex(1 + α_d, v); v_value_mod(abs(φ(z, difference.model, corr) - φ(z, difference.reference, corr_reference))) / sqrt(den(α_d^2 + v^2) * abs2(z)))
+    modulus(v) = (z = complex(1 + α_d, v); abs(v_value_mod(φ(z, difference.model, corr) - φ(z, difference.reference, corr_reference))) / sqrt(den(α_d^2 + v^2) * abs2(z)))
     # the price is F0 exp(-α k) times the damped call, k = log(K / F), divided by K for a binary
     scale = F0 * exp(-α_d * (log(K_min / S0) - rT + dT)) / (opt isa BinaryPayoff ? K_min : one(FT))
     setup = (; T, rT, F0, K_min, K_max, ε)
