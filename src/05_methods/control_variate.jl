@@ -94,9 +94,9 @@ ChainRulesCore.@non_differentiable difference_method(::Any, ::Any, ::Any, ::Any,
 carr_madan_damping(difference::ModelDifference, T, α) = min(carr_madan_damping(difference.model, T, α), carr_madan_damping(difference.reference, T, α))
 
 # Whether exponential_moment_bound was declared: its default is Inf, so an infinite bound counts only for the models known to have
-# every moment. A new model with every moment finite adds a method.
-moment_bound_declared(model, T) = isfinite(exponential_moment_bound(model, 1, T)) || isfinite(exponential_moment_bound(model, -1, T))
-moment_bound_declared(::Union{BlackScholesProcess, MertonProcess, FinancialMonteCarlo.HestonProcess}, _) = true
+# every moment. A new model with every moment finite joins the list.
+const EveryMomentFinite = Union{BlackScholesProcess, MertonProcess, FinancialMonteCarlo.LogNormalMixture, FinancialMonteCarlo.HestonProcess}
+moment_bound_declared(model, T) = model isa EveryMomentFinite || isfinite(exponential_moment_bound(model, 1, T)) || isfinite(exponential_moment_bound(model, -1, T))
 # The largest p and q with E[S_T^p] and E[S_T^-q] finite: 1 and 0 for every model.
 moment_strip(model, T) = moment_bound_declared(model, T) ? (exponential_moment_bound(model, 1, T), exponential_moment_bound(model, -1, T)) : (true, false)
 

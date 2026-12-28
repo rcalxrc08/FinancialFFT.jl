@@ -29,5 +29,10 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
   `maturity_exponent` runs the operations of `heston_exponent`, bit for bit (60000 random points, both float types), with a ChainRules rule from
   closed-form partials (`heston_partials`). The errors against BigFloat are those of the formula without the cut.
 - Complex `sqrt` goes through `sqrt_mod` (Mooncake cannot differentiate Base's, `autodiff.md`).
-- Open: #82 (LogNormalMixture exponent, ShiftedProcess by a strike shift), #90 (Heston from an arbitrary starting
+- `LogNormalMixture` (#82): `log(Σ wⱼ exp(ηⱼ² T (u² - u) / 2))`, three-argument only. The component that decays slowest is taken out of the
+  sum: the smallest variance on a contour (`Re(u² - u) < 0`), the largest at a real argument outside `[0, 1]`; the other terms go through
+  `exp_or_zero`. The vectorised one writes a term per component, then their sum: on 2001 nodes and three components the value takes 293 against
+  347 μs in one fused broadcast, Zygote 1.2 against 3.1 ms, ForwardDiff the same, Mooncake 1.07 against 0.73 ms.
+  Its moments are all finite (`moment_bound_declared`).
+- Open: `ShiftedProcess` by a strike shift (an issue of its own, #82 has the first notes), #90 (Heston from an arbitrary starting
   variance). `charexp_and_ders.jl` (untracked, git-excluded) is WIP for derivatives.

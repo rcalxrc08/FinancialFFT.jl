@@ -85,9 +85,8 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
     @testset "kept range of CosMethod, $model_name, $FT" for (model_name, model) in models, FT in (Float64, Float32)
         market, rate, method = Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), CosMethod(FT == Float32 ? 1.0f-2 : 1e-6)
         # every parameter moved by x, up and down in turn
-        build = Base.typename(typeof(model)).wrapper
-        parameters = [getfield(model, name) for name in fieldnames(typeof(model))]
-        moved(x) = build(FT.(parameters .* (1 .+ x .* (-1) .^ eachindex(parameters)))...)
+        parameters = FinancialMonteCarlo.parameter_vector(FinancialMonteCarlo.get_parameters(model))
+        moved(x) = FinancialMonteCarlo.with_parameters(model, FT.(parameters .* (1 .+ x .* (-1) .^ eachindex(parameters))))
         plan = init(method, moved(0), market, rate)
         for T in FT.((0.02, 0.5, 3.0))
             smile = FinancialMonteCarlo.EuropeanOptionSmile(T, FT.(Ks), iscall)
