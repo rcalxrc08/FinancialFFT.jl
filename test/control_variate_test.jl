@@ -72,6 +72,13 @@ FinancialFFT.characteristic_exponent_vi(imv, process::UndeclaredProcess, T) = Fi
             end
         end
     end
+    # the choice of the size reads the values of the model only
+    @testset "hyper-dual numbers in the model, $(nameof(typeof(method)))" for method in (LewisMethod(1e-6), CarrMadanMethod(1e-6))
+        price(σ) = pricer(MertonProcess(σ, 0.3, -0.07, 0.2), und, zero_rate, ControlVariate(method), EuropeanOption(1.0, 110.0))
+        hyper = price(Hyper(0.3, 1.0, 1.0, 0.0))
+        @test hyper.epsilon1 ≈ ForwardDiff.derivative(price, 0.3) rtol = 1e-8
+        @test hyper.epsilon12 ≈ ForwardDiff.derivative(σ -> ForwardDiff.derivative(price, σ), 0.3) rtol = 1e-8
+    end
     @testset "float types and mode" begin
         merton = MertonProcess(0.2f0, 5.0f0, 0.03f0, 0.02f0)
         for method in (LewisMethod(1.0f-2), CarrMadanMethod(1.0f-1), LewisMethod(30.0f0, 61))

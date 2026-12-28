@@ -8,6 +8,7 @@
 - `CosDensityMethod` and `FFTDensityInverter` hold their parameters in a `grid` field as the other methods: `method.N` and `method.M` are now `method.grid.N` and `method.grid.M`. The constructors do not change.
 - HyperDualNumbers 5 is supported, next to 4.2.
 - The reverse rules of the Clenshaw sums, that Zygote and Mooncake use for a smile, check the bounds once and not at every term: 10-15% less time for the rule of a complex sum in Float32, the same in Float64. Same derivatives.
+- `ControlVariate(CarrMadanMethod(ε))` works with hyper-dual numbers in the model. It was a `MethodError`.
 
 ## 0.11.11 (2026-12-28)
 
