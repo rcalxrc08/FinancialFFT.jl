@@ -14,8 +14,8 @@
 </nav>
 <pre class="fc-hero-code"><code><span class="k">model</span> = HestonProcess(0.4, 0.2, 0.0, 1.5, -0.7, 0.04)
 <span class="k">method</span> = CosMethod(1e-6)  <span class="c"># an error below 1e-6</span>
-<span class="k">price</span> = pricer(model, und, zero_rate, method, option)
-<span class="k">smile</span> = pricer(model, und, zero_rate, method, strikes)</code></pre>
+<span class="k">price</span> = pricer(model, und, rate, method, option)
+<span class="k">smile</span> = pricer(model, und, rate, method, strikes)</code></pre>
 </div>
 <figure class="fc-hero-figure">
 <img src="assets/figures/hero-densities-dark.svg" alt="Densities of the log-return of six models, from their characteristic functions">
