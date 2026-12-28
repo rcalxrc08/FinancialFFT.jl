@@ -44,7 +44,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   `v_value_mod` of their own any more (#145). The ForwardDiff `brfft_mod` uses only
   broadcasts and one batched `brfft` with the components along a new last dimension (nested duals of a Hessian recurse
   into it, one dimension per level).
-- TaylorSeries covers `Taylor1` and `TaylorN`, for which there is no `cis` (JuliaDiff/TaylorSeries.jl#445): the kernels
+- TaylorSeries covers `Taylor1` and `TaylorN`, for which there is no `cis` below TaylorSeries 0.23.4 (JuliaDiff/TaylorSeries.jl#445): the kernels
   fold phases into a complex `exp` instead. Its element type says neither the order nor the `JetSpace`, so build
   constants from a value, with `zero(x)`, not from a type; the zero of a common type comes from `zero_promoted(x...)`,
   which the extension builds from the values for series. Series of an explicit `JetSpace` (TaylorSeries 0.23) go
@@ -96,7 +96,7 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
   gradient but Lewis (#87, PatternVectors#19); the tests require Zygote 0.7.19 (below). The compat is 0.1.9 (also the
   constructor error out of line, without which Enzyme ≥ 0.13.219 aborted, EnzymeAD/Enzyme.jl#4053, #86).
 - Traps found while profiling FinancialCalibrator (Zygote 0.7.18): `oftype` has an uninferred pullback
-  (FluxML/Zygote.jl#1751, still open: use `promote`/`convert`). Fixed in Zygote 0.7.19 (2026-11-22): `gradient`/`pullback`
+  below 0.7.20 (FluxML/Zygote.jl#1751: use `promote`/`convert` there). Fixed in Zygote 0.7.19 (2026-11-22): `gradient`/`pullback`
   compiled for `f::Function` (#1752), every closure capture tracing `Core._typeof_captured_variable` (#1753), the
   `Vector{Any}` stacks of branch-only code (#1754; FinancialFFT's `pricer` has 7 branches on the Lewis path). Measured
   2026-11-22 (fresh processes): a ternary on a flag 18-21 μs → 2.8-2.9 μs, a select 4.5-4.6 → 3.2-3.4 μs; a constructor

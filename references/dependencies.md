@@ -6,7 +6,7 @@ _Why each dependency exists, hard or weak, and its compat floor._ (Layer 3 refer
 |:--|:--|:--|:--|
 | `FinancialMonteCarlo` | hard | processes, options, `pricer`, modes, `to_mode`, curves | 0.12.2 (the pricing plans: `init`, `solve`, `plan_structure`, …, FinancialMonteCarlo.jl#94) |
 | `Accessors` | hard | `@set`: a method with another size, whatever its fields (#167); FinancialMonteCarlo loads it already (`with_mode`) | 0.1 |
-| `FinancialClosedForms` | hard (LocalRegistry) | the closed form of the reference of `ControlVariate` (`AnalyticMethod`) | 0.1.7 (FinancialMonteCarlo 0.13) |
+| `FinancialClosedForms` | hard (LocalRegistry) | the closed form of the reference of `ControlVariate` (`AnalyticMethod`) | 0.1.9 (derivatives in the rate or the dividend alone, its #15; FinancialMonteCarlo 0.13) |
 | `FFTW` | hard | Float32/Float64 FFTs | 1 |
 | `FFTA` | hard | FFTs of other floats (#50) | 0.3 |
 | `PatternVectors` | hard (LocalRegistry) | quadrature weights | 0.1.9 (GPU `dot`, unthunked cotangents, out-of-line error) |
@@ -28,6 +28,6 @@ Upstream workarounds (cite issue and version; recheck on every upstream release,
 | comprehension grids instead of float ranges | EnzymeAD/Enzyme.jl#4016 | Enzyme 0.13 | 2026-11-21 |
 | `mooncake_gpu` `Broken` cases (Carr-Madan, `FFTDensityInverter`) | #63 (chalk-lab/Mooncake.jl#1450 fixed: Lewis, COS, `CosDensityMethod` pass) | Mooncake 0.5.72 | 2026-11-22 |
 | `sqrt_mod` overlay for Mooncake | Mooncake bitcasts Base's complex `sqrt` | Mooncake 0.5.72 | 2026-11-21 |
-| phases folded into complex `exp` for TaylorN | JuliaDiff/TaylorSeries.jl#445 (no `cis`) | TaylorSeries 0.23 | 2026-11-19 |
+| phases folded into complex `exp` for TaylorN | JuliaDiff/TaylorSeries.jl#445 (no `cis`, fixed in 0.23.4: to be dropped with a floor of 0.23.4) | TaylorSeries 0.23.6 | 2026-12-28 |
 | Enzyme not supported on the GPU | EnzymeAD/Enzyme.jl#3451, #4017, #2552, #3307, #4094; JuliaGPU/CUDA.jl#3332 | Enzyme 0.13, CUDA 6.5 | 2026-11-21 |
-| `promote`/`convert` instead of `oftype` on differentiated paths | FluxML/Zygote.jl#1751 (#1752-#1754 fixed in Zygote 0.7.19) | Zygote 0.7.19 | 2026-11-22 |
+| `promote`/`convert` instead of `oftype` on differentiated paths | FluxML/Zygote.jl#1751 (fixed in 0.7.20; #1752-#1754 in 0.7.19): not needed with a floor of 0.7.20 | Zygote 0.7.25 | 2026-12-28 |
