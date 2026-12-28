@@ -168,8 +168,18 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         for gradient in (ForwardDiff.gradient, (f, x) -> only(Zygote.gradient(f, x)), mooncake_gradient, (f, x) -> only(Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f), x)))
             @test maximum(abs, gradient(price(method), [100.0, 0.2]) - reference) < 1e-9
         end
-        # on a control variate, which leaves the tolerance to the method
-        @test solve(init(ControlVariate(method), first_model, und, zero_rate), surface) == pricer(first_model, und, zero_rate, ControlVariate(method), surface)
+    end
+
+    # A control variate on a method that does not choose its size for a difference: the method keeps its tolerance and sizes every price, at the first model
+    # and at the others, and there is nothing to widen.
+    @testset "ControlVariate of a method that sizes each price, $(name(method))" for method in (CosMethod(1e-6), CarrMadanLewisMethod(1e-4), UserMethod(1e-6))
+        controlled = ControlVariate(method)
+        plan = @inferred init(controlled, last(models[2]), und, zero_rate)
+        for (_, model) in models[[2, 6]], payoff in (vanilla(0.25), surface)
+            moved = with_model(plan, model)
+            @test @inferred(solve(moved, payoff)) == pricer(model, und, zero_rate, controlled, payoff)
+            @test !FinancialMonteCarlo.widen!(moved, payoff)
+        end
     end
 
     # A plan that grew covers the parameters next to those it grew for: a calibration that ends there does not start again for a rounding (D-032). From the

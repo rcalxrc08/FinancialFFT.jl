@@ -25,6 +25,14 @@
     f = density(model(σ), und, ZeroRate(r), CosDensityMethod(), T)
     y = collect(range(-6σ, 6σ, length = 101))
     @test maximum(abs.(f.(y) .- FinancialFFT.density_array(f, y))) < 1e-13
+    @testset "size and mode, $(nameof(constructor))" for constructor in (CosDensityMethod, FFTDensityInverter)
+        threads = FinancialMonteCarlo.MultiThreading()
+        method = constructor(12, 2^8)
+        @test (method.grid.N, method.grid.M) == (12, 2^8)
+        @test constructor(12, 2^8, threads) == constructor(12, 2^8; mode = threads) == FinancialMonteCarlo.with_mode(method, threads)
+        @test_throws DomainError constructor(2)
+        @test_throws DomainError constructor(12, 3)
+    end
     @testset "$name integrates to one" for (name, process) in model_cases()
         for f in (density(process, und, ZeroRate(r), CosDensityMethod(), T), density(process, und, ZeroRate(r), FFTDensityInverter(), T))
             y = range(f.a, f.b, length = 20001)
