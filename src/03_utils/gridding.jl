@@ -53,7 +53,7 @@ gridding_horner(acc, r, g_1, g_2, g_3, g_4, φ_1, φ_2, φ_3, φ_4) = gridding_b
     t = s .- left
     r = @. exp(2 * a * t)
     values = g[indices]
-    # the terms j, …, j - 3, after those above them. The first block starts from no zero: that of a series has no order.
+    # the terms j, …, j - 3, after those above them. The first block starts from its own first term.
     block(j, acc...) = gridding_horner.(acc..., r, view(values, :, m + 1 - j), view(values, :, m + 2 - j), view(values, :, m + 3 - j), view(values, :, m + 4 - j), gridding_factor(FT, j), gridding_factor(FT, j - 1), gridding_factor(FT, j - 2), gridding_factor(FT, j - 3))
     acc = block(m)
     for j = (m-4):-4:(4-m)
