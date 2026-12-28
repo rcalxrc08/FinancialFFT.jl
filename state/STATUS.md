@@ -5,6 +5,8 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+`LogNormalMixture` with every method (2026-12-28, PR #198, closes #82, not released); `ShiftedProcess` has an issue of its own.
+
 HyperDualNumbers 5 (2026-12-28), next to 4.2: it removes `hyper`, `eps1` and the other old names; the code has `Hyper`, `epsilon1`, `epsilon2` and `epsilon12`, which are in both.
 
 Documentation design (2026-12-28, branch `docs-design`): the shared style changed, the calibration page dropped, the truncation range and the series of a smile on Theory pages of their own; rules in
@@ -143,8 +145,8 @@ measured on the runners with `.github/workflows/Lanes.yml` (label `lanes` on a P
 - #98 closed (af1a35a, D-013): Zygote 2-5% faster; the blocks kept then are gone since #189.
 - Enzyme against ForwardDiff (86e5300, D-014): forward wins on smiles and in FinancialCalibrator; reverse improved, still slower below ~5 parameters (next: the Heston exponent broadcast, the Clenshaw tape).
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
-- #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; #82
-  LogNormalMixture exponent and ShiftedProcess.
+- #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; `ShiftedProcess`
+  by a strike shift (left out of #82).
 - #64 differentiate the COS range (released in 0.10.6, PR #115, D-016; prompted by FinancialCalibrator.jl#66, Heston with `CosMethod(128)`); #109 the density methods from a tolerance; #110 (point 1 of #38, `value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).
 - #49 closed: `docs/src/spectral.md` and suite `spectral` (2026-12-03).
