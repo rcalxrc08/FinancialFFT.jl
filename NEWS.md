@@ -1,5 +1,9 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- HyperDualNumbers 5 is supported, next to 4.2.
+
 ## 0.11.11 (2026-12-28)
 
 - Julia 1.11 or later: Julia 1.10 is no longer supported.
