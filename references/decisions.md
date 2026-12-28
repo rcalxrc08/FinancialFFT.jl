@@ -533,8 +533,9 @@ were set at the same time.
   which changes the type and the `show` of a public method, and an `AbstractIntegralMethod{<:Tolerance}` whose `pricer` is ambiguous with that of the tolerances. A method without a `difference_size` keeps its tolerance inside and sizes every price, as before.
 - **`CosPlannedTerms`** is what `CosMethod(ε)` becomes. It holds the optima of the range as found, for the price that asked for them (`TailOptimum`), or as a plan keeps them (`KeptOptimum`, D-028): a search
   from a kept optimum at every price would cost some evaluations of the exponent for the same bits.
-  `cos_range_and_terms` is `@noinline`: with those constants given it was inlined, and Enzyme's reverse mode summed the derivative in the rate in another order, up to 3 ulps away.
 - **`DensityGrid(N, M)`** is the given size of the density methods, in their field `grid` as in the others: #109 can add a `Tolerance` without a new type. `method.N` and `method.M` are `method.grid.N` and `method.grid.M`.
 - **The type of the methods that a plan keeps** comes from inference, where there was one method of `fixed_method_type` for each: a new method would have to add its own.
+- **Same numbers:** prices, sizes and gradients are those of before bit for bit, but the derivative in the rate of `CosMethod(ε)` with Enzyme in reverse mode, up to 3 ulps away: the compiler inlines the range
+  elsewhere, and the adjoint sums its parts in another order. `@noinline` on `cos_range_and_terms` moved the ulps to other cases.
 - **Rejected:** a `Tolerance` with a type parameter for each family, which would be three types again; `size_max` checked in `Tolerance` alone, since its unit is that of the method.
 - **Status:** active
