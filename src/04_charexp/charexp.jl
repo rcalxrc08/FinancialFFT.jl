@@ -124,6 +124,27 @@ end
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
 characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
 
+# The driftless log price of LogNormalMixture is the mixture of driftless normal laws with
+# volatilities eta and weights weight.  Shift the component exponents by their maximum so that
+# large arguments and maturities remain finite.
+@inline function mixture_exponent(z, weight, eta, T)
+    a = map((w_j, eta_j) -> log(w_j) + eta_j^2 * T * (z^2 - z) / 2, weight, eta)
+    m = maximum(real, a)
+    return m + log(sum(a_j -> exp(a_j - m), a))
+end
+function mixture_tuples(mcProcess::FinancialMonteCarlo.LogNormalMixture)
+    return (mcProcess.λ..., 1 - sum(mcProcess.λ)), mcProcess.η
+end
+function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LogNormalMixture, T)
+    val = mixture_exponent(imv, mixture_tuples(mcProcess)..., T)
+    isone(imv) && return zero(val)
+    return val
+end
+function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LogNormalMixture, T)
+    weight, eta = mixture_tuples(mcProcess)
+    return mixture_exponent.(imv, Ref(weight), Ref(eta), T)
+end
+
 # Formulation of Albrecher et al. ("The little Heston trap"), where the principal branches of sqrt and log are continuous.
 # It is even in γ, and exp(-γ * T) does not overflow.
 # The constants of the Heston exponent: κ + λ, ρσ, σ², κθ / σ², v0.

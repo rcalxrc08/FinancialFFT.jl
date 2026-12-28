@@ -114,6 +114,10 @@ Heston is not a Lévy process: its exponent is not linear in ``T``, it has no cl
 strip shrinks as ``T`` grows (Andersen and Piterbarg, see [References](references.md#Models)). It is the formulation of
 Albrecher et al., defined directly at each maturity.
 
+`LogNormalMixture` is also not Lévy. Its driftless log price is a mixture of normal laws, so its characteristic exponent
+is the log-sum-exp of the component exponents at the given maturity. `ShiftedProcess` shifts an inner model's spot and
+strikes by the deterministic forward component; Fourier prices are obtained after shifting each strike.
+
 ## Curves
 
 `ZeroRate(r)` builds a flat curve. Non-constant zero rates and dividends are supported: an implied curve

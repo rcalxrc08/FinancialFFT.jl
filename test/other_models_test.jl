@@ -27,6 +27,34 @@
     end
 end
 
+# The mixture exponent is maturity-dependent and is checked directly, independently of
+# numerical Fourier methods. The shifted process is checked at positive and negative strikes.
+@testset "LogNormalMixture characteristic exponent" begin
+    model = LogNormalMixture((0.2, 0.3), (0.4,))
+    @test iszero(FinancialFFT.characteristic_exponent_i(1.0, model, 1.0))
+    zs = collect(0.5 .+ range(0.0, 50.0, length = 11) .* im)
+    @test FinancialFFT.characteristic_exponent_vi(zs, model, 1.3) ≈
+        [FinancialFFT.characteristic_exponent_i(z, model, 1.3) for z in zs]
+end
+
+@testset "ShiftedProcess strike shift" begin
+    S0, r, d, T, alpha = 100.0, 0.02, 0.01, 1.0, 0.2
+    und = Underlying(S0, d)
+    zr = ZeroRate(r)
+    shifted = ShiftedProcess(BlackScholesProcess(0.2), alpha)
+    F = S0 * exp(r - d)
+    rebased = Underlying((1 - alpha) * S0, d)
+    for K in (20.0, 60.0, 100.0, 160.0)
+        κ = K - alpha * F
+        if κ > 0
+            reference = blsprice(rebased.S0, κ, r, T, 0.2, d)
+        else
+            reference = exp(-r * T) * ((1 - alpha) * F - κ)
+        end
+        @test abs(pricer(shifted, und, zr, LewisMethod(600.0, 20000), EuropeanOption(T, K)) - reference) < 1e-10
+    end
+end
+
 # Heston is not a Lévy process: its exponent is nonlinear in T. The reference is a direct integration of the Riccati equations.
 @testset "Heston characteristic exponent" begin
     function riccati_exponent(z, σ, σ₀, λ, κ, ρ, θ, T; n = 5000)

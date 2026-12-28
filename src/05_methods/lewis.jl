@@ -234,6 +234,64 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     v, weights = lewis_nodes(A, N, cld(N, 2), mode)
     return lewis_price(mcProcess, und, zero_rate, abstractPayoff, lewis_exponent(v, mcProcess, abstractPayoff.T), v, weights, A / (N - 1), mode)
 end
+
+# Rebase a ShiftedProcess and shift every strike by the deterministic forward component.  This
+# is valid for every inner model and every Fourier method: S_T = X_T + alpha * F_T.
+function shifted_pricing_inputs(model::FinancialMonteCarlo.ShiftedProcess, und, zero_rate, T)
+    S0 = und.S0
+    rT = FinancialMonteCarlo.integral(zero_rate.r, T)
+    dT = FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
+    alpha = model.α
+    F = S0 * exp(rT - dT)
+    rebased = FinancialMonteCarlo.Underlying((1 - alpha) * S0, FinancialMonteCarlo.dividend(und))
+    return F, rebased
+end
+
+function pricer(model::FinancialMonteCarlo.ShiftedProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve,
+        method::AbstractFFTMethod, opt::EuropeanOption)
+    T = opt.T
+    F, rebased = shifted_pricing_inputs(model, und, zero_rate, T)
+    shifted_K = opt.K - model.α * F
+    shifted_K <= 0 && return exp(-FinancialMonteCarlo.integral(zero_rate.r, T)) *
+        ifelse(opt.isCall, (1 - model.α) * F - shifted_K, zero(shifted_K))
+    return pricer(model.model, rebased, zero_rate, method, EuropeanOption(T, shifted_K, opt.isCall))
+end
+
+function pricer(model::FinancialMonteCarlo.ShiftedProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve,
+        method::AbstractFFTMethod, opt::EuropeanOptionSmile)
+    T = opt.T
+    F, rebased = shifted_pricing_inputs(model, und, zero_rate, T)
+    shifted_K = @. opt.K - model.α * F
+    floor_K = @. max(shifted_K, eps(eltype(shifted_K)))
+    inner = pricer(model.model, rebased, zero_rate, method,
+        EuropeanOptionSmile(T, floor_K, opt.isCall))
+    df = exp(-FinancialMonteCarlo.integral(zero_rate.r, T))
+    direct = @. df * ifelse(opt.isCall, (1 - model.α) * F - shifted_K, zero(shifted_K))
+    return @. ifelse(shifted_K > 0, inner, direct)
+end
+
+function pricer(model::FinancialMonteCarlo.ShiftedProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve,
+        method::AbstractFFTMethod, opt::BinaryEuropeanOption)
+    T = opt.T
+    F, rebased = shifted_pricing_inputs(model, und, zero_rate, T)
+    shifted_K = opt.K - model.α * F
+    shifted_K <= 0 && return exp(-FinancialMonteCarlo.integral(zero_rate.r, T)) *
+        ifelse(opt.isCall, one(shifted_K), zero(shifted_K))
+    return pricer(model.model, rebased, zero_rate, method, BinaryEuropeanOption(T, shifted_K, opt.isCall))
+end
+
+function pricer(model::FinancialMonteCarlo.ShiftedProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve,
+        method::AbstractFFTMethod, opt::BinaryEuropeanOptionSmile)
+    T = opt.T
+    F, rebased = shifted_pricing_inputs(model, und, zero_rate, T)
+    shifted_K = @. opt.K - model.α * F
+    floor_K = @. max(shifted_K, eps(eltype(shifted_K)))
+    inner = pricer(model.model, rebased, zero_rate, method,
+        BinaryEuropeanOptionSmile(T, floor_K, opt.isCall))
+    df = exp(-FinancialMonteCarlo.integral(zero_rate.r, T))
+    direct = @. df * ifelse(opt.isCall, one(shifted_K), zero(shifted_K))
+    return @. ifelse(shifted_K > 0, inner, direct)
+end
 # The floating-point type of the nodes for a payoff of maturity T.
 lewis_float_type(mcProcess, und, zero_rate, T) = float_type(und.S0, FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T), FinancialFFT.characteristic_exponent_i(1, mcProcess, T))
 ChainRulesCore.@non_differentiable lewis_float_type(::Any, ::Any, ::Any, ::Any)
