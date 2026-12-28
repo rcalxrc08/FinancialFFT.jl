@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 02</span> Options, binaries and whole smiles</p>
+<p class="fc-kicker"><span>Guide</span> Options, binaries and whole smiles</p>
 ```
 
 # Payoffs
@@ -9,13 +9,6 @@ Payoffs are defined in FinancialMonteCarlo.jl. Every method prices the following
 barrier option, raises a `MethodError`.
 
 ```@raw html
-<div class="fc-meta"><span>European</span><span>binary</span><span>smiles</span><span>surfaces</span></div>
-<nav class="fc-toc">
-<a href="#Single-options"><b>01</b>Single options</a>
-<a href="#Smiles"><b>02</b>Smiles</a>
-<a href="#Different-maturities"><b>03</b>Different maturities</a>
-<a href="#Puts"><b>04</b>Puts</a>
-</nav>
 </div>
 ```
 
@@ -40,7 +33,8 @@ method = CosMethod(2^12)
 ## Single options
 
 ```@example payoffs
-pricer(model, und, zero_rate, method, EuropeanOption(1.0, 105.0)), pricer(model, und, zero_rate, method, BinaryEuropeanOption(1.0, 105.0, false))
+call, binary_put = EuropeanOption(1.0, 105.0), BinaryEuropeanOption(1.0, 105.0, false)
+pricer(model, und, zero_rate, method, call), pricer(model, und, zero_rate, method, binary_put)
 ```
 
 ## Smiles
@@ -63,14 +57,20 @@ pricer(model, und, zero_rate, method, smile)
 The smiles of several maturities make a surface, priced smile by smile:
 
 ```@example payoffs
-surface = EuropeanOptionSurface([0.5, 1.0], [[95.0, 105.0], [90.0, 100.0, 110.0]], [[false, true], [false, true, true]])
+strikes = [[95.0, 105.0], [90.0, 100.0, 110.0]]
+flags = [[false, true], [false, true, true]]
+surface = EuropeanOptionSurface([0.5, 1.0], strikes, flags)
 pricer(model, und, zero_rate, method, surface)
 ```
 
 Any other set of options is priced by broadcasting, and `pricer` does not take an array of options.
 
 ```@example payoffs
-options = [EuropeanOption(0.5, 100.0), BinaryEuropeanOption(1.0, 105.0), EuropeanOption(2.0, 110.0, false)]
+options = [
+    EuropeanOption(0.5, 100.0),
+    BinaryEuropeanOption(1.0, 105.0),
+    EuropeanOption(2.0, 110.0, false),
+]
 pricer.(model, und, zero_rate, method, options)
 ```
 

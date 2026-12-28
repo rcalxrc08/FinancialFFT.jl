@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 01</span> Six ways to invert a characteristic function</p>
+<p class="fc-kicker"><span>Guide</span> Six ways to invert a characteristic function</p>
 ```
 
 # Methods
@@ -9,15 +9,6 @@ Every method is a configurator struct passed to `pricer`, in the place of the `M
 FinancialMonteCarlo.jl. All of them price every payoff and model of the package.
 
 ```@raw html
-<div class="fc-meta"><span>Lewis</span><span>COS</span><span>Carr–Madan</span><span>densities</span><span class="is-live">computed at build time</span></div>
-<nav class="fc-toc">
-<a href="#Choosing-a-method"><b>01</b>Choosing a method</a>
-<a href="#Truncation-range"><b>02</b>Truncation range</a>
-<a href="#Parameters-from-a-tolerance"><b>03</b>Parameters from a tolerance</a>
-<a href="#Many-prices-of-one-model"><b>04</b>Many prices of one model</a>
-<a href="#Floating-point-types"><b>05</b>Floating-point types</a>
-<a href="#Densities"><b>06</b>Densities</a>
-</nav>
 </div>
 ```
 
@@ -43,8 +34,10 @@ zero_rate = ZeroRate(r)
 option = EuropeanOption(T, K)
 exact = blsprice(S0, K, r, T, σ, d)
 
-methods = [LewisMethod(600.0, 20000), CosMethod(2^12), CarrMadanLewisMethod(600.0, 16), CarrMadanMethod(400.0, 18), CosDensityMethod(), FFTDensityInverter()]
-[nameof(typeof(method)) => abs(pricer(model, und, zero_rate, method, option) - exact) for method in methods]
+methods = [LewisMethod(600.0, 20000), CosMethod(2^12), CarrMadanLewisMethod(600.0, 16),
+           CarrMadanMethod(400.0, 18), CosDensityMethod(), FFTDensityInverter()]
+error_of(method) = abs(pricer(model, und, zero_rate, method, option) - exact)
+[nameof(typeof(method)) => error_of(method) for method in methods]
 ```
 
 The error depends on how many times a method evaluates the characteristic exponent, which is most of its cost. COS
@@ -58,130 +51,38 @@ so their last bit moves with `N`, the CPU and the Julia version:
 
 ## Choosing a method
 
-- `LewisMethod` and `CosMethod` are the most accurate. Every method is differentiable with every back-end, Zygote included, see [Automatic differentiation](@ref).
-- `CosMethod` has no range parameter: its range comes from the tails of the model (see [Truncation range](#Truncation-range)). Each strike of a smile has the range it would have alone, of the same width for all of them, and they still share the characteristic function and the coefficients of the series ([One range per strike](@ref)): a smile needs no more terms than one of its options, and gives the same prices. It expands the put and recovers the call by parity, so calls stay accurate on models with a heavy right tail. On the CPU each strike sums the series with a Clenshaw recurrence ([Summing the series of a smile](@ref)), at the cost of one `sincos` instead of one `cos` per term: in Black Scholes with `N = 2^12`, a smile of 100 strikes costs about 3.5 times a single option, rather than about 18. On the GPU the series stays one broadcast over terms and strikes.
-- `LewisMethod` evaluates the characteristic function on the nodes in `[0, A]` only, since the integrand is even. It prices the strikes of a smile from one set of these evaluations: on the CPU each strike sums the quadrature with a Clenshaw recurrence (in Reinsch's form, which stays accurate at the money), at the cost of one `sincos` per strike instead of an `exp` and a `cos` per node, about 6 times faster for smiles of 100-500 strikes with `N = 20000`.
-- `CarrMadanLewisMethod` and `CarrMadanMethod` run one FFT for all strikes, so their cost does not grow with the number of strikes; prices between the nodes of the strike grid come from Lagrange polynomials on six nodes, of order `h⁶` in the step `h = π / A` of the grid, which is what limits their accuracy. The interpolant is continuous but its derivatives in the strike jump at the nodes, by about 1e-8 for `CarrMadanLewisMethod(600, 16)`.
-- `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the exponential moments of the model (see [Moments and the wings of the smile](@ref)). Both Carr-Madan methods can choose `A` and `Npow` from a price tolerance, `LewisMethod` its `A` and `N`, and `CosMethod` its `N`, see [below](#Parameters-from-a-tolerance).
-- `CosDensityMethod` and `FFTDensityInverter` price with their [`density`](@ref), the cosine expansion and the FFT inversion: they need no range parameter, and the strikes of a smile share the density, so a smile costs one density and one Simpson's rule per strike. Their error is the one of Simpson's rule on `M` intervals (about `1e-9` with the default `M = 2^10`), and they are slower than `CosMethod`, which integrates the payoff exactly against the cosine expansion: their purpose is to price with the densities that other estimators use.
+| What you price | Method | Why |
+|:--|:--|:--|
+| An option, a smile or a surface | `CosMethod(ε)`, for example `CosMethod(1e-6)` | It converges exponentially, chooses its range and its terms for the tolerance, and a smile needs no more terms than one option |
+| A reference value | `LewisMethod(600.0, 20000)` | No truncation of the law, an error at the rounding of the prices |
+| Thousands of strikes at one maturity | `CarrMadanLewisMethod(ε)`, `CarrMadanMethod(ε)` | One FFT for all the strikes: the cost does not grow with their number |
+| The same smiles many times, where COS needs many terms | `ControlVariate(LewisMethod(ε))` in a [plan](#Many-prices-of-one-model) | Fewer evaluations of the characteristic function, see [Control variate](#Control-variate) |
+| The density, or an estimator that uses it | `CosDensityMethod()`, `FFTDensityInverter()` | They price with their [`density`](@ref), see [Densities](#Densities) |
+
+Every method is differentiable with every back-end ([Automatic differentiation](@ref)) and runs on the GPU ([GPU](@ref)).
+
+### What sets the cost and the accuracy
+
+- **COS** expands the put and recovers the call by parity, so calls stay accurate on models with a heavy right tail. Its range comes from the tails of the
+  model ([Truncation range](@ref)), one per strike and of the same width for all of them, so the strikes share the characteristic function and
+  the coefficients of the series ([One range per strike](@ref)).
+- **Lewis** evaluates the characteristic function on the nodes in `[0, A]` only, since the integrand is even, once for all the strikes of a smile.
+- **Carr–Madan** interpolates the prices between the nodes of the strike grid with Lagrange polynomials on six nodes, of order `h⁶` in the step `h = π / A`:
+  this limits the accuracy. The interpolant is continuous, but its derivatives in the strike jump at the nodes, by about 1e-8 for
+  `CarrMadanLewisMethod(600, 16)`. `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the
+  exponential moments of the model ([Moments and the wings of the smile](@ref)).
+- **The density methods** share the density between the strikes, and pay one Simpson's rule on `M` intervals per strike, with an error of about
+  `1e-9` at the default `M = 2^10`. They are slower than `CosMethod`, which integrates the payoff exactly against the cosine expansion.
+
+On the CPU `CosMethod` and `LewisMethod` sum the series of each strike with a recurrence that needs one `sincos` per strike ([Series of a smile](@ref)): with
+`N = 2^12` in Black and Scholes, 100 strikes cost about 3.5 times a single option. On the GPU the series stays one broadcast over terms and strikes.
 
 ```@example methods
 model = MertonProcess(σ, 5.0, 0.03, 0.02)
-pricer(model, und, zero_rate, FFTDensityInverter(), option) - pricer(model, und, zero_rate, LewisMethod(600.0, 20000), option)
+reference = pricer(model, und, zero_rate, LewisMethod(600.0, 20000), option)
+pricer(model, und, zero_rate, FFTDensityInverter(), option) - reference
 ```
 
-
-## Summing the series of a smile
-
-`CosMethod` and `LewisMethod` price each strike of a smile as a sum of a few hundred to a few thousand terms of the
-form ``c_k \cos(k \theta + \varphi)``. The coefficients ``c_k`` come from the characteristic function and are shared by
-every strike; only ``\theta`` and ``\varphi`` change from strike to strike. On the CPU the package does not evaluate one
-cosine per term. It sums the series with the recurrence of Clenshaw (1955), which needs one `sincos` per strike and one
-multiply-add per term.
-
-Near ``\theta = 0``, which `LewisMethod` reaches at the money, the plain recurrence loses digits to cancellation. There
-the package switches to Reinsch's form of the recurrence (Gentleman, 1969; Oliver, 1977), which keeps the error at the
-level of rounding.
-
-**Several strikes in one loop.** Each step of the recurrence needs the result of the step before, so one strike leaves
-most of the processor idle while it waits. The package runs four strikes in the same loop, and eight points for the
-real series of [`CosDensityMethod`](@ref). The recurrences are independent, so the processor overlaps them (Fog,
-*Instruction tables*). A whole calibration loss gets 18-25% faster. Four strikes per loop was the fastest choice on every
-processor measured: Intel with AVX2 and with AVX-512, and Arm.
-
-**Derivatives.** Zygote and Mooncake use derivative rules written for these sums, so they do not record the loop step
-by step.
-
-With ForwardDiff, ``\theta`` itself can carry derivatives: the range of `CosMethod` depends on the model parameters. The
-derivative of the sum with respect to ``\theta`` is a series of the same kind, with coefficients ``i k c_k``. So the
-package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``. The gradient
-of a Heston smile in three parameters gets 1.5 times faster on Julia 1.12, and 2.4 times on Julia 1.13. The gain is
-larger on 1.13 because its compiler handles recurrences on dual numbers of three or four partials badly
-([JuliaLang/julia#65855](https://github.com/JuliaLang/julia/issues/65855)).
-
-On the GPU the series stays one broadcast over terms and strikes.
-
-## Truncation range
-
-`CosMethod`, `CosDensityMethod` and `FFTDensityInverter` work on a finite interval `[a, b]` of the log-return
-``X = \log(S_T / S_0)``: the cosine expansion and the FFT grid represent the density there and take it as zero outside.
-The interval must hold all but a negligible probability, or the prices lose the mass left outside, and it should be no
-wider than that, since the number of terms (or grid points) needed for an accuracy grows with its width. The usual rule
-of the COS method, ``c_1 \pm L \sqrt{c_2 + \sqrt{c_4}}`` from the cumulants with ``L = 10`` (Fang and Oosterlee, 2008),
-is a heuristic: it does not bound the mass outside, it is symmetric even for skewed models, and `L` needs tuning for
-heavy tails. The package computes the range from the characteristic function instead, with a Chernoff bound on each
-tail, so these methods have no range parameter.
-
-### Chernoff bounds
-
-Markov's inequality applied to ``e^{s X}``, for any ``s > 0``, bounds the upper tail:
-
-```math
-P(X - m \geq t) \leq E\left[e^{s (X - m)}\right] e^{-s t} = e^{\kappa(s) - s t},
-```
-
-where ``m`` is the drift of the log-return and ``\kappa(s) = \log E[e^{s (X - m)}]`` its cumulant generating function,
-the characteristic exponent at an imaginary argument (`characteristic_exponent_i(s, process, T)`, see
-[Adding a model](@ref)). Setting the bound equal to a tolerance ``\varepsilon``, the probability beyond
-
-```math
-t(s) = \frac{\kappa(s) - \log \varepsilon}{s}
-```
-
-is at most ``\varepsilon``, whatever ``s``. The range uses the tightest of these bounds, ``b = m + \min_s t(s)``, the
-point where the Legendre transform of ``\kappa`` (the rate function of Cramér's theorem on large deviations) reaches
-``-\log \varepsilon``. The lower end is the same bound for ``-X``, with ``\kappa(-s)``: a skewed model gets a wider
-range on the side of its heavier tail.
-
-In Black and Scholes ``\kappa(s) = \sigma^2 T s^2 / 2``, so the minimum is at ``s^* = \sqrt{2 \log(1/\varepsilon) /
-(\sigma^2 T)}`` and the half-width is ``\sigma \sqrt{2 T \log(1/\varepsilon)}``, about ``8 \sigma \sqrt{T}`` for
-``\varepsilon = 10^{-14}``: the number of standard deviations follows from the tolerance instead of being chosen by
-hand.
-
-```@example methods
-model = BlackScholesProcess(σ)
-f = density(model, und, zero_rate, CosDensityMethod(), T)
-(f.b - f.a) / 2, σ * sqrt(2 * T * log(1e14))
-```
-
-Heavier tails make ``\kappa`` grow faster, which moves the minimum to a smaller ``s`` and a larger distance. In Kou,
-Variance Gamma, NIG and Heston ``E[e^{s X}]`` is finite only below a bound on ``s`` (`exponential_moment_bound`: the
-rates of the exponential jumps for Kou, the zero of the argument of the logarithm or of the square root for Variance
-Gamma and NIG, the moment explosion before the maturity for Heston), where ``\kappa`` and ``t`` become infinite. The
-minimum is then close to the bound; if it is not reached before it, the range uses an ``s`` just below the bound, which
-still gives a valid, wider, range.
-
-![Chernoff bound of the lower tail as a function of s, for six models](assets/figures/chernoff-light.svg)![Chernoff bound of the lower tail as a function of s, for six models](assets/figures/chernoff-dark.svg)
-
-The tolerance is ``\varepsilon = 10^{-14}`` on each side in Float64, scaled by the machine epsilon in other types. It is
-that small because the error of a price is the mass outside times the payoff (the COS methods expand the put, bounded by
-the strike: the call would need the right tail under the share measure, which this range does not cover), and the
-derivatives weight the tail with the scores, so that the second derivative in ``\sigma`` errs by about
-``2500 \varepsilon``. `CosMethod` differentiates its range: the optimum ``s^*`` of each tail is a constant and the end
-``t(s^*)`` follows the parameters, which is the exact derivative of the bound since ``t'(s^*) = 0``. With a constant
-range the derivatives would be those of a series whose range does not follow the parameters: once the series has not
-converged, they are not the derivatives of the price (#64). The densities keep a constant range.
-
-### Finding the minimum
-
-The derivative of ``t`` is
-
-```math
-t'(s) = \frac{g(s) - L}{s^2}, \qquad g(s) = s \kappa'(s) - \kappa(s), \qquad L = -\log \varepsilon,
-```
-
-and ``g'(s) = s \kappa''(s) > 0`` since ``\kappa`` is convex: ``g`` crosses ``L`` once, so ``t`` has a single minimum, at
-the root of ``g(s) = L``, where ``t(s^*) = \kappa'(s^*)``. One evaluation of ``\kappa`` at the complex point
-``s + i h`` gives both ``\kappa(s)`` (the real part) and ``\kappa'(s)`` (the imaginary part over ``h``), hence ``g``. The
-search starts from ``s = 1`` and from the Gaussian guess ``s \sqrt{L / g(s)}``, exact in Black and Scholes, brackets the
-root without reaching the moment bound, and solves ``g(s) = L`` with Brent's method in logarithmic coordinates, in which
-``g`` is close to a line both for Gaussian tails and near the moment bound.
-
-The minimum is flat: an error ``\delta`` in ``s`` changes ``t`` by ``O(\delta^2)``, so ``s`` to a relative
-``\sqrt{\epsilon}`` gives the ends of the range to about the machine epsilon, and since every ``s`` gives a valid bound,
-an inexact search can only widen the range, never narrow it. Both tails take 4 to 26 evaluations of the characteristic
-exponent, a few microseconds, against about 110 for a bisection. The tolerance of the
-[Carr-Madan methods](#Parameters-from-a-tolerance) uses the same search for its aliasing bound.
 
 ## Parameters from a tolerance
 
@@ -203,7 +104,7 @@ spaced nodes of `[-A, A]`, and it has two errors, each set by the characteristic
 - **Aliasing, the step `h = 2A / (N - 1)`:** by Poisson's formula the rule adds copies of the price function at
   log-strike distances that are multiples of `2π / h`. For vanilla options they are bounded in closed form, without the
   model (prices are below the forward and the discounted strike); for binaries one side needs a
-  [Chernoff bound](#Chernoff-bounds), which uses `φ` on the imaginary axis, i.e. the exponential moments `E[exp(p X_T)]`.
+  [Chernoff bound](@ref "Chernoff bounds"), which uses `φ` on the imaginary axis, i.e. the exponential moments `E[exp(p X_T)]`.
   Each side gets `ε / 4`. The weights are trapezoidal, as in the Carr-Madan methods: on an integrand that has decayed at
   `±A` the trapezoidal rule converges geometrically, and Simpson's would add copies at half the period.
 
@@ -214,12 +115,13 @@ On these Black–Scholes smiles the error is about half of `ε`, with some hundr
 model = BlackScholesProcess(σ)
 smile = EuropeanOptionSmile(T, collect(50.0:5.0:200.0), fill(true, 31))
 lewis = LewisMethod(1e-9)
-FinancialFFT.quadrature_grid(lewis.grid, lewis, model, und, zero_rate, smile), maximum(abs.(pricer(model, und, zero_rate, lewis, smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
+smile_error(method) = maximum(abs.(pricer(model, und, zero_rate, method, smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
+FinancialFFT.quadrature_grid(lewis.grid, lewis, model, und, zero_rate, smile), smile_error(lewis)
 ```
 
 ### CosMethod
 
-`CosMethod(ε)` chooses the number of terms `N` and the tail probabilities of the [truncation range](#Truncation-range), so
+`CosMethod(ε)` chooses the number of terms `N` and the tail probabilities of the [truncation range](@ref "Truncation range"), so
 that the error of the prices is below `ε`. It has two errors, both set by the characteristic function `φ`:
 
 - **Series truncation, `N`:** the term `k` of the cosine series is `|φ(u_k)|`, at the frequency `u_k = k π / (b - a)`,
@@ -236,39 +138,15 @@ that the error of the prices is below `ε`. It has two errors, both set by the c
     - below the range, a path at `a - t` is priced as one at `a + t`, which costs at most ``2 S_0 e^a \sinh t``: little, since `S_0 e^a` is
       already a low price. For a binary the lower end is as the upper one.
 
-  Markov's inequality on these costs, as for the [truncation range](#Truncation-range), gives the ends where they are `ε / 4` each, for any model.
-  That takes 15-35% fewer terms than a range outside which every path costs the strike.
+  Markov's inequality on these costs, as for the [truncation range](@ref "Truncation range"), gives the ends where they are `ε / 4` each, for any model.
+  That takes 15-35% fewer terms than a range outside which every path costs the strike. Each strike has its own range, of the same width ([One range per strike](@ref)).
 
 On the same smiles:
 
 ```@example methods
 cosm = CosMethod(1e-9)
-last(FinancialFFT.cos_range_and_terms(cosm.grid, model, und, zero_rate, smile)), maximum(abs.(pricer(model, und, zero_rate, cosm, smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
+last(FinancialFFT.cos_range_and_terms(cosm.grid, model, und, zero_rate, smile)), smile_error(cosm)
 ```
-
-#### One range per strike
-
-The payoff depends on `y = log(S_T / K)`, whose density is that of `log(S_T / S_0)` moved by `log(S_0 / K)`. The range moves
-with it: `[a_K, b_K] = [a + log(S_0 / K), b + log(S_0 / K)]`, of the same width `W = b - a` for every strike. So the strikes
-share the frequencies `u_k = k π / W`, and also the cosine coefficients of the density: with `m` the drift,
-
-```math
-g_k = \frac{2}{W}\,\mathrm{Re}\left[\varphi(u_k)\,e^{i u_k (m - a)}\right], \qquad g_0 = \frac{1}{W},
-```
-
-since the density starts at the same distance from the beginning of its range. The strike enters through the payoff alone. The
-put pays from `a_K` to the strike, a length `l = -a_K`, and its integral against the cosine `k ≥ 1` is
-
-```math
-\int_0^l \left(1 - e^{z - l}\right) \cos(u_k z)\, dz = \frac{e^{-l} - \cos(u_k l) + \sin(u_k l) / u_k}{1 + u_k^2}.
-```
-
-The first part gives a sum common to all the strikes, the other two a cosine series in `l` with common coefficients, summed
-as in [Summing the series of a smile](@ref). A strike below its range (`l ≤ 0`) has a put of zero, one above it (`l ≥ W`) a put
-that pays on the whole range, and the price is continuous between the cases.
-
-With one range for the whole smile, wide enough for every strike, the width grew by `log(K_max / K_min)`, and `N` with it: up
-to three times the terms at short maturities, where that spread is many standard deviations.
 
 #### Accuracy of the derivatives
 
@@ -316,14 +194,14 @@ FFT methods:
 - **Aliasing:** the result is periodic in the log-strike, with period `2b`, twice the half-width `b = π 2^Npow / A` of
   the strike grid: the trapezoidal rule adds copies of the damped price at `±2b`, so `2b` must reach the distance at which
   the damped price is below `ε`. (Simpson's weights, used up to 0.9.0, also added copies at `±b`, which needed one more
-  power of two for the same accuracy.) It is a closed form on one side, and on the other, where the price can have a heavy tail, a [Chernoff bound](#Chernoff-bounds) minimised
+  power of two for the same accuracy.) It is a closed form on one side, and on the other, where the price can have a heavy tail, a [Chernoff bound](@ref "Chernoff bounds") minimised
   as for the range of `CosMethod`.
 
 `2^Npow` is the smallest power of two with both, and the spare nodes go to `A`. The bounds are model-free apart from the
 characteristic function, and their error is typically a tenth to a third of `ε`:
 
 ```@example methods
-maximum(abs.(pricer(model, und, zero_rate, CarrMadanMethod(1e-8), smile) .- blsprice.(S0, smile.K, r, T, σ, d)))
+smile_error(CarrMadanMethod(1e-8))
 ```
 
 ### Control variate
@@ -337,7 +215,7 @@ rebuild the price as a function of the log-strike, `LewisMethod` and the Carr-Ma
   same for Black–Scholes, so it cancels, and the difference decays like the tails of the two laws.
 - **Why it does not help `CosMethod`:** COS expands the density and integrates the payoff exactly. Its range is already that of the
   law, and the difference of two densities lives on the same range.
-- **The nodes of a tolerance:** the truncation as for `LewisMethod(ε)`, and `L` from the [Chernoff bounds](#Chernoff-bounds) of the call and the put,
+- **The nodes of a tolerance:** the truncation as for `LewisMethod(ε)`, and `L` from the [Chernoff bounds](@ref "Chernoff bounds") of the call and the put,
   the best of a grid of exponents. They need the largest finite moments of the model, `exponential_moment_bound`. For a
   model that does not declare them `LewisMethod(ε)` keeps its own step, safe for every model.
 
@@ -348,7 +226,12 @@ heston_model = HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)
 smile = EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
 exact = pricer(heston_model, und, zero_rate, LewisMethod(600.0, 20001), smile)
 sized(method) = FinancialFFT.fixed_method(Float64, method, heston_model, und, zero_rate, smile)
-[(; ε, lewis = (sized(LewisMethod(ε)).grid.N + 1) ÷ 2, cos = sized(CosMethod(ε)).grid.N, control_variate = (sized(ControlVariate(LewisMethod(ε))).method.grid.N + 1) ÷ 2, error = maximum(abs.(pricer(heston_model, und, zero_rate, ControlVariate(LewisMethod(ε)), smile) .- exact))) for ε in (1e-2, 1e-4, 1e-6)]
+half(N) = (N + 1) ÷ 2
+map((1e-2, 1e-4, 1e-6)) do ε
+    controlled = ControlVariate(LewisMethod(ε))
+    error = maximum(abs.(pricer(heston_model, und, zero_rate, controlled, smile) .- exact))
+    (; ε, lewis = half(sized(LewisMethod(ε)).grid.N), cos = sized(CosMethod(ε)).grid.N, control_variate = half(sized(controlled).method.grid.N), error)
+end
 ```
 
 The tolerance is that of the prices. Their derivatives err more, as with the other methods: ask for a smaller `ε` when they matter.

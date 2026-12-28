@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Theory 02</span> From a price tolerance to a grid</p>
+<p class="fc-kicker"><span>Theory</span> From a price tolerance to a grid</p>
 ```
 
 # Error control
@@ -10,21 +10,6 @@ the reason why it is only an estimate. The guide is [Parameters from a tolerance
 behind it. The identities and the constants are checked numerically when the page is built.
 
 ```@raw html
-<div class="fc-meta"><span>Chernoff bounds</span><span>Poisson summation</span><span>periodic extensions</span><span>Lagrange interpolation</span><span class="is-live">computed at build time</span></div>
-<nav class="fc-toc">
-<a href="#Notation-and-error-budget"><b>01</b>Notation and budget</a>
-<a href="#Tails-of-the-log-return"><b>02</b>Tails of the log-return</a>
-<a href="#Tail-of-a-frequency-integral"><b>03</b>Tail of a frequency integral</a>
-<a href="#Trapezoidal-rule-on-the-Lewis-line"><b>04</b>Lewis</a>
-<a href="#FFT-and-interpolation-in-the-strike"><b>05</b>Carr–Madan</a>
-<a href="#Cosine-series"><b>06</b>COS</a>
-<a href="#Difference-with-a-reference-model"><b>07</b>Control variate</a>
-<a href="#Error-of-the-densities"><b>08</b>Densities</a>
-<a href="#Sizes-kept-by-a-plan"><b>09</b>Plans</a>
-<a href="#Rounding"><b>10</b>Rounding</a>
-<a href="#Proved-and-estimated"><b>11</b>Proved and estimated</a>
-<a href="#Measured-errors"><b>12</b>Measured errors</a>
-</nav>
 </div>
 ```
 
@@ -513,7 +498,7 @@ An exponential ``e^x`` with ``\operatorname{Re} x < \frac12 \log x_{\min}``, ``x
 ``-43.7`` in Float32. What is dropped is below ``\sqrt{x_{\min}}``, about ``10^{-19}`` in Float32, far under the rounding of a price, and no
 kernel reads a subnormal number, which on a CPU costs tens of normal operations.
 
-The recurrences that sum the series are covered in [Summing the series of a smile](@ref).
+The recurrences that sum the series are covered in [Series of a smile](@ref).
 
 ## Proved and estimated
 

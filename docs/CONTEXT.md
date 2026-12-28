@@ -6,25 +6,23 @@ The Documenter site (`DeployPage.yml`).
 
 | Load | Why |
 |:--|:--|
-| `make.jl` | runs `figures.jl` first, then the pages (Guides and Reference) |
-| `figures.jl` | figures in light and dark SVG, `calibration_data()`, `hero_figure`, the `chernoff` figure, the Float64 floor of the `convergence` figure (#40) |
+| `make.jl` | runs `figures.jl` first, then the pages (Guides, Theory and Reference), then the redirects of the pages that are gone |
+| `figures.jl` | figures in light and dark SVG, `hero_figure`, the `chernoff` figure, the Float64 floor of the `convergence` figure (#40) |
 | `formulas.jl` | results derived with Symbolics from `characteristic_exponent_i`, each checked against the package before it is shown: `ψ(1)` (against FinancialMonteCarlo's `compute_drift`), the variance, skewness and kurtosis coefficients (TaylorSeries), the moment strip (`exponential_moment_bound`) and the table of Lee's wing slopes and Carr-Madan damping caps (`carr_madan_damping`); `ψ` itself only as the column of the process table |
-| `references/docs_design.md` | the shared design, the calibration example, what must stay in step with the code |
+| `references/docs_design.md` | the shared design and its rules, what must stay in step with the code |
 | `references/public_api.md` | every exported name is documented |
 | `references/workflows.md` | how to build the docs |
 
 ## Process
 
-- `calibration_data()` runs the page's own `@example calibration` blocks: keep the variable `model_vols` and the block
-  structure.
-- `methods.md` "Summing the series of a smile" follows `src/03_utils/clenshaw_smile.jl` and D-019 to D-021 (lanes,
-  the ForwardDiff method of the extension): keep it in plain words, no pullbacks, with references.
+- `smile_series.md` follows `src/03_utils/clenshaw_smile.jl` and D-019 to D-021 (lanes, the ForwardDiff method of the extension): keep it in
+  plain words, no pullbacks, with references. Its "One range per strike" follows `cos.jl` (#155).
 - `error_control.md` (Theory) has every bound of the tolerances with its proof, and says which ones are estimates: change it with `src/02_range/`,
   `fft_parameters.jl`, `cos.jl`, `control_variate.jl` and `plans.jl`. `methods.md` "Parameters from a tolerance" is its version in words. Its `@example` blocks check the
   Poisson copies of Lewis, the mirrored paths of COS, the suprema of the costs and the constants of the interpolation, and measure every method.
-- `methods.md` "Truncation range" follows `src/02_range/extrema_computation_opt.jl`; `ad.md` tables come from
+- `truncation_range.md` follows `src/02_range/extrema_computation_opt.jl`; `ad.md` tables come from
   `benchmark/ad.jl` and `benchmark/ad_gpu.jl`.
-- The design files are identical copies across the rcalxrc08 packages: edit them together.
+- The design files are identical copies across the rcalxrc08 packages: edit them together. A pull request that changes `docs/` builds the site and keeps it as the artifact `docs-preview` (`DeployPage.yml`); only `master` publishes.
 - `make.jl` sets `canonical = "https://rcalxrc08.github.io/FinancialFFT.jl/"` in `Documenter.HTML`, so search engines index one copy of each page; change it with the deployment.
 - GR excludes 0.73.28 and 0.73.29 in `Project.toml` (`"0.73 - 0.73.27, 0.73.30"`): once a process has drawn a few
   figures, those two releases draw new colours with GR's colormap (purple, grey) instead of the theme's
