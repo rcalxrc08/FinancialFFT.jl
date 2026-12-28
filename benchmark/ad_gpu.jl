@@ -16,7 +16,7 @@ import Enzyme
 CUDA.allowscalar(false)
 BenchmarkTools.DEFAULT_PARAMETERS.seconds = 1.0
 const WITH_ENZYME = get(ENV, "FFT_AD_ENZYME", "0") == "1"
-const METHODS = ["LewisMethod(400, 4001)" => LewisMethod(400.0, 4001), "CosMethod(2^10)" => CosMethod(2^10), "CarrMadanLewisMethod(400, 14)" => CarrMadanLewisMethod(400.0, 14), "CarrMadanMethod(400, 16)" => CarrMadanMethod(400.0, 16), "CosDensityMethod()" => CosDensityMethod(), "FFTDensityInverter()" => FFTDensityInverter()]
+const METHODS = ["LewisMethod(400, 4001)" => LewisMethod(400.0, 4001), "CosMethod(2^10)" => CosMethod(2^10), "CarrMadanLewisMethod(400, 12)" => CarrMadanLewisMethod(400.0, 12), "CarrMadanMethod(400, 12)" => CarrMadanMethod(400.0, 12), "CosDensityMethod()" => CosDensityMethod(), "FFTDensityInverter()" => FFTDensityInverter()]
 const Ks = collect(range(60.0, 160.0, length = 101))
 const X64 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
 heston(x) = HestonProcess(x[3], x[4], zero(x[3]), x[5], x[6], x[7])

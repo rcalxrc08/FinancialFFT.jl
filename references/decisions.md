@@ -29,7 +29,7 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
 - **Decision:** `grid_interpolate` with 6-point Lagrange and gathers.
 - **Why:** 65 times more accurate than the cubic spline; differentiable by every back-end, on the device.
 - **Consequences:** strike derivatives jump by ~1e-8 at the nodes (C⁰).
-- **Status:** active
+- **Status:** superseded by D-036
 
 ## D-005 (#44) Hermitian FFT density through `brfft_mod`
 

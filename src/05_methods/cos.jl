@@ -226,7 +226,7 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, type
 
 # CosMethod(ε): the price is P Σ_k c_k cos(…) with P = K e^{-rT} (vanilla) or e^{-rT} (binary) and |c_k| below
 # envelope(u_k) |φ(u_k)| / (b - a), u_k = k π / (b - a), so that Σ_{k > N} ≈ (1/π) ∫_{u_N}^∞ envelope |φ| du, the
-# integral of the Lewis and Carr-Madan bounds (frequency_error_terms, fft_parameters.jl). Two errors, ε / 2 each:
+# integral of the Lewis and Carr-Madan bounds (truncation_frequency_bound, fft_parameters.jl). Two errors, ε / 2 each:
 # - the range: the series with φ, the transform of the whole density, prices exactly the even 2(b - a)-periodic
 #   extension of the put (its coefficients are absolutely summable), so its error is E|put - extension| outside [a, b]; ε / 4 a side
 #   (cos_tails below, #174).

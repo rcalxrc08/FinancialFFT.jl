@@ -5,7 +5,7 @@
     und = Underlying(S0, d)
     reference_method = LewisMethod(600.0, 20000)
     # (method, tolerance for EuropeanOption, tolerance for BinaryEuropeanOption)
-    methods = ["CosMethod" => (CosMethod(2^12), 1e-5, 1e-5), "CarrMadanLewisMethod" => (CarrMadanLewisMethod(600.0, 16), 1e-7, 1e-7), "CarrMadanMethod" => (CarrMadanMethod(400.0, 18), 1e-5, 1e-7), "FFTDensityInverter" => (FFTDensityInverter(), 1e-6, 1e-6), "CosDensityMethod" => (CosDensityMethod(), 1e-6, 1e-6)]
+    methods = ["CosMethod" => (CosMethod(2^12), 1e-5, 1e-5), "CarrMadanLewisMethod" => (CarrMadanLewisMethod(600.0, 13), 1e-9, 1e-9), "CarrMadanMethod" => (CarrMadanMethod(600.0, 13), 1e-9, 1e-9), "FFTDensityInverter" => (FFTDensityInverter(), 1e-6, 1e-6), "CosDensityMethod" => (CosDensityMethod(), 1e-6, 1e-6)]
     for (model_name, model) in model_cases(), (method_name, (method, toll_eu, toll_bin)) in methods
         @testset "$model_name $method_name" begin
             for K in (90.0, 100.0, 110.0)
@@ -33,7 +33,7 @@ end
     S0, r, d, Ks = 100.0, 0.02, 0.01, [60.0, 90.0, 100.0, 115.0, 160.0]
     und, zero_rate = Underlying(S0, d), ZeroRate(r)
     mixtures = ["two components" => (LogNormalMixture((0.15, 0.3), (0.6,)), (0.15, 0.3), (0.6, 0.4)), "one far from the others" => (LogNormalMixture((0.05, 0.8, 0.2), (0.3, 0.3)), (0.05, 0.8, 0.2), (0.3, 0.3, 0.4))]
-    methods = (LewisMethod(600.0, 20000), LewisMethod(1e-9), CosMethod(2^13), CosMethod(1e-9), CarrMadanLewisMethod(600.0, 18), CarrMadanMethod(1e-9), FFTDensityInverter(16, 2^12), CosDensityMethod(2^10, 2^12), ControlVariate(LewisMethod(200.0, 4001)))
+    methods = (LewisMethod(600.0, 20000), LewisMethod(1e-9), CosMethod(2^13), CosMethod(1e-9), CarrMadanLewisMethod(600.0, 14), CarrMadanMethod(1e-9), FFTDensityInverter(16, 2^12), CosDensityMethod(2^10, 2^12), ControlVariate(LewisMethod(200.0, 4001)))
     @testset "$name, T = $T, $(nameof(typeof(method)))" for (name, (model, σs, weights)) in mixtures, T in (0.25, 1.0, 5.0), method in methods
         closed_form(f, iscall) = sum(w .* f.(S0, Ks, r, T, σ, d, iscall) for (w, σ) in zip(weights, σs))
         for iscall in (true, false)
@@ -137,20 +137,20 @@ end
     reference_method = LewisMethod(600.0, 20000)
     opt = EuropeanOption(T, S0 * exp((r - d) * T))
     @testset "At the forward, $model_name" for (model_name, model) in model_cases()
-        @test abs(pricer(model, Underlying(S0, 0.0), ZeroRate(r), CarrMadanMethod(400.0, 18), opt) - pricer(model, Underlying(S0, 0.0), ZeroRate(r), reference_method, opt)) < 1e-5
+        @test abs(pricer(model, Underlying(S0, 0.0), ZeroRate(r), CarrMadanMethod(100.0, 14), opt) - pricer(model, Underlying(S0, 0.0), ZeroRate(r), reference_method, opt)) < 1e-9
     end
     @testset "Damping below the moment bound" begin
         # the default damping would need E[S^1.75], which is not finite
         kou = KouProcess(0.2, 1.0, 0.1, 1.1, 20.0)
         @test FinancialFFT.carr_madan_damping(kou, T, 0.75) ≈ 0.05
         @test FinancialFFT.carr_madan_damping(kou, T, 0.01) == 0.01
-        @test abs(pricer(kou, und, ZeroRate(r), CarrMadanMethod(400.0, 18), opt) - pricer(kou, und, ZeroRate(r), reference_method, opt)) < 1e-5
+        @test abs(pricer(kou, und, ZeroRate(r), CarrMadanMethod(100.0, 14), opt) - pricer(kou, und, ZeroRate(r), reference_method, opt)) < 1e-9
         heston = HestonProcess(1.5, 0.3, 0.0, 0.5, 0.9, 0.04)
         @test FinancialFFT.carr_madan_damping(heston, 2.0, 0.75) < FinancialFFT.carr_madan_damping(heston, 0.5, 0.75)
     end
     @testset "User defined damping" begin
         model = last(first(model_cases()))
-        @test abs(pricer(model, Underlying(S0, 0.0), ZeroRate(r), CarrMadanMethod(400.0, 18, 0.5), opt) - pricer(model, Underlying(S0, 0.0), ZeroRate(r), reference_method, opt)) < 1e-5
+        @test abs(pricer(model, Underlying(S0, 0.0), ZeroRate(r), CarrMadanMethod(100.0, 14, 0.5), opt) - pricer(model, Underlying(S0, 0.0), ZeroRate(r), reference_method, opt)) < 1e-9
     end
 end
 
@@ -160,7 +160,7 @@ end
     und = Underlying(S0, d)
     reference_method = LewisMethod(600.0, 20000)
     opt = EuropeanOption(T, K)
-    @testset "HyperDualNumbers rate, VarianceGamma $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 18), 1e-3))
+    @testset "HyperDualNumbers rate, VarianceGamma $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-7))
         model = VarianceGammaProcess(0.2, 0.03, 0.01)
         zero_rate = ZeroRate(Hyper(0.02, 1.0, 1.0, 0.0))
         test_within(() -> max_abs_diff(pricer(model, und, zero_rate, method, opt), pricer(model, und, zero_rate, reference_method, opt)), toll)
@@ -168,16 +168,16 @@ end
     kou_price(method) = (σ, λ, p, λ₊, λ₋) -> pricer(KouProcess(σ, λ, p, λ₊, λ₋), und, ZeroRate(0.02), method, opt)
     kou_params = [0.2, 5.0, 0.3, 30.0, 20.0]
     reference = Zygote.gradient(kou_price(reference_method), kou_params...)
-    @testset "Zygote Kou parameters, $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 16), 1e-5), ("CarrMadanMethod", CarrMadanMethod(400.0, 18), 1e-5))
+    @testset "Zygote Kou parameters, $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-8), ("CarrMadanMethod", CarrMadanMethod(600.0, 13), 1e-8))
         test_within(() -> max_abs_diff(collect(Zygote.gradient(kou_price(method), kou_params...)), collect(reference)), toll)
     end
-    @testset "ForwardDiff Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 16), 1e-5), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
+    @testset "ForwardDiff Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-8), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
         test_within(() -> max_abs_diff(ForwardDiff.gradient(x -> kou_price(method)(x...), kou_params), collect(reference)), toll)
     end
-    @testset "Mooncake Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 16), 1e-5), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
+    @testset "Mooncake Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-8), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
         test_within(() -> max_abs_diff(mooncake_gradient(x -> kou_price(method)(x...), kou_params), collect(reference)), toll)
     end
-    @testset "ReverseDiff Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 16), 1e-5), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
+    @testset "ReverseDiff Kou parameters, $method_name" for (method_name, method, toll) in (("LewisMethod", reference_method, 1e-8), ("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-8), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
         test_within(() -> max_abs_diff(ReverseDiff.gradient(x -> kou_price(method)(x...), kou_params), collect(reference)), toll)
     end
     # a recorded tape replayed at new inputs recomputes the fft in its forward pass
@@ -193,7 +193,7 @@ end
     @testset "Zygote Heston parameters, CosMethod" begin
         test_within(() -> max_abs_diff(Zygote.gradient(heston_price(CosMethod(2^12)), heston_params)[1], heston_reference), 1e-5)
     end
-    @testset "Heston parameters, $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 16), 1e-5), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
+    @testset "Heston parameters, $method_name" for (method_name, method, toll) in (("CosMethod", CosMethod(2^12), 1e-5), ("CarrMadanLewisMethod", CarrMadanLewisMethod(600.0, 13), 1e-8), ("FFTDensityInverter", FFTDensityInverter(), 1e-5))
         f = heston_price(method)
         @testset "ForwardDiff" begin
             test_within(() -> max_abs_diff(ForwardDiff.gradient(f, heston_params), heston_reference), toll)

@@ -4,7 +4,7 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
 
 - `FinancialMonteCarlo.AbstractMode` (`SerialMode`, `MultiThreading`, `CudaMode`; `BaseMode` before 0.6) is the
   `mode` field of every method (`methods.md`, "Dispatch design").
-- CUDA extension: `grid_interpolate` of a number on the device; the grids go to the device through `adapt_array`,
+- CUDA extension: `grid_sum` of a number on the device; the grids go to the device through `adapt_array`,
   which is `FinancialMonteCarlo.to_mode`, whose CUDA extension makes `CuArray`s keeping the element type.
 - Kernels must not index arrays element-wise (`CUDA.allowscalar(false)`). The rrule of `sum` of PatternVectors gives any
   vector a `PatternVector` cotangent, and ChainRules then computes `dot(Ȳ, B)` with a device `B`: PatternVectors does
@@ -17,7 +17,7 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   `CosDensityMethod` differentiate on the GPU (22 Unexpected Passes, now tolerances of `mooncake_gpu` in `cases.jl`).
   The rest since #63 (2026-12-03, Mooncake 0.5.74): the Carr-Madan methods needed the `fft` rules for `CuArray`s (the
   rules are written on AbstractFFTs calls, the type was `Vector`; without them Mooncake differentiates cuFFT's plan
-  creation, a `try`/`catch` it refuses) and the Lagrange stencils as zero-derivative primitives (Mooncake broadcasts
+  creation, a `try`/`catch` it refuses) and the stencil of the sum at the strikes (`gridding_stencil`) as a zero-derivative primitive (Mooncake broadcasts
   `floor(Int, ·)` over its duals on the device); `FFTDensityInverter` calls the vectorised exponent instead of
   broadcasting `characteristic_exponent_i` with `Ref(model)` (a guard of Mooncake), has its stencils as primitives, and
   gathers a smile through a vector (a gather with a matrix of indices bitcasts on the device). Every `mooncake_gpu`

@@ -2,12 +2,13 @@ module FinancialFFTTaylorSeriesExt
 
 using FinancialFFT, TaylorSeries, FFTW
 using TaylorSeries: AbstractSeries, constant_term
-import FinancialFFT: brfft_mod, brfft_plan, transform_length, TransformLength, zero_of_type
+import FinancialFFT: brfft_mod, brfft_plan, gridding_zeros, transform_length, TransformLength, zero_of_type
 
 series_order(x) = length(x.coeffs) - 1
 
 # The zero of a series has the order of the values: their product (the type of a series does not say its order).
 zero_of_type(::Type{<:Union{Taylor1, TaylorN}}, x...) = zero(prod(x))
+gridding_zeros(c::AbstractVector{<:AbstractSeries}) = [zero(first(c)) for _ = 0:length(c)]
 
 # Position of each coefficient: its degree in a Taylor1, the degree and the monomial in a TaylorN.
 coefficient_indices(x::Taylor1) = 0:series_order(x)

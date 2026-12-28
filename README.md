@@ -67,9 +67,7 @@ d=0.01;
 #Define Model Parameters
 σ=0.2;
 #Build the Structs
-A = 600.0;
-N = 18;
-method_cm = CarrMadanMethod(A, N); #Configurator
+method = CosMethod(1e-6); #The error of the prices is below 1e-6
 zeroRate=ZeroRate(r);
 underlying=Underlying(S0,d); #Underlying relative data
 
@@ -79,14 +77,14 @@ EU_payoff=EuropeanOption(T,K)
 Model=BlackScholesProcess(σ);
 
 #Price
-@show EuPrice=pricer(Model,underlying,zeroRate,method_cm,EU_payoff);
+@show EuPrice=pricer(Model,underlying,zeroRate,method,EU_payoff);
 ```
 
 ## Execution modes
 The execution mode is part of the method, as in FinancialMonteCarlo.jl (`mode` keyword of every constructor, default `SerialMode()`); with CUDA.jl loaded the same call runs on the GPU:
 ```julia
 using CUDA
-pricer(Model, underlying, zeroRate, CarrMadanMethod(A, N; mode = CudaMode()), EU_payoff)
+pricer(Model, underlying, zeroRate, CosMethod(1e-6; mode = CudaMode()), EU_payoff)
 ```
 `FinancialMonteCarlo.with_mode(method, mode)` gives a copy of a method in another mode.
 

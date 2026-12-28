@@ -1,22 +1,14 @@
-# The parameters A and Npow of the Carr-Madan methods from a price tolerance ε (issue #41). Three errors, for the
-# log-strike grid [-b, b) with step dk = π / A (the complex-to-real transform of length 2N, #43) and b = π N / A:
-# - interpolation and truncation: the FFT samples (1/π) Re ∫₀^A exp(-ivk) ψ(v) dv; six-point Lagrange interpolation errs on
-#   exp(-ivk) by at most min(L₆ (v dk)⁶, 1 + Λ₆), and the truncation drops the v > A, so both are bounded by
-#   E(A) = scale / π ∫₀^∞ |ψ(v)| w(v dk) dv, with w = 1 beyond A. E decreases with A: A_min solves E(A) = ε / 2.
+# The parameters A and Npow of the Carr-Madan methods from a price tolerance ε (issue #41). Two errors, for N nodes of step
+# dx = A / N, whose sum is exact at the strikes (gridding.jl, #165):
+# - truncation: the integral stops at A, and the tail of the modulus of the integrand beyond it bounds the error. A_min is where the tail is ε / 2.
 # - aliasing: by Poisson's formula the trapezoidal rule (#104) adds the copies of the transformed function at the multiples
-#   of the period 2b. The copies at ±2b give an error exp(γ s) G(k + s), s = ±2b, with G a price (call, binary, or the
+#   of the period 2b = 2π / dx. The copies at ±2b give an error exp(γ s) G(k + s), s = ±2b, with G a price (call, binary, or the
 #   forward minus the call) and γ its damping in the transform; weight 2 on them covers the further copies. Each side gets
-#   ε / 4, from a closed form or from a Chernoff bound on G: the distance D_min, and b_min = D_min / 2. (Simpson's weights,
-#   used before #104, added copies at ±b with weight 1/3, so b had to reach the distance itself: one more power of two.)
+#   ε / 4, from a closed form or from a Chernoff bound on G: the distance D_min, and b_min = D_min / 2.
 # Then N = 2^Npow >= A_min b_min / π, and A = π N / b_min: the spare nodes go to A, which reduces the first error.
 
 # Every quantity is in the float type FT of the model, the rates and the payoff (float_type), so that the parameters of a
 # Float32 or BigFloat model come from computations in its type.
-
-# six-point stencil on the central interval, at t = 1/2: max |Π (t - tᵢ)| / 6! = (225 / 64) / 720 and the Lebesgue constant
-# Σ |ℓᵢ(1/2)|, as rationals (converted to FT once per call)
-const lagrange_error_constant = 5 // 1024
-const lagrange_lebesgue_constant = 89 // 64
 
 # Chernoff exponent of the copy at +b, in s = p - c - γ: G(k') <= P exp(Λ(p) - (p - c)(k' - drift)) with
 # Λ(p) = Ψ_T(p) - p Ψ_T(1), so the copy is below ε for b >= t(s) = (Λ(s + c + γ) - (s + γ)(k_min - drift) - log(3ε / P)) / s.
@@ -40,51 +32,16 @@ function aliasing_chernoff_bound(model, T, c, γ, k_min, drift, corr, log_epss)
     return compute_ts(s_opt, exponent, log_epss)
 end
 
-# Quadrature nodes of E(A): trapezoidal rule in log v (order du², weights from PatternVectors), on [1e-3, 1e6].
+# The nodes of the integral of a modulus over the frequencies, scale / π ∫_A^∞ |ψ(v)| dv: uniform in log v (the trapezoidal rule, order du²), on [1e-3, 1e6].
 fft_error_log_nodes(FT) = range(log(one(FT) / 1000), log(FT(10)^6), length = 2048)
-fft_error_nodes(FT) = exp.(fft_error_log_nodes(FT))
-
-# The terms of E(A) = scale / π ∫ |ψ(v)| w(v) dv on the nodes u of fft_error_nodes: trapezoidal rule in log v, weights
-# du / 2 times 1, 2, …, 2, 1 (PatternVectors), and the Jacobian u of v = exp(log v).
-function frequency_error_terms(modulus, scale::FT) where {FT}
-    u = fft_error_nodes(FT)
-    du = log(u[2]) - log(u[1])
-    trapezoid = PatternVector(length(u), PaddedFillPattern(Int8(1), Int8(2), Int8(1)))
-    return u, @. scale * (du / 2) * trapezoid * u * modulus(u) * invπ
-end
 frequency_bound_error(tolerance) = ArgumentError("a tolerance of $tolerance needs A > 1e6: the characteristic function decays too slowly")
 
-# Carr-Madan methods: the smallest A with E(A) <= ε, where the weight is the six-point interpolation error below A and 1
-# beyond it. E is continuous and decreasing in A, and A enters every term (through v dk = π v / A): bisection in log A,
-# which needs no derivative. Throws if not reached at A = 1e6 (tolerance: the one asked for, for the message).
-function interpolation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where {FT}
-    u, m = frequency_error_terms(modulus, scale)
-    L6, cap = FT(lagrange_error_constant), 1 + FT(lagrange_lebesgue_constant)
-    # θ = v dk reaches π at v = A
-    weight(θ) = θ < pi ? min(L6 * θ^6, cap) : one(θ)
-    # Terms whose sum stays below ε eps cannot change the comparison with ε: a term m_i below `negligible`, or one with
-    # θ below θ_cut (then m_i L6 θ⁶ <= negligible). Skipping them keeps every product above floatmin: at the low
-    # frequencies θ⁶ underflows in Float32, and subnormals made this search 10% slower (#96).
-    negligible = ε * eps(FT) / length(u)
-    θ_cut = (negligible / (L6 * maximum(m)))^(1 // 6)
-    term(m_i, θ) = (m_i < negligible) | (θ < θ_cut) ? zero(m_i) : m_i * weight(θ)
-    E(A) = sum(term(m[i], pi * u[i] / A) for i in eachindex(u))
-    lo, hi = one(FT), FT(10)^6
-    E(hi) > ε && throw(frequency_bound_error(tolerance))
-    # 30 halvings of [0, log 1e6] give A to a relative 1e-8
-    for _ = 1:30
-        mid = sqrt(lo * hi)
-        E(mid) > ε ? (lo = mid) : (hi = mid)
-    end
-    return hi
-end
-
-# LewisMethod and CosMethod, which do not interpolate: the truncation only, E(A) = the sum of the terms at the nodes
+# The truncation: E(A) = the sum of the terms of the integral at the nodes
 # u >= A, a step function of A. Its smallest node whose tail sum is below ε, at least 1: exact at the resolution of the nodes
-# (1% in A), and conservative (the node, not the step below it). The terms are those of frequency_error_terms, summed from
+# (1% in A), and conservative (the node, not the step below it). The terms are summed from
 # the largest frequency down and only as far as the sum reaches ε: the characteristic function is the cost, and half of the
 # nodes or more are below A. Above A it has mostly vanished: a block of 16 nodes (a factor 1.17 in u) between two
-# terms that cannot change the comparison with ε is skipped.
+# terms that cannot change the comparison with ε is skipped. Throws if the tail beyond 1e6 is not below it (tolerance: the one asked for, for the message).
 function truncation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where {FT}
     log_u = fft_error_log_nodes(FT)
     n = length(log_u)
@@ -154,7 +111,7 @@ function fixed_size(method::CarrMadanMethod{<:Tolerance}, model, und, zero_rate,
     log_epss = log(ε / 8 / P)
     # copy at -2b: G <= P; copy at +2b: Chernoff
     b_min = max(-log_epss / γ, aliasing_chernoff_bound(model, T, c, γ, k_min, drift, corr, log_epss)) / 2
-    return @set method.grid = fft_grid_parameters(interpolation_frequency_bound(modulus, scale, ε / 2, ε), b_min, method.grid.size_max, ε)
+    return @set method.grid = fft_grid_parameters(truncation_frequency_bound(modulus, scale, ε / 2, ε), b_min, method.grid.size_max, ε)
 end
 
 # The Lewis integrand on the line 1/2 + iv, shared by CarrMadanLewisMethod(ε) and LewisMethod(ε): the price is
@@ -189,5 +146,5 @@ end
 function fixed_size(method::CarrMadanLewisMethod{<:Tolerance}, model, und, zero_rate, opt)
     setup = lewis_error_setup(model, und, zero_rate, opt, method.grid.ε)
     b_min = lewis_aliasing_distance(setup, model, opt, 2 * one(setup.ε)) / 2
-    return @set method.grid = fft_grid_parameters(interpolation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε), b_min, method.grid.size_max, setup.ε)
+    return @set method.grid = fft_grid_parameters(truncation_frequency_bound(setup.modulus, setup.scale, setup.ε / 2, setup.ε), b_min, method.grid.size_max, setup.ε)
 end

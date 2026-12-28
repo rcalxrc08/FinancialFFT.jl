@@ -32,8 +32,7 @@ const CONSTANTS = (
     # the node at the left of a point of FFTDensity
     stencil_index,
     # integer index arrays: Mooncake would broadcast them over its dual numbers, which on the GPU fails in floor(Int, ·) (#63)
-    lagrange_stencil,
-    lagrange_stencils,
+    gridding_stencil,
     # the zero that makes a number an array on the device, whose method is in the extension of CUDA (#189)
     zero_on_device,
     # the weights of the adjoint of brfft_mod
@@ -41,9 +40,13 @@ const CONSTANTS = (
     # the size that a tolerance gives (#167)
     fixed_size,
     # the grids, nodes and weights of the pricers, and what a plan keeps of them
-    hermitian_trapezoid_signs,
     carr_madan_damping,
     carr_madan_weights,
+    carr_madan_lewis_weights,
+    # the constants of the sum at the strikes
+    gridding_exponent,
+    gridding_factor,
+    gridding_zeros,
     fft_nodes,
     fft_float_type,
     lewis_nodes,
@@ -80,6 +83,6 @@ const CONSTANTS = (
 const NOT_CHAINRULES = (v_value_mod, ignore_derivatives_mod, exponential_moment_bound, chernoff_optimum, chernoff_optimum_and_bound, compute_chernorff_limits, density_integration_grid)
 # Not inactive for Enzyme. The first ones need no rule: a check returns nothing, a length and the signs are integers. The
 # frequencies of CosDensity are stored next to its active coefficients, and a constant array there needs runtime activity (D-014).
-const NOT_ENZYME = (CHECKS..., transform_length, hermitian_trapezoid_signs, cos_density_frequencies)
+const NOT_ENZYME = (CHECKS..., transform_length, cos_density_frequencies)
 # Not a primitive of Mooncake: exp_or_zero calls it on every element, and on IEEE floats it is the identity, inlined (mods.jl).
 const NOT_MOONCAKE = (v_value_mod,)

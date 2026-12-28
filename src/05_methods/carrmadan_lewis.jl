@@ -3,9 +3,9 @@
     CarrMadanLewisMethod(ε; Npow_max = 23, mode = SerialMode())
 
 FFT evaluation of the Lewis (2001) formula: the integrand along the line `Im(u) = 1/2` is sampled
-on `[0, A)` with `2^Npow` nodes and trapezoidal weights, a single complex-to-real FFT of length `2^(Npow + 1)` returns
-the integral on a log-strike grid of step `π / A`,
-and prices at the requested strikes are interpolated on it with six-point Lagrange polynomials.
+on `[0, A)` with `2^Npow` nodes and trapezoidal weights, and a non-uniform FFT (a complex-to-real FFT of length `2^(Npow + 2)` and a sum over the 32
+points around each strike, 16 in `Float32`) evaluates the sum at the requested strikes, to rounding: these are the prices of [`LewisMethod`](@ref) on the
+same nodes, in a time that grows with the nodes plus the strikes and not with their product.
 Supports `EuropeanOption`, `BinaryEuropeanOption` and their smiles.
 
 With a tolerance `ε`, `A` and `Npow` are chosen at pricing time so that the error of the prices is below `ε`, as for
@@ -44,34 +44,33 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
     A = to_float_type(fft_float_type(und, zero_rate, opt.T), method.grid.A)
     x = fft_nodes(A, 2^Npow, mode)
     # the exponent on the line of LewisMethod, at the nodes of the FFT
-    return carr_madan_lewis_price(mcProcess, und, zero_rate, opt, lewis_exponent(x, mcProcess, opt.T), x, A, 2 * 2^Npow)
+    return carr_madan_lewis_price(mcProcess, und, zero_rate, opt, lewis_exponent(x, mcProcess, opt.T), x, A, 4 * 2^Npow)
 end
-# The price from the exponent ψ at the nodes x = 0, dx, …, A: the kernel of pricer and of a plan (plans.jl). transform is
-# the length 2N of the FFT, or its kept plans (RealTransform).
+# The constant weights on the nodes x: dx / 2, 1 / den(1/2 + ix) and the weight of the sum at the strikes.
+function carr_madan_lewis_weights(x, dx, dk, inverse_denominator)
+    dx_2 = dx / 2
+    return @. dx_2 * gridding_weight(x, dk) * inverse_denominator(x)
+end
+ChainRulesCore.@non_differentiable carr_madan_lewis_weights(::Any, ::Any, ::Any, ::Any)
+# The price from the exponent ψ at the N nodes x = 0, dx, …, A - dx: the kernel of pricer and of a plan (plans.jl). transform is
+# the length 4N of the FFT, or its kept plans (RealTransform).
 function carr_madan_lewis_price(mcProcess, und, zero_rate, opt, ψ, x, A, transform)
-    N = transform_length(transform) ÷ 2
     T = opt.T
     S0 = und.S0
     dT = -FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     rT = FinancialMonteCarlo.integral(zero_rate.r, T)
     correction = rT + dT - FinancialFFT.characteristic_exponent_i(1, mcProcess, T)
     # Quadrature: the trapezoidal rule on the nodes x_j = j dx, weights (1/2, 1, 1, …) dx, as in Carr-Madan (#104: the
-    # integrand is even in x and has decayed at A, so the rule errs only by aliasing, at the multiples of 2π / dx); the
-    # strike interpolation limits the prices, not this rule (#88). As in Carr-Madan (#43), the rule on the whole line is a
-    # complex-to-real DFT of length 2N on the N + 1 nodes j dx, j = 0, …, N (the last one with weight 0): the strike step is
-    # π / A, half that of the real part of a complex FFT of length N.
-    # The factors that do not depend on the model (signs (-1)^j, dx / 2 and 0 at the dropped end, 1 / den(1/2 + ix) on
-    # floats) are computed in the same broadcast.
-    one_minus_one, dropped_end = hermitian_trapezoid_signs(N + 1)
-    inverse_denominator = lewis_inverse_denominator(opt)
-    dx_2 = A / N / 2
+    # integrand is even in x and has decayed at A, so the rule errs only by aliasing, at the multiples of 2π / dx), and the same
+    # complex-to-real transform with its sum at the strikes (gridding.jl, #43, #165).
+    dk = pi / (2 * A)
+    weights = carr_madan_lewis_weights(x, A / length(x), dk, lewis_inverse_denominator(opt))
     # correction (1/2 + ix) + ψ(1/2 + ix): the real constant correction / 2 leaves the FFT and joins the factor of the
     # integral. brfft_mod has the sign +i: the conjugate entries give the DFT, which is real.
-    integral_value = brfft_mod((@. conj(one_minus_one * dropped_end * dx_2 * inverse_denominator(x) * exp_or_zero(ψ + x * im * correction))), transform)
-    # the integral on the log-strike grid -N π / A + π j / A, j = 0, …, 2N - 1
-    pi_over_A = pi / A
+    coefficients = @. conj(weights * exp_or_zero(ψ + x * im * correction))
+    values = brfft_mod(vcat(coefficients, gridding_zeros(coefficients)), transform)
     # the factor outside the broadcast: a product of three with an irrational and Float32 does not compile under Zygote on the GPU (#160)
     factor = exp(correction / 2 - rT) * invπ
-    integral = @. factor * $grid_interpolate(integral_value, -N * pi_over_A, pi_over_A, log(opt.K / S0))
+    integral = @. factor * $grid_sum(values, dk, log(opt.K / S0))
     return call_to_put(carr_madan_lewis_call(integral, S0, dT, opt), S0 * exp(dT), exp(-rT), opt)
 end

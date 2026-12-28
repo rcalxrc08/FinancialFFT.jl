@@ -35,8 +35,8 @@ Every quadrature has a comment naming the rule and its order: the trapezoidal ru
 (half weight at `v = 0`, Simpson until #104), Simpson on `M` intervals in the density pricers
 (`density_integral_price`), the rectangle rule of Lewis, the trapezoidal rule behind the FFT density, the trapezoidal
 rule in `log v` of `fft_parameters.jl`; COS has none. The floors of the convergence figure are not from the Fourier
-quadrature: Simpson with the default `M = 2^10` limits the density pricers to ~5e-10 (O(M⁻⁴)), and the fixed
-log-strike step `π / A` (`2π / A` before #43) the Carr-Madan methods (strike interpolation). Keep a comment on any new quadrature.
+quadrature: Simpson with the default `M = 2^10` limits the density pricers to ~5e-10 (O(M⁻⁴)). The Carr-Madan methods have no floor of their own since
+D-036: before, the interpolation in the strike limited them at a fixed `A`. Keep a comment on any new quadrature.
 Quadrature weights come from PatternVectors.
 
 ## Carr-Madan (`carrmadan.jl`)
@@ -46,23 +46,20 @@ Quadrature weights come from PatternVectors.
 - The binary call is minus the strike derivative of the call: `α + iv` leaves the denominator, and the price is divided
   by `K`.
 - Both Carr-Madan kernels transform `w .* exp.(ψ(…) .+ v_im .* c)` (#45): the factors that do not depend on the model
-  (signs `(-1)^j`, `dx/2` and 0 at the dropped end, the inverse of the denominator with one real division, `inv_denominator`)
+  (`dx/2`, the inverse of the denominator with one real division, `inv_denominator`, the weight of the sum at the strikes, `gridding_weight`)
   are floats even when the exponent is a dual, the drift is a phase in the exponent, and the real constant of the
   exponent (`-(1 + α) corr`, `correction / 2`) leaves the FFT for the scalar factor of the prices.
 - Carr-Madan computes the weights in a loop of their own (`carr_madan_weights`, marked `@non_differentiable`), which
   measured faster. Measured on Merton against the previous commit: Carr-Madan 35% faster (price) and 19% (ForwardDiff).
-- Both kernels take the trapezoidal sum on the whole line, a Hermitian vector given by its N + 1 entries on the nodes
-  `0, dx, …, A` (weight 0 at `A`), and transform it with `brfft_mod` of length 2N (#43, D-011): the log-strike step is
-  `π / A`, every other strike gives the prices of the former complex FFT of length N, and the 6-point interpolation
-  errs 40-60 times less at a fixed `A`. `brfft` costs 1.1-1.5 times the complex FFT of length N (and 45-95 µs of
-  planning against 10-20): at a fixed `(A, Npow)` a price is 10-55% slower, at equal accuracy (`(A/2, Npow - 1)`, what
-  the tolerance mode picks) 1.0-2.5 times faster. A single complex FFT of length N packing the even and odd outputs
-  measured slower than `brfft` (reverse copies, interleave).
+- Both kernels take the trapezoidal sum on the whole line, a Hermitian vector given by its N entries on the nodes
+  `0, dx, …, A - dx`, and evaluate it at the strikes with a non-uniform FFT (D-036, `fft_utils.md`): `brfft_mod` of length 4N, log-strike step `π / 2A`, and `grid_sum`. Its error is rounding, so
+  `CarrMadanLewisMethod(A, Npow)` has the prices of `LewisMethod(A, 2^(Npow + 1) + 1)`, the same nodes (tested), and `A` is chosen for the integral alone. Before, `brfft_mod` of length 2N (#43, D-011) and six-point
+  interpolation. A single complex FFT packing the even and odd outputs measured slower than `brfft` (reverse copies, interleave).
 - `FFTGrid(A, Npow)`, the given size of the two methods with an FFT, is defined here.
 
 ## Carr-Madan-Lewis (`carrmadan_lewis.jl`)
 
-Computes the weights in the broadcast, with the nodes `complex(one_half, x)` and a float `one_half`: a `Rational` added
+The exponent is `lewis_exponent` of `LewisMethod`, the weights a loop of their own (`carr_madan_lewis_weights`, constant). The nodes are `complex(one_half, x)` with a float `one_half`: a `Rational` added
 to a complex number in a lazy argument of the exponent (`1 // 2 + x * im`) makes it 2.3 times slower (Lewis uses a float
 `one_half` for the same reason). Keep rationals out of complex lazy arguments. The binary call is minus the strike
 derivative of the Lewis formula: one kernel, with `lewis_denominator` and `carr_madan_lewis_call` selecting the payoff.
@@ -73,20 +70,18 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
 
 - `CarrMadanMethod(ε; α, Npow_max)` and `CarrMadanLewisMethod(ε; Npow_max)` choose `A`, `Npow` at pricing time, in
   `fixed_size`, marked `@non_differentiable`, with `A_min`,
-  `b_min` through `ignore_derivatives_mod` (ReverseDiff would track the Chernoff bound, Mooncake would differentiate
+  the aliasing distance through `ignore_derivatives_mod` (ReverseDiff would track the Chernoff bound, Mooncake would differentiate
   `A`): the parameters are constants on every back-end (tested).
-- Interpolation and truncation: `scale/π ∫ |ψ(v)| w(πv/A) dv` with `w = min(L₆ θ⁶, 1 + Λ₆)` below `A` and 1 above (L₆,
-  Λ₆ of the six-point stencil at t = 1/2), trapezoid in log v (PatternVectors weights 1, 2, …, 2, 1 times `du / 2`,
-  #95: no grid of the `fft_parameters` suite moved), `≤ ε/2`, bisection for `A_min`; measured it binds the
-  error, not the truncation, which this weight bounds too.
+- Truncation: `scale/π ∫_A^∞ |ψ(v)| dv`, the trapezoid in log v of `truncation_frequency_bound`, `≤ ε/2`, for both methods. The sum at the strikes is exact to rounding (D-036): the weight of the
+  interpolation error, `L₆ θ⁶` below `A`, and its bisection are gone, and `A` is 2 to 8 times smaller.
 - Aliasing (#104): the trapezoidal rule (weight 1/2 at `v = 0`, the integrand is even) has only the Poisson copies at
-  the multiples of `2b` (period of the strike grid), weight 1; the bound takes weight 2 on the copies at `±2b`
+  the multiples of `2b = 2π/h` (the period of the sum in the log-strike), weight 1; the bound takes weight 2 on the copies at `±2b`
   (covering the rest) and `b_min = D_min / 2`. Simpson's weights, before, added copies at `±b` with weight `-1/3` and
   needed `b_min = D_min`: one more power of two, measured on six models (#104). Each side `≤ ε/4`, from closed forms (`G ≤ F0`, `≤ e^{-rT}`, `≤ K e^{-rT}`) or a Chernoff
   bound (`AliasingExponent`, minimised with `chernoff_optimum`, shared with the COS range).
-- Then `Npow = ceil(log2(A_min b_min / π))`, `A = π 2^Npow / b_min`. Measured errors 0.13-0.31 ε on six models, both
-  methods, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9}, vanilla and binary (2026-11-26, #104; Simpson: 0.25-0.57 ε with one more
-  power of two in most cases).
+- Then `Npow = ceil(log2(A_min b_min / π))`, `A = π 2^Npow / b_min`. Measured errors 0.13-0.3 ε on six models, both
+  methods, T ∈ {0.1, 1}, ε ∈ {1e-6, 1e-9}, vanilla and binary (2026-12-28). At ε = 1e-6 the grids are 2 to 4 times smaller than with the interpolation: Heston 2^11 → 2^10,
+  Variance Gamma 2^13 → 2^12, NIG and Kou 2^11 → 2^9.
 - `LewisMethod(ε; N_max = 2^20 + 1)` (#48): `fixed_size` gives its `QuadratureGrid(A, N)` (`lewis.jl`); `quadrature_grid`, the call that the docstring documents, returns the pair `(A, N)`. Truncation: the same modulus and scale as
   Carr-Madan-Lewis (`lewis_error_setup`, the Lewis integrand on `1/2 + iv`), `truncation_frequency_bound` (no interpolation: the tail
   sum beyond `A`, one reverse cumulative sum over the nodes instead of the bisection of Carr-Madan), `≤ ε/2`. Aliasing: the rule is trapezoidal, copies at the multiples of `L = 2π/h` with weight
@@ -204,12 +199,12 @@ it adds a `difference_size` only if a difference needs fewer nodes. The closed f
 which it does not have.
 
 - **Sizes:** the truncation of Lewis on the sum of the two moduli (as many nodes as on the modulus of the difference, and it covers the
-  derivatives of a model close to its reference); `CarrMadanMethod` on the modulus of the difference, whose interpolation error cancels too. The
+  derivatives of a model close to its reference); `CarrMadanMethod` on the modulus of the difference. The
   aliasing distance `difference_aliasing_distance` is one formula for the lines `Re z = 1/2` and `1 + α`, vanilla and binary.
 - **Moments:** `moment_bound_declared` tells a declared infinite bound from the default `Inf`. The moments 0 and 1 are always finite and give the distance of `LewisMethod(ε)`.
-- **Strike grid:** that of Carr-Madan has to hold the strikes: at short maturities the aliasing distance of a difference is below them, and the first version extrapolated (6% of the random cases).
+- **Strikes further than the copies:** at short maturities the aliasing distance of a difference can be below the strikes. The sum of Carr-Madan is periodic and exact at any strike (D-036): nothing to check.
 - **Terms** (random parameters, nine families of six models, ε in 1e-7..1e-2, 60-400 cases each, 2026-12-26), medians: Lewis 0.32-0.43 of `CosMethod(ε)` for vanillas, 0.38-0.51 for binaries;
-  Carr-Madan an FFT 8-16 times shorter than `CarrMadanMethod(ε)`, 2-8 for binaries. At 3 strikes and 6 in between no price above ε, but one of Carr-Madan on a Kou model with
+  Carr-Madan (before D-036) an FFT 8-16 times shorter than `CarrMadanMethod(ε)`, 2-8 for binaries. At 3 strikes and 6 in between no price above ε, but one of Carr-Madan on a Kou model with
   a moment bound of 2.1, where `CarrMadanMethod(ε)` errs by 545 ε too (rounding); without a declared bound 2.5-8.5 times those of COS.
 - **Fewest nodes in hindsight**, Heston, T = 1, error 1e-4: Lewis 208 → 13, Carr-Madan 256 → 32, Carr-Madan-Lewis 512 → 32, COS 29 → 29.
 - **Time**, 13 DAX strikes, Heston, ε = 1e-2, 1e-4, 1e-6: 7.8, 9.4, 11.7 μs on given nodes against 13.8, 21.1, 31.6 for COS; choosing them about 50 μs (Carr-Madan 650), hence the plans.

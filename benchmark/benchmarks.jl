@@ -20,9 +20,11 @@ const und = Underlying(S0, d)
 const Ks = collect(range(60.0, 160.0, length = 101))
 
 # Carr-Madan at Npow = 14: at 18 a price allocated 22 MB and two samples in three ran the garbage
-# collector, so that its median moved by 20% on the same code (#162)
+# collector, so that its median moved by 20% on the same code (#162). With a tolerance too: the grid is then the one that the
+# version needs (#165)
 method_constructors = [:LewisMethod => () -> LewisMethod(600.0, 20000), :CosMethod => () -> CosMethod(2^12), :CarrMadanLewisMethod => () -> CarrMadanLewisMethod(600.0, 16), :CarrMadanMethod => () -> CarrMadanMethod(400.0, 14), :FFTDensityInverter => () -> FFTDensityInverter(), :CosDensityMethod => () -> CosDensityMethod()]
 const METHODS = [string(name) => constructor() for (name, constructor) in method_constructors if isdefined(FinancialFFT, name)]
+append!(METHODS, ["CarrMadanLewisMethod(1e-6)" => CarrMadanLewisMethod(1e-6), "CarrMadanMethod(1e-6)" => CarrMadanMethod(1e-6)])
 const PAYOFFS = ["option" => EuropeanOption(T, 105.0), "smile of 101" => FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, Ks .>= S0)]
 
 # The price, summed over the strikes of a smile, as a function of (S0, r, σ).
