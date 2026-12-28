@@ -10,7 +10,7 @@ _The site, its figures and the shared design._ (Layer 3 reference.)
   recurrences and the range per strike. `models.md` documents the characteristic exponents. Plots exports a `density` too: qualify it as `FinancialFFT.density` there.
 - The guides say what to do and the theory says why, with the derivations: `methods.md` starts from a table of what one prices and the method for it, and links the theory. A calibration is the subject of
   FinancialCalibrator.jl: the page that did one by hand was dropped (2026-12-28), its address leads there (`make.jl`).
-- The design is shared by the docs of all the rcalxrc08 packages (identical copies, edit them together): `assets/style.css` (Dark Quant palette), `dark.js` (dark theme by default), `figures.css`,
+- The design is shared by the docs of all the rcalxrc08 packages (identical copies, edit them together): `assets/style.css` (Dark Quant palette), `theme.js` (the theme of the system, unless the reader picks one), `figures.css`,
   `site.css`, `home.css` (the landing page: hero, stat tiles, quick start steps, feature cards, flow diagram, results behind radio-button tabs) and `page.js`, which lists the sections of a page on the right of a wide
   screen. Its rules (2026-12-28):
     - text at about 75 characters a line (`--fc-measure`), code, tables, figures and formulas across the column (`--fc-column`): lines of code up to about 90 characters, or they scroll;
