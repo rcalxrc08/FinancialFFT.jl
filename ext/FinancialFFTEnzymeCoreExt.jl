@@ -49,11 +49,14 @@ end
 const ComplexVector = Vector{<:Complex{<:IEEEFloat}}
 lanes(config, shadow) = EnzymeRules.width(config) == 1 ? (shadow,) : shadow
 unlanes(config, shadows) = EnzymeRules.width(config) == 1 ? only(shadows) : shadows
+# With set_runtime_activity an array whose activity is known only at run time comes as Duplicated. Where it is constant its
+# shadow is the array itself: not a tangent, and not to be written (that would change the values of the caller).
+constant_lane(config, x, dx) = EnzymeRules.runtime_activity(config) && dx === x.val
 
 function linear_forward(config, x, plan)
     y = EnzymeRules.needs_primal(config) || x isa Const ? plan * x.val : nothing
     EnzymeRules.needs_shadow(config) || return EnzymeRules.needs_primal(config) ? y : nothing
-    dys = x isa Const ? map(_ -> zero(y), ntuple(identity, Val(EnzymeRules.width(config)))) : map(dx -> plan * dx, lanes(config, x.dval))
+    dys = x isa Const ? map(_ -> zero(y), ntuple(identity, Val(EnzymeRules.width(config)))) : map(dx -> constant_lane(config, x, dx) ? zero(plan * dx) : plan * dx, lanes(config, x.dval))
     EnzymeRules.needs_primal(config) || return unlanes(config, dys)
     return EnzymeRules.width(config) == 1 ? Duplicated(y, only(dys)) : BatchDuplicated(y, dys)
 end
@@ -68,7 +71,7 @@ end
 function linear_reverse!(config, dys, x, adjoint)
     (isnothing(dys) || x isa Const) && return nothing
     for (dx, dy) in zip(lanes(config, x.dval), dys)
-        dx .+= adjoint(dy)
+        constant_lane(config, x, dx) || (dx .+= adjoint(dy))
         fill!(dy, zero(eltype(dy)))
     end
     return nothing
