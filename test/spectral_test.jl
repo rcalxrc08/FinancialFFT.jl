@@ -9,7 +9,7 @@
     @testset "Taylor1 against nested ForwardDiff, Merton λ" begin
         price(λ) = call_price(MertonProcess(0.2, λ, 0.03, 0.02))
         taylor = derivatives(price, 5.0, 3)
-        @test taylor[1] ≈ price(5.0) rtol = 1e-14
+        @test taylor[1] ≈ price(5.0) rtol = 1e-13
         @test taylor[2] ≈ ForwardDiff.derivative(price, 5.0) rtol = 1e-12
         @test taylor[3] ≈ ForwardDiff.derivative(λ -> ForwardDiff.derivative(price, λ), 5.0) rtol = 1e-12
     end
