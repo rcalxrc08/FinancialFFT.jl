@@ -14,7 +14,7 @@ _How to run, test, benchmark, document and release._ (Layer 3 reference.)
 ## Commands
 
 ```julia
-] test FinancialFFT                      # full suite (what CI runs, Julia LTS and latest)
+] test FinancialFFT                      # full suite (what CI runs)
 julia --project=. -e 'using Pkg; Pkg.test()'
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["extrema_computation", "multiple_options"])'  # selected suites
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["gpu"])'  # GPU suite, needs a CUDA GPU (not in SUITES, not run by CI)
@@ -25,7 +25,7 @@ julia -e 'using JuliaFormatter; format(".")'   # .JuliaFormatter.toml (margin=12
 
 ## CI
 
-`CI.yml`: Julia `lts` (1.10, the lowest supported) and `1` (the latest release), ubuntu. `Benchmark.yml`: AirspeedVelocity.jl compares the
+`CI.yml`: Julia `1` (the latest release; the lowest supported is 1.11), ubuntu. `Benchmark.yml`: AirspeedVelocity.jl compares the
 suite with master on every pull request, in one comment, and with any ref on demand, in the job summary (D-026).
  `DeployPage.yml` (docs), `TagBot.yml`, `CompatHelper.yml`. CI uses the
 custom registry `rcalxrc08/LocalRegistry` for `PatternVectors`, a dependency registered only there (FinancialMonteCarlo

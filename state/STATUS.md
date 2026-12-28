@@ -1,16 +1,20 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-27
+the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
-Unreleased (2026-12-27, #185, D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
+0.11.11 (2026-12-28, LocalRegistry): #185, D-033 and the end of Julia 1.10 below. The GPU suite passes on Julia 1.13, 577 of 577.
+
+Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
+
+#185 (D-032): plans that grow take a margin, so that a calibration does not start again for a rounding (a regression of #174 in FinancialCalibrator). Open: the plan keeps
 the sizes of the extreme points that Nelder–Mead tries, and `ControlVariate(CarrMadanMethod(ε))` has no margin.
 
 #189 (2026-12-27, D-034, not released): the last `@ignore_derivatives` blocks are functions of `CONSTANTS`; same results, same times. Open: a run of the GPU suite, for `zero_on_device` of the CUDA extension.
 
-Float32 (2026-12-27, D-033, not released): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
+Float32 (D-033): NIG and Variance Gamma lost digits in the drift and in the exponential moment bound; the latter was a `DomainError`. Left: the noise of
 `LewisMethod` in Float32 with a very small `κ`, and #177.
 
 0.11.10 (2026-12-26, LocalRegistry): #160 below.
@@ -63,7 +67,7 @@ them and drops its FinancialFFT extension; FinancialCalibrator 0.6.2, VibratoMon
 
 0.11.3 (2026-12-23, LocalRegistry): a regression of 0.11.2 on Julia 1.10, found by FinancialCalibrator's CI: `min` and `max` of dual
 numbers in the COS payoff did not compile under Enzyme; now through `<` (`smaller`, `larger`), tested in `test/enzyme_test.jl`.
-Before a release that touches a pricer, run FinancialCalibrator's suite on Julia 1.10 too.
+Before a release that touches a pricer, run FinancialCalibrator's suite.
 
 0.11.2 (2026-12-23, LocalRegistry): #155 (PR #157), a COS range per strike of a smile (D-023), 3-66% fewer terms, faster at the same
 terms on the CPU; Heston on DAX (FinancialCalibrator.jl#66) with QuantLib's 75 terms per option errs less than QuantLib. GPU suite 360
