@@ -59,8 +59,8 @@ function convergence_figure(theme)
         # LewisMethod evaluates the exponent on the nodes in [0, A] only
         "LewisMethod(100, N)" => [(n ÷ 2, LewisMethod(100.0, n)) for n in 2 .^ (4:14)],
         "CosMethod(N)" => [(n + 1, CosMethod(n)) for n in 2 .^ (3:12)],
-        "CarrMadanLewisMethod(600, n)" => [(2^n, CarrMadanLewisMethod(600.0, n)) for n = 8:20],
-        "CarrMadanMethod(400, n)" => [(2^n, CarrMadanMethod(400.0, n)) for n = 8:20],
+        "CarrMadanLewisMethod(100, n)" => [(2^n, CarrMadanLewisMethod(100.0, n)) for n = 3:13],
+        "CarrMadanMethod(100, n)" => [(2^n, CarrMadanMethod(100.0, n)) for n = 3:13],
         "FFTDensityInverter(n, 2¹⁰)" => [(2^n, FFTDensityInverter(n)) for n = 6:18],
         "CosDensityMethod(N, 2¹⁰)" => [(n + 1, CosDensityMethod(n)) for n in 2 .^ (3:10)]
     ]

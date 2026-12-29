@@ -16,8 +16,8 @@ FinancialMonteCarlo.jl. All of them price every payoff and model of the package.
 |:--|:--|:--|
 | [`LewisMethod`](@ref) | `LewisMethod(A, N)` | Direct quadrature of the Lewis formula on `N` nodes in `[-A, A]` |
 | [`CosMethod`](@ref) | `CosMethod(N)` | Cosine expansion of the put with `N` terms, the truncation range is computed from the model |
-| [`CarrMadanLewisMethod`](@ref) | `CarrMadanLewisMethod(A, Npow)` | One FFT of the Lewis integrand on `2^Npow` nodes, then Lagrange interpolation on six nodes at the strikes |
-| [`CarrMadanMethod`](@ref) | `CarrMadanMethod(A, Npow, α = 0.75)` | One FFT of the damped call transform on `2^Npow` nodes, then Lagrange interpolation on six nodes at the strikes |
+| [`CarrMadanLewisMethod`](@ref) | `CarrMadanLewisMethod(A, Npow)` | The Lewis integrand on `2^Npow` nodes, one FFT, and its sum at the strikes to rounding |
+| [`CarrMadanMethod`](@ref) | `CarrMadanMethod(A, Npow, α = 0.75)` | The damped call transform on `2^Npow` nodes, one FFT, and its sum at the strikes to rounding |
 | [`ControlVariate`](@ref) | `ControlVariate(method)` | Any of the methods on the difference between the model and Black–Scholes, whose closed form is added back |
 | [`CosDensityMethod`](@ref) | `CosDensityMethod(N = 128, M = 2^10)` | Cosine expansion of the density with `N` terms, then Simpson's rule for the put on `M` intervals |
 | [`FFTDensityInverter`](@ref) | `FFTDensityInverter(N = 14, M = 2^10)` | One complex-to-real FFT on `2^N` points for the density, from the characteristic function on `2^(N-1) + 1` frequencies, then Simpson's rule for the put on `M` intervals |
@@ -34,16 +34,16 @@ zero_rate = ZeroRate(r)
 option = EuropeanOption(T, K)
 exact = blsprice(S0, K, r, T, σ, d)
 
-methods = [LewisMethod(600.0, 20000), CosMethod(2^12), CarrMadanLewisMethod(600.0, 16),
-           CarrMadanMethod(400.0, 18), CosDensityMethod(), FFTDensityInverter()]
+methods = [LewisMethod(600.0, 20000), CosMethod(2^12), CarrMadanLewisMethod(60.0, 10),
+           CarrMadanMethod(60.0, 10), CosDensityMethod(), FFTDensityInverter()]
 error_of(method) = abs(pricer(model, und, zero_rate, method, option) - exact)
 [nameof(typeof(method)) => error_of(method) for method in methods]
 ```
 
 The error depends on how many times a method evaluates the characteristic exponent, which is most of its cost. COS
-converges exponentially and reaches the rounding floor with a few dozen terms; Lewis does too, once its nodes cover
-the decay of the integrand; the Carr-Madan methods stop at the error of the interpolation on the strike grid, and the two
-density methods at the error of Simpson's rule on `M` intervals. Below the dashed line, about `eps(S0) ≈ 1.4e-14`, the
+converges exponentially and reaches the rounding floor with a few dozen terms; Lewis and the Carr-Madan methods do too, once their nodes cover
+the decay of the integrand, and `CarrMadanLewisMethod` is on the line of `LewisMethod`, whose sum it computes; the two density methods stop at the error of
+Simpson's rule on `M` intervals. Below the dashed line, about `eps(S0) ≈ 1.4e-14`, the
 differences are Float64 rounding, not convergence: the prices subtract an integral from a number of the order of `S0`,
 so their last bit moves with `N`, the CPU and the Julia version:
 
@@ -67,9 +67,9 @@ Every method is differentiable with every back-end ([Automatic differentiation](
   model ([Truncation range](@ref)), one per strike and of the same width for all of them, so the strikes share the characteristic function and
   the coefficients of the series ([One range per strike](@ref)).
 - **Lewis** evaluates the characteristic function on the nodes in `[0, A]` only, since the integrand is even, once for all the strikes of a smile.
-- **Carr–Madan** interpolates the prices between the nodes of the strike grid with Lagrange polynomials on six nodes, of order `h⁶` in the step `h = π / A`:
-  this limits the accuracy. The interpolant is continuous, but its derivatives in the strike jump at the nodes, by about 1e-8 for
-  `CarrMadanLewisMethod(600, 16)`. `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the
+- **Carr–Madan** sums the integrand with an FFT, then at each strike 32 values around it with Gaussian weights ([FFT and the sum at the strikes](@ref)). That is a
+  non-uniform FFT, exact to rounding, so the error is that of the integral and the time grows with the nodes plus the strikes: `CarrMadanLewisMethod(A, Npow)` gives the
+  prices of `LewisMethod(A, 2^(Npow + 1) + 1)`. `CarrMadanMethod` needs `A / 2^Npow` to be small with respect to the damping, which is capped by the
   exponential moments of the model ([Moments and the wings of the smile](@ref)).
 - **The density methods** share the density between the strikes, and pay one Simpson's rule on `M` intervals per strike, with an error of about
   `1e-9` at the default `M = 2^10`. They are slower than `CosMethod`, which integrates the payoff exactly against the cosine expansion.
@@ -185,14 +185,11 @@ derivatives not: `gradient_tolerance` then throws an `ArgumentError`.
 ### Carr-Madan methods
 
 `CarrMadanMethod(ε)` and `CarrMadanLewisMethod(ε)` choose `A` and `Npow` at pricing time, for the model and the strikes
-of the payoff (an option or a smile), so that the error of the prices is below `ε`. They bound the three errors of the
-FFT methods:
+of the payoff (an option or a smile), so that the error of the prices is below `ε`. The sum at the strikes is exact, so there are the two errors of
+[LewisMethod](#LewisMethod):
 
-- **Interpolation and truncation:** the FFT samples the integral up to the frequency `A` on a strike grid of step
-  `π / A`, and the six-point Lagrange interpolation errs on a frequency `v` by at most `L₆ (π v / A)⁶`. Weighting the
-  modulus of the integrand with this error (with a cap, and with 1 beyond `A`) gives a bound decreasing in `A`, solved for `A`.
-- **Aliasing:** the result is periodic in the log-strike, with period `2b`, twice the half-width `b = π 2^Npow / A` of
-  the strike grid: the trapezoidal rule adds copies of the damped price at `±2b`, so `2b` must reach the distance at which
+- **Truncation:** the integral stops at `A`, the smallest frequency whose tail is below `ε / 2`.
+- **Aliasing:** the result is periodic in the log-strike, with period `2b`, `b = π 2^Npow / A`: the trapezoidal rule adds copies of the damped price at `±2b`, so `2b` must reach the distance at which
   the damped price is below `ε`. (Simpson's weights, used up to 0.9.0, also added copies at `±b`, which needed one more
   power of two for the same accuracy.) It is a closed form on one side, and on the other, where the price can have a heavy tail, a [Chernoff bound](@ref "Chernoff bounds") minimised
   as for the range of `CosMethod`.

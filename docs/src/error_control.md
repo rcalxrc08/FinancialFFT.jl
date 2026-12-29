@@ -34,7 +34,7 @@ A method makes two or three errors that come from different sources. Each gets a
 | Method | Decay in frequency, ``\varepsilon / 2`` | Extent in log-price, ``\varepsilon / 4`` a side |
 |:--|:--|:--|
 | `LewisMethod(ε)` | truncation at ``A`` | aliasing, from the step ``h`` |
-| `CarrMadanMethod(ε)`, `CarrMadanLewisMethod(ε)` | truncation at ``A`` and interpolation | aliasing, from the period ``2 b`` |
+| `CarrMadanMethod(ε)`, `CarrMadanLewisMethod(ε)` | truncation at ``A`` | aliasing, from the period ``2 b`` |
 | `CosMethod(ε)` | series beyond the term ``N`` | range ``[a, b]`` |
 | `ControlVariate(method)` | as the method, on two models | as the method, on time values |
 
@@ -214,41 +214,55 @@ which is below ``\varepsilon / 8`` for ``L \geq t(s)``, a function of the same f
 
 **Nodes.** ``h = 2 \pi / L``, ``n = \lceil A L / 2 \pi \rceil``, ``N = 2 n + 1`` and the half-width becomes ``n h \geq A``.
 
-## FFT and interpolation in the strike
+## FFT and the sum at the strikes
 
-The FFT of ``2 N`` points, ``N = 2^{N_{pow}}``, gives the integral at the log-strikes of a grid on ``[-b, b)``, with
-
-```math
-b = \frac{\pi N}{A}, \qquad \delta_k = \frac{\pi}{A},
-```
-
-from the frequencies up to ``A``. The strikes in between come from Lagrange's polynomial on six nodes.
-
-**Interpolation and truncation.** The interpolation is linear, so its error is the integral of its error on each wave
-``e^{-i v k}``. At a distance ``t \in [0, 1]`` from the central node, in steps, the remainder of Lagrange's formula and the Lebesgue
-constant of the stencil give two bounds:
+The Carr–Madan methods take ``N = 2^{N_{pow}}`` nodes ``x_j = j h``, ``h = A / N``, and the trapezoidal rule on the whole line is a sum of waves in the
+log-strike,
 
 ```math
-\left|e^{-i v k} - \Pi_6 e^{-i v \cdot}\right| \leq \min\left(L_6 (v \delta_k)^6,\ 1 + \Lambda_6\right), \qquad
-L_6 = \max_t \frac{1}{6!} \prod_{i = -2}^{3} |t - i| = \frac{5}{1024}, \qquad
-\Lambda_6 = \max_t \sum_i |\ell_i(t)| = \frac{89}{64},
+f(k) = \sum_{|j| < N} c_j\, e^{-i x_j k}, \qquad c_{-j} = \overline{c_j},
 ```
 
-both maxima at ``t = \frac12``. Beyond ``A`` the frequency is dropped, an error of 1. Both errors are thus in one integral,
+of period ``2 b = 2 \pi / h``, ``b = \pi N / A``. One FFT gives it on a grid of log-strikes, and the strikes of a market are not on it. Interpolating between the points
+adds an error that only a larger ``A`` reduces. A *non-uniform FFT* (Dutt and Rokhlin 1993; Greengard and Lee 2004) needs no interpolation: it computes this sum at any
+``k``, up to rounding.
+
+**The sum by a Gaussian.** Let ``\delta = \pi / 2A``, half of the step at which the grid would just hold the frequencies below ``A``, and ``\phi(d) = e^{-a d^2}``. Poisson's formula, for a wave of
+frequency ``\theta`` for each step, is
 
 ```math
-E(A) = \frac{c}{\pi} \int_0^\infty q(v)\, \omega\!\left(\frac{\pi v}{A}\right) dv, \qquad
-\omega(\vartheta) = \begin{cases} \min(L_6 \vartheta^6, 1 + \Lambda_6) & \vartheta < \pi, \\ 1 & \vartheta \geq \pi, \end{cases}
+\sum_{l} e^{-i \theta l} \phi(s - l) = e^{-i \theta s} \sum_{n} \hat\phi(\theta - 2 \pi n)\, e^{2 \pi i n s}, \qquad
+\hat\phi(\theta) = \sqrt{\pi / a}\; e^{-\theta^2 / 4a}.
 ```
 
-computed as [above](#Tail-of-a-frequency-integral), and ``E(A) = \varepsilon / 2`` is solved by bisection in ``\log A``.
+Only ``n = 0`` matters if ``\hat\phi`` is small beyond ``2 \pi - |\theta|``. With ``\theta_j = x_j \delta`` and ``s = k / \delta``, dividing each coefficient by ``\hat\phi(\theta_j)`` gives
+
+```math
+f(k) = \sum_l g_l\, \phi\!\left(\frac{k}{\delta} - l\right) + \text{error}, \qquad g_l = \sum_{|j| < N} \frac{c_j}{\hat\phi(\theta_j)}\, e^{-i \theta_j l},
+```
+
+and the ``g_l`` are one FFT of ``4 N`` points, periodic in ``l``: any log-strike is on the grid.
+
+**Its error.** The ``m`` points on each side of the strike are summed and the others left out. The largest ``|\theta_j|`` is ``\pi / 2``, so the two errors, for each ``|c_j|``, are of the order of
+
+```math
+\frac{\hat\phi(2 \pi - \theta)}{\hat\phi(\theta)} = e^{-\pi (\pi - \theta) / a} \leq e^{-\pi^2 / 2a}, \qquad \phi(m) = e^{-a m^2} .
+```
+
+With ``a = 3 \pi / 4m`` they are ``e^{-2.09 m}`` and ``e^{-2.36 m}``. The package takes ``m = 16`` in `Float64` and ``m = 8`` in `Float32`, below the rounding of the type, and more in `BigFloat`.
+The first bound is for the frequency ``A``, where ``c_j`` has already decayed. So `CarrMadanLewisMethod(A, Npow)` gives the prices of `LewisMethod` on the same nodes:
 
 ```@example error_control
-nodes = -2:3
-ℓ(i, t) = prod((t - j) / (i - j) for j in nodes if j != i)
-ts = 0:0.001:1
-(L₆ = maximum(prod(abs(t - i) for i in nodes) / factorial(6) for t in ts), Λ₆ = maximum(sum(abs(ℓ(i, t)) for i in nodes) for t in ts)), (5 / 1024, 89 / 64)
+smile = EuropeanOptionSmile(T, collect(60.0:10.0:160.0), trues(11))
+prices(method) = pricer(BlackScholesProcess(σ), Underlying(S0, d), ZeroRate(r), method, smile)
+maximum(abs, prices(CarrMadanLewisMethod(60.0, 7)) - prices(LewisMethod(60.0, 2 * 2^7 + 1)))
 ```
+
+**The weights at a strike.** With ``t`` the distance from the point on the left, ``\phi(t - j) = e^{-a t^2} e^{-a j^2} \left(e^{2 a t}\right)^j``: the sum is a polynomial in ``e^{2 a t}``, whose
+coefficients are the values around the strike and constants. Two exponentials for each strike, then Horner's scheme. The cost is ``O(N \log N + m M)`` for ``M`` strikes, against the ``O(N M)`` of
+`LewisMethod`.
+
+**Truncation.** The modulus of the integrand beyond ``A``, as for [Lewis](#Tail-of-a-frequency-integral): ``A`` is the smallest frequency whose tail is ``\varepsilon / 2``.
 
 **Aliasing.** The result has period ``2 b`` in the log-strike.
 
@@ -507,7 +521,7 @@ The recurrences that sum the series are covered in [Series of a smile](@ref).
 | Chernoff ends, for every ``s`` found by the search | proved, for the declared moments |
 | Aliasing of Lewis and Carr–Madan | proved, for the declared moments, where each copy is at most half of the one before |
 | Cost of the paths outside the COS range | proved, up to the 1% of its searches in ``s`` (about ``10^{-4}`` of the ends) |
-| Lagrange interpolation error on each frequency | proved |
+| Sum of the Carr–Madan methods at the strikes | proved, below rounding |
 | Tail of the frequency integrals (truncation, series) | estimate: a quadrature on ``[10^{-3}, 10^6]`` of a proved bound |
 | Sum of the COS terms by an integral | estimate, close where ``\pi / W`` is short against the decay of ``\varphi`` |
 | `gradient_tolerance` | estimate: the weight has the size of ``\theta\, \partial_\theta \psi_T``, it does not bound it |

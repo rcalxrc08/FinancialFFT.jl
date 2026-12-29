@@ -23,6 +23,9 @@
 - R. W. Lee, *Option Pricing by Transform Methods: Extensions, Unification, and Error Control*, Journal of Computational
   Finance 7(3), 51–86, 2004. Bounds of the truncation and of the sampling error of the Fourier methods from the moments of the
   model ([Error control](error_control.md)).
+- A. Dutt and V. Rokhlin, *Fast Fourier Transforms for Nonequispaced Data*, SIAM Journal on Scientific Computing 14(6), 1368–1393, 1993,
+  and L. Greengard and J.-Y. Lee, *Accelerating the Nonuniform Fast Fourier Transform*, SIAM Review 46(3), 443–454, 2004. The FFT whose values are exact
+  at any strike ([FFT and the sum at the strikes](@ref)).
 - L. N. Trefethen and J. A. C. Weideman, *The Exponentially Convergent Trapezoidal Rule*, SIAM Review 56(3), 385–458,
   2014. Why the trapezoidal rule converges geometrically on the Lewis line.
 - G. Junike and K. Pankrashkin, *Precise Option Pricing by the COS Method – How to Choose the Truncation Range*, Applied

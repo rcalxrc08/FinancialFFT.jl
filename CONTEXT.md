@@ -6,7 +6,7 @@ Find the task, open the contract it points to, and load only the inputs listed t
 |:--|:--|
 | Method type hierarchy, the scalar AD hooks (`v_value_mod`, `sqrt_mod`, `sincos_mod`, …) | `src/01_hooks/CONTEXT.md` |
 | The Chernoff truncation range, `brent_root`, `exponential_moment_bound` | `src/02_range/CONTEXT.md` |
-| Grids and float types, `brfft_mod` and FFT plans, Clenshaw sums, strike interpolation, payoff conversions | `src/03_utils/CONTEXT.md` |
+| Grids and float types, `brfft_mod` and FFT plans, Clenshaw sums, the FFT methods' sum at the strikes, payoff conversions | `src/03_utils/CONTEXT.md` |
 | Characteristic exponents of the processes, a new process | `src/04_charexp/CONTEXT.md` |
 | Carr-Madan, Carr-Madan-Lewis, parameters from a tolerance, Lewis, COS, control variate, `pricer` | `src/05_methods/CONTEXT.md` |
 | `density`, `CosDensity`, `FFTDensity`, the density pricer | `src/06_densities/CONTEXT.md` |

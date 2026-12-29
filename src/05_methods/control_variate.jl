@@ -153,7 +153,7 @@ function difference_size(method::LewisMethod{<:Tolerance}, difference, und, zero
     return @set method.grid = lewis_grid(A_min, difference_aliasing_distance(difference, setup, one(setup.ε) / 2, opt), method.grid)
 end
 
-# CarrMadanMethod(ε): half of ε for the interpolation and the truncation, a quarter for each side of the aliasing.
+# CarrMadanMethod(ε): half of ε for the truncation, a quarter for each side of the aliasing.
 function difference_size(method::CarrMadanMethod{<:Tolerance}, difference, und, zero_rate, opt)
     FT, T, S0, rT, dT, K_min, K_max, corr, ε = fft_error_setup(difference.model, und, zero_rate, opt, method.grid.ε)
     F0 = S0 * exp(-dT)
@@ -166,8 +166,7 @@ function difference_size(method::CarrMadanMethod{<:Tolerance}, difference, und, 
     # the price is F0 exp(-α k) times the damped call, k = log(K / F), divided by K for a binary
     scale = F0 * exp(-α_d * (log(K_min / S0) - rT + dT)) / (opt isa BinaryPayoff ? K_min : one(FT))
     setup = (; T, rT, F0, K_min, K_max, ε)
-    A_min = interpolation_frequency_bound(modulus, scale, ε / 2, ε)
-    # the strike grid [-b, b) has to hold the strikes and the six nodes around them: the copies of a difference can be closer than a far strike
-    b_strikes = max(abs(log(K_min / S0)), abs(log(K_max / S0))) + 4 * (pi / A_min)
-    return @set method.grid = fft_grid_parameters(A_min, max(difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2, b_strikes), method.grid.size_max, ε)
+    A_min = truncation_frequency_bound(modulus, scale, ε / 2, ε)
+    # the strikes can be further than the copies of a difference: the sum is periodic, and exact at any of them
+    return @set method.grid = fft_grid_parameters(A_min, difference_aliasing_distance(difference, setup, 1 + α_d, opt) / 2, method.grid.size_max, ε)
 end
