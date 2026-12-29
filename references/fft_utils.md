@@ -87,8 +87,10 @@ the FFT output (#39, #88). The mathematics is in `docs/src/error_control.md`, "F
 
 - The coefficients times `gridding_weight` (constants, with the other weights), `N + 1` zeros after them (`gridding_padded`: written into one array, since Enzyme asks for runtime activity on a `vcat` with constant zeros), `brfft_mod` of length `4N`, then `grid_sum` at `log(K / S0)`. The grid starts at 0 and is periodic: no
   sign `(-1)^j` centres it, and a strike is never outside.
-- `grid_sum` gathers the `2m` values around each strike once, as a matrix with a row for each strike, and sums them by Horner's scheme in `exp(2a t)`, four columns in a broadcast. Measured on 99 strikes and 2048 points
-  (i7-8550U, busy, 2026-12-28): 24 μs, a loop over the strikes 23, one exponential for each weight 91-150. The remainder of the index is computed once for each strike: in the broadcast of the matrix it costs four times the rest.
+- `grid_sum_broadcast` gathers the `2m` values around each strike once, as a matrix with a row for each strike, and sums them by Horner's scheme in `exp(2a t)`, four columns in a broadcast. Measured on 99 strikes and 2048 points
+  (i7-8550U, busy, 2026-12-28): 24 μs, one exponential for each weight 91-150. The remainder of the index is computed once for each strike: in the broadcast of the matrix it costs four times the rest.
+- `grid_sum` of plain numbers on the host is a loop over the strikes with the four Horner sums interleaved: 7 μs on 100 strikes for 21, 0.78 ms on 10 000 for 3.3. The broadcast is for the device, dual numbers, Zygote and
+  Mooncake; Enzyme differentiates the loop.
 - `m` is 16 in Float64, 8 in Float32, from `eps`; it is even because of the blocks of four.
 - A kernel of narrower support (Kaiser-Bessel, the exponential of a semicircle, 14 values in place of 32) has a singular derivative at the end of the support, where the spot falls.
 - NFFT.jl, NonuniformFFTs.jl and FINUFFT.jl have no methods for the number types of every back-end.
