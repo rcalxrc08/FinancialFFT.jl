@@ -56,7 +56,8 @@ Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.cos_smile_put), Val{P}
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.heston_exponent_values), DenseVector{Complex{T}}, T, T, T, T, T, T} where {T <: IEEEFloat}
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.heston_exponents), DenseVector{Complex{T}}, DenseVector{Complex{T}}, DenseVector{Complex{T}}, DenseVector{Complex{T}}, DenseVector{Complex{T}}, T, T} where {T <: IEEEFloat}
 # The pricers pass their arguments of the exponent as a broadcast not evaluated yet, which has no rule: an array for the differentiated code.
-Mooncake.@mooncake_overlay FinancialFFT.heston_exponent_values(imv::Base.Broadcast.Broadcasted, numbers::Vararg{IEEEFloat, 6}) = FinancialFFT.heston_exponent_values(copy(imv), numbers...)
+# materialize and not copy: on the device Mooncake has a rule for the first only (Mooncake 0.5.81, from Julia 1.11).
+Mooncake.@mooncake_overlay FinancialFFT.heston_exponent_values(imv::Base.Broadcast.Broadcasted, numbers::Vararg{IEEEFloat, 6}) = FinancialFFT.heston_exponent_values(Base.materialize(imv), numbers...)
 # The Clenshaw sums of the CPU (COS and Lewis smiles, the CosDensityMethod density) in reverse mode (#111): derived by
 # Mooncake, the recurrence pushed every term of every strike on its stacks; these rules run the O(N) pullback of the
 # ChainRules rule, adding into the tangents of the coefficients (through @from_rrule, an array of N per strike).
