@@ -44,6 +44,41 @@ function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(Finan
     return (EnzymeRules.width(config) == 1 ? only(z̄s) : z̄s,)
 end
 
+# The Heston exponent at one node, from the derivatives that the ChainRules rule of the grid uses: one sqrt, one exp and one log for the value
+# and all of them. It is holomorphic in each argument: the cotangent of an argument is conj(∂) times that of the result. For
+# plain numbers only: the cotangent of a dual number is not a product of dual numbers.
+heston_partials_at(args) = FinancialFFT.heston_value_and_partials(map(a -> a.val, args)...)
+heston_tangent(∂, x::Const, lane) = zero(∂)
+heston_tangent(∂, x, lane) = ∂ * lane(x.dval)
+function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(FinancialFFT.heston_exponent)}, ::Type{<:Annotation}, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:IEEEFloat}, 6})
+    args = (imv, numbers...)
+    EnzymeRules.needs_shadow(config) || return EnzymeRules.needs_primal(config) ? FinancialFFT.heston_exponent(map(a -> a.val, args)...) : nothing
+    ψ, ∂... = heston_partials_at(args)
+    W = EnzymeRules.width(config)
+    dψs = ntuple(i -> sum(map((∂ⱼ, x) -> heston_tangent(∂ⱼ, x, d -> W == 1 ? d : d[i]), ∂, args)), Val(W))
+    EnzymeRules.needs_primal(config) || return unlanes(config, dψs)
+    return W == 1 ? Duplicated(ψ, only(dψs)) : BatchDuplicated(ψ, dψs)
+end
+function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.heston_exponent)}, ::Type{<:Active}, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:IEEEFloat}, 6})
+    ψ, ∂... = heston_partials_at((imv, numbers...))
+    return EnzymeRules.AugmentedReturn(EnzymeRules.needs_primal(config) ? ψ : nothing, nothing, ∂)
+end
+# A constant result (a derivative in the spot alone): the value, and no cotangent for the arguments.
+function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.heston_exponent)}, ::Type{<:Const}, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:IEEEFloat}, 6})
+    return EnzymeRules.AugmentedReturn(EnzymeRules.needs_primal(config) ? FinancialFFT.heston_exponent(imv.val, map(a -> a.val, numbers)...) : nothing, nothing, nothing)
+end
+heston_cotangent(x::Const, ∂, ψ̄s, config) = nothing
+heston_cotangent(x::Active, ∂, ψ̄s, config) = unlanes(config, map(ψ̄ -> project_as(x.val, conj(∂) * ψ̄), ψ̄s))
+project_as(::Real, x̄) = real(x̄)
+project_as(::Complex, x̄) = x̄
+function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.heston_exponent)}, dret, ∂, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:IEEEFloat}, 6})
+    ψ̄s = dret isa Active ? (dret.val,) : map(d -> d.val, dret)
+    return map((x, ∂ⱼ) -> heston_cotangent(x, ∂ⱼ, ψ̄s, config), (imv, numbers...), ∂)
+end
+function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.heston_exponent)}, ::Type{<:Const}, ::Nothing, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:IEEEFloat}, 6})
+    return map(x -> heston_cotangent(x, zero(imv.val), ntuple(_ -> zero(imv.val), Val(EnzymeRules.width(config))), config), (imv, numbers...))
+end
+
 # Enzyme cannot differentiate through the FFTW plans (foreign calls). Both transforms of the pricers are linear maps y = L x:
 # the tangent is L ẋ, with one plan for the primal and every tangent, and the adjoint adds Lᵀ ȳ to the cotangent of x.
 const ComplexVector = Vector{<:Complex{<:IEEEFloat}}

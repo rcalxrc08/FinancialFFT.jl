@@ -557,3 +557,19 @@ were set at the same time.
 - **Rejected:** a wider Lagrange stencil on the same grid (its error on a frequency is a power of the step times the frequency: at `A / 2`, 12 points still miss 0.5% of the term); the chirp z-transform, which needs strikes equally
   spaced in the logarithm; a kernel of narrower support, and NFFT.jl, NonuniformFFTs.jl, FINUFFT.jl (`fft_utils.md`).
 - **Status:** active; replaces D-004, and the part of D-011 on the strike step.
+
+## D-037 (2026-12-29, #205) Every back-end takes the partials of the Heston exponent from one function
+
+- **Decision:** `heston_value_and_partials` (D-031), so far the rule of Zygote, is also that of the other back-ends: Mooncake takes the ChainRules rules of `heston_exponent_values` and `heston_exponents`, ForwardDiff
+  and Enzyme have a method and rules of the kernel `heston_exponent` at one node. ReverseDiff and the series keep the kernel.
+- **Why:** the exponent is most of a Heston gradient: more than half of Mooncake's gradient of FinancialCalibrator's loss. Its value and its seven partials take one `sqrt`, one `exp` and one `log`; the back-ends differentiated each
+  of the operations of the kernel, complex products and divisions of dual numbers included.
+- **Time** (idle i7-8550U, Julia 1.13.4, a DAX surface of 99 quotes with `CosMethod(1e-6)`): the exponent of one maturity, gradient in the five parameters, ForwardDiff 28.9 to 16.8 μs, Mooncake 54.2 to 24.4, Enzyme in reverse mode 54.0 to
+  23.8, in forward mode 31.1 to 24.9. The gradient of FinancialCalibrator's loss: 454 to 362 μs, 796 to 561, 752 to 535, 483 to 438. Zygote as before.
+- **Mooncake** records a broadcast without a rule element by element. The pricers pass the arguments of the exponent as a broadcast not evaluated yet, to which no rule applies: an overlay evaluates it, in the code that Mooncake compiles only.
+- **ForwardDiff:** the method is for a model whose parameters are all dual numbers of one tag and one length, as `FinancialMonteCarlo` promotes them. Nested dual numbers go through it once for each level. Any other mixture
+  takes the kernel, with the same numbers.
+- **Enzyme:** plain numbers only; dual numbers inside Enzyme take the method of ForwardDiff, which it differentiates. A constant result (a derivative in the spot alone) has rules of its own: Enzyme does not fall back to
+  the code of a function with a rule, and stopped with a `MethodError` without them.
+- **Consequences:** a change of the exponent changes `heston_value_and_partials` too; `test/gradients_test.jl` and `test/enzyme_test.jl` compare every back-end with differences and with ForwardDiff.
+- **Status:** active, extends D-031

@@ -23,6 +23,25 @@ end
 # the plans kept by a pricing plan are those of one vector: the batch is planned here
 brfft_mod(x::AbstractVector{Complex{ForwardDiff.Dual{Tg, T, N}}}, transform::RealTransform) where {Tg, T <: Real, N} = brfft_mod(x, transform_length(transform))
 
+# The Heston exponent at one node, from the derivatives that the ChainRules rule of the grid uses: one sqrt, one exp and one log, without
+# partials, then a combination of seven complex numbers for each partial. The numbers are those of a model whose parameters are all dual; other
+# mixtures, and two levels of duals that meet here, take the kernel itself.
+dual_value(x) = x
+dual_value(x::ForwardDiff.Dual) = ForwardDiff.value(x)
+dual_value(x::Complex{<:ForwardDiff.Dual}) = complex(ForwardDiff.value(real(x)), ForwardDiff.value(imag(x)))
+@inline add_partial(s, ∂, x, k) = s
+@inline add_partial(s, ∂, x::ForwardDiff.Dual, k) = @muladd ∂ * ForwardDiff.partials(x, k) + s
+@inline add_partial(s, ∂, x::Complex{<:ForwardDiff.Dual}, k) = @muladd ∂ * complex(ForwardDiff.partials(real(x), k), ForwardDiff.partials(imag(x), k)) + s
+@inline add_partials(s, ::Tuple{}, ::Tuple{}, k) = s
+@inline add_partials(s, ∂::Tuple, x::Tuple, k) = add_partials(add_partial(s, first(∂), first(x), k), Base.tail(∂), Base.tail(x), k)
+@inline function FinancialFFT.heston_exponent(imv::Union{Complex{D}, Complex{<:Base.IEEEFloat}}, κ_s::D, ρσ::D, σ²::D, adj_κθ::D, v0::D, T::Union{D, Base.IEEEFloat}) where {Tg, V, N, D <: ForwardDiff.Dual{Tg, V, N}}
+    args = (imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+    partials = FinancialFFT.heston_value_and_partials(map(dual_value, args)...)
+    ψ, ∂ = first(partials), Base.tail(partials)
+    dψ = ntuple(k -> add_partials(zero(ψ), ∂, args, k), Val(N))
+    return complex(ForwardDiff.Dual{Tg}(real(ψ), map(real, dψ)), ForwardDiff.Dual{Tg}(imag(ψ), map(imag, dψ)))
+end
+
 # The sums of a CPU smile with dual coefficients and dual points (#128). S(c, θ) = Σ_k c_k exp(i k θ) has
 # ∂S/∂θ = S(i k c, θ), so the partials of θ become one more partial of the coefficients, the sum runs at the plain
 # values of θ, and ∂_j S = (∂_j S)|θ fixed + ∂_j θ ∂S/∂θ. A recurrence with dual t = 2 cos θ costs about twice one with a

@@ -36,6 +36,18 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
+    # The rule of the Heston exponent (D-037): in every parameter and the maturity, in some of them, and in the spot alone, where the exponent is constant.
+    @testset "Heston $(nameof(typeof(method))), $inputs, $mode_name" for method in (CosMethod(1e-10), LewisMethod(1e-10)), inputs in ("all", "some", "spot"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
+        heston(S0, σ, σ₀, κ, ρ, θ, T) = pricer(HestonProcess(σ, σ₀, 0.0, κ, ρ, θ), Underlying(S0, 0.01), ZeroRate(0.02), method, EuropeanOption(T, 105.0))
+        price, x0 = if inputs == "all"
+            (x -> heston(x[1], x[2], x[3], x[4], x[5], x[6], x[7])), [100.0, 0.3, 0.2, 1.5, -0.7, 0.04, 0.8]
+        elseif inputs == "some"
+            (x -> heston(100.0, 0.3, x[1], 1.5, x[2], 0.04, 0.8)), [0.2, -0.7]
+        else
+            (x -> heston(x[1], 0.3, 0.2, 1.5, -0.7, 0.04, 0.8)), [100.0]
+        end
+        @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-10
+    end
     # CosMethod outside SerialMode: the path of the GPU on arrays of the host, one for an option and one for a smile (#155). A
     # guard on the frequency u = 0 in the vanilla smile gave a NaN in reverse mode (an ifelse).
     @testset "CosMethod(24), MultiThreading, $(nameof(option_type)), $shape, $mode_name (#155)" for (option_type, smile_type) in ((EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile), (BinaryEuropeanOption, FinancialMonteCarlo.BinaryEuropeanOptionSmile)), shape in ("option", "smile"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)

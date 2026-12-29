@@ -16,6 +16,7 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
   memory, forward modes and Mooncake 5-17% faster, Enzyme reverse 2-10% slower; Zygote differentiates it 10-13 times
   slower, so it has a ChainRules rule, on `heston_exponent_values` (the constants as arguments): the value and the closed-form partials in one
   broadcast (`heston_value_and_partials`), the six cotangents of the constants in one reduction (D-031). The partials are those of the plans (`heston_transient_partials`).
+  Mooncake takes the same rule, ForwardDiff and Enzyme the same partials at each node (D-037).
 - Its ChainRules `rrule` (Zygote) takes the value and the pullback of `characteristic_exponent_vi` from one
   `rrule_via_ad` in the forward pass (#77; recomputing it in the pullback cost 5-25% of a gradient, CPU and GPU, Float64
   and Float32).
