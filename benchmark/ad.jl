@@ -39,7 +39,7 @@ function measure(thunk)
 end
 ratio(t, t0) = isnothing(t) ? "fails" : string(round(t / t0; sigdigits = 2))
 
-const METHODS = ["LewisMethod(600, 20000)" => LewisMethod(600.0, 20000), "CosMethod(2^12)" => CosMethod(2^12), "CarrMadanLewisMethod(600, 16)" => CarrMadanLewisMethod(600.0, 16), "CarrMadanMethod(400, 18)" => CarrMadanMethod(400.0, 18), "CosDensityMethod()" => CosDensityMethod(), "FFTDensityInverter()" => FFTDensityInverter()]
+const METHODS = ["LewisMethod(600, 20000)" => LewisMethod(600.0, 20000), "CosMethod(2^12)" => CosMethod(2^12), "CarrMadanLewisMethod(400, 12)" => CarrMadanLewisMethod(400.0, 12), "CarrMadanMethod(400, 12)" => CarrMadanMethod(400.0, 12), "CosDensityMethod()" => CosDensityMethod(), "FFTDensityInverter()" => FFTDensityInverter()]
 
 function methods_table()
     names = first.(GRADIENTS)

@@ -68,8 +68,8 @@ The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | `LewisMethod(600, 20000)` | 283 μs | 6.2 | 6.4 | 150 | **1.8** | 230 | 36 | 3.8 | 8.1 | 2.5 | 2.2 |
 | `CosMethod(2^12)` | 351 μs | 3.2 | 4.0 | 41 | **1.3** | 47 | 6.0 | 6.2 | 6.9 | **1.3** | 1.8 |
-| `CarrMadanLewisMethod(600, 16)` | 4.8 ms | 6.5 | 13 | 100 | 3.8 | 84 | 13 | 10 | 4.6 | 3.4 | **2.4** |
-| `CarrMadanMethod(400, 18)` | 23 ms | 12 | 18 | 110 | 4.7 | 160 | 18 | 7.1 | 6.0 | 3.3 | **2.3** |
+| `CarrMadanLewisMethod(400, 12)` | 311 μs | 5.6 | 9.5 | 68 | 3.3 | 97 | 13 | 3.5 | 3.8 | 2.8 | **2.3** |
+| `CarrMadanMethod(400, 12)` | 357 μs | 5.3 | 8.8 | 61 | 3.1 | 85 | 15 | 3.4 | 3.0 | **2.3** | 3.4 |
 | `CosDensityMethod()` | 89 μs | 3.2 | 3.4 | 9.9 | **1.1** | 14 | 1.3 | 3.0 | 1.7 | 1.6 | 1.7 |
 | `FFTDensityInverter()` | 364 μs | 5.7 | 10 | 140 | 3.6 | 130 | 15 | 4.9 | 8.8 | **2.7** | 3.2 |
 
@@ -96,8 +96,8 @@ method (in brackets the relative error against the Float64 gradient on the CPU):
 |:--|--:|--:|--:|--:|:--|
 | `LewisMethod(400, 4001)` | 361 μs | **2.6** (3e-6) | 5.6 (1e-6) | 7.8 (2e-6) | fails |
 | `CosMethod(2^10)` | 484 μs | **1.2** (5e-6) | 3.5 (6e-6) | 4.9 (1e-5) | fails |
-| `CarrMadanLewisMethod(400, 14)` | 1.5 ms | **2.1** (3e-6) | 3.5 (4e-6) | 4.3 (3e-6) | fails |
-| `CarrMadanMethod(400, 16)` | 1.7 ms | **4.9** (9e-6) | 6.1 (8e-6) | 7.4 (8e-6) | fails |
+| `CarrMadanLewisMethod(400, 12)` | 785 μs | **1.4** (6e-7) | 5.2 (2e-6) | 9.0 (3e-6) | fails |
+| `CarrMadanMethod(400, 12)` | 821 μs | **1.4** (3e-7) | 5.0 (2e-7) | 8.8 (2e-7) | fails |
 | `CosDensityMethod()` | 546 μs | **1.1** (7e-6) | 4.0 (4e-6) | 5.7 (8e-6) | fails |
 | `FFTDensityInverter()` | 1.7 ms | **2.9** (8e-5) | 7.7 (7e-5) | 4.4 (7e-5) | fails |
 
@@ -109,19 +109,19 @@ and the Heston tasks with `CosMethod(2^10)` (a price takes 226 μs, a smile 462 
 | gradient of the sum of a smile of 101 strikes, 7 inputs | **1.2** | 3.8 |
 | Jacobian of a smile, 101 × 7 | **1.2** | 320 |
 
-Both tables are of 2026-12-26, except the column of Enzyme. Heston and the COS smile have reverse rules for the whole formula
+Both tables are of 2026-12-26, except the column of Enzyme and the rows of the two Carr–Madan methods (2026-12-29). Heston and the COS smile have reverse rules for the whole formula
 ([#160](https://github.com/rcalxrc08/FinancialFFT.jl/issues/160)), so a Zygote gradient launches 32 kernels with `CosMethod`, where it launched 133; the other models launch 34 to 54. Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
 what runs after it. `CosDensityMethod` prices with the Simpson sums in closed form
 ([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)): its gradients take about 1 MB on the device, where
-the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis, COS and the
-Carr–Madan methods, at prices 1.1 to 2 times those in Float32 (`CosDensityMethod`: price 1.6 ms, ForwardDiff 1.3,
+the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis and COS,
+at prices 1.1 to 2 times those in Float32 (`CosDensityMethod`: price 1.6 ms, ForwardDiff 1.3,
 Zygote 4.3, Mooncake 3.5 prices).
 
 The tables leave out the first call, which compiles the derivative. In a new session, the first gradient of a
 `CosMethod` price takes, including the compilation of the price itself (4.1 s): DualNumbers 5.0 s, ForwardDiff 5.2 s,
 HyperDualNumbers 6.3 s, ReverseDiff 9.3 s, TaylorN 25 s, Zygote 55 s, Mooncake 116 s (with the preparation of its
 cache, which the tables leave out too), Enzyme 63 s in forward and 65 s in reverse mode (compilation times measured
-before the CPU tables, which are of 2026-12-04).
+before the CPU tables, which are of 2026-12-04, and the rows of the Carr–Madan methods of 2026-12-29).
 
 Which back-end to use:
 

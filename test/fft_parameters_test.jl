@@ -8,7 +8,7 @@
     iscall = [isodd(i) for i in eachindex(Ks)]
     constructors = ("CarrMadanMethod" => CarrMadanMethod, "CarrMadanLewisMethod" => CarrMadanLewisMethod, "LewisMethod" => LewisMethod, "CosMethod" => CosMethod)
     # a node budget too small for ε = 1e-10
-    too_few_nodes = Dict("CarrMadanMethod" => (Npow_max = 8,), "CarrMadanLewisMethod" => (Npow_max = 8,), "LewisMethod" => (N_max = 101,), "CosMethod" => (N_max = 10,))
+    too_few_nodes = Dict("CarrMadanMethod" => (Npow_max = 6,), "CarrMadanLewisMethod" => (Npow_max = 6,), "LewisMethod" => (N_max = 101,), "CosMethod" => (N_max = 10,))
     smiles(T) = (:vanilla => FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, iscall), :binary => FinancialMonteCarlo.BinaryEuropeanOptionSmile(T, Ks, iscall))
     # the method with the size that the tolerance gives for this model and payoff
     resolved(method, model, zr, opt; und) = FinancialFFT.fixed_size(method, model, und, zr, opt)
@@ -209,11 +209,11 @@
         @test maximum(abs.(pricer(model, und0, zr0, method, opt) .- pricer(model, und0, zr0, CosMethod(2^14), opt))) < 1e-8
     end
     # The aliasing bound rests on this: the trapezoidal weights (#104) add copies of the damped call at the multiples of 2b
-    # (b = π 2^Npow / A, the half-width of the strike grid), with weight 1, and none at the odd multiples of b, which
-    # Simpson's weights added with weight -1/3. A small b makes them dominate the error, which they predict up to the
-    # interpolation error.
+    # (b = π 2^Npow / A, half of the period of the prices), with weight 1, and none at the odd multiples of b, which
+    # Simpson's weights added with weight -1/3. A small b makes them dominate the error, which they predict to rounding: the sum at the
+    # strikes adds nothing (#165; 4e-7 with the interpolation of before).
     @testset "trapezoidal copies at the period" begin
-        # b = 4.02; A = 200 keeps the interpolation error of the copies (which vary fast in k) at 4e-7 (3e-5 at A = 100)
+        # b = 4.02
         sigma, T, α, A, Npow = 0.2, 1.0, 0.75, 200.0, 8
         model = BlackScholesProcess(sigma)
         b = π * 2^Npow / A
@@ -223,6 +223,29 @@
         opt = FinancialMonteCarlo.EuropeanOptionSmile(T, S0 .* exp.(ks), fill(true, length(ks)))
         error = pricer(model, und, zero_rate, CarrMadanMethod(A, Npow, α), opt) .- call.(ks)
         @test maximum(abs.(error)) > 1e-2
-        @test maximum(abs.(error .- copies.(ks))) < 1e-5
+        @test maximum(abs.(error .- copies.(ks))) < 1e-10
+    end
+    # CarrMadanLewisMethod(A, Npow) is the sum of LewisMethod on the same nodes, computed at the strikes with an FFT (gridding.jl, #165): the
+    # same prices to rounding, on a grid too coarse for the model (the nodes of [0, 40) are not enough for these models), at the spot, whose log-strike is a point
+    # of the grid, and at strikes beyond the period. The node at A, which only LewisMethod has, is the difference left.
+    @testset "the sum of LewisMethod, $name, $payoff" for (name, model) in (("Black Scholes", BlackScholesProcess(0.4)), ("Heston", HestonProcess(0.3, 0.6, 0.0, 1.5, -0.7, 0.3))), payoff in (FinancialMonteCarlo.EuropeanOptionSmile, FinancialMonteCarlo.BinaryEuropeanOptionSmile)
+        smile(FT) = payoff(FT(2), FT[1e-3, 20, 99.9, 100, 100.1, 250, 1e4], fill(true, 7))
+        prices(FT, method) = pricer(FinancialMonteCarlo.with_parameters(model, FT.(collect(FinancialMonteCarlo.get_parameters(model)))), Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02)), method, smile(FT))
+        relative(FT, A, Npow) = maximum(abs.(prices(FT, CarrMadanLewisMethod(FT(A), Npow)) .- prices(FT, LewisMethod(FT(A), 2^(Npow + 1) + 1))) ./ max.(1, smile(FT).K))
+        @test relative(Float64, 30.0, 6) < 1e-12
+        @test relative(Float64, 60.0, 3) < 1e-11
+        @test relative(Float32, 30.0, 6) < 1e-4
+        @test eltype(prices(Float32, CarrMadanLewisMethod(30.0f0, 6))) == Float32
+    end
+    # The derivatives in the strike, the first and the second, are those of the sum too: no jump at the points of the grid (1e-8 with the interpolation).
+    @testset "derivatives in the strike, $(nameof(typeof(method)))" for method in (CarrMadanMethod(60.0, 10), CarrMadanLewisMethod(60.0, 10))
+        price(K) = pricer(BlackScholesProcess(0.2), und, zero_rate, method, EuropeanOption(1.0, K))
+        derivative(f) = K -> ForwardDiff.derivative(f, K)
+        exact(K) = blsprice(S0, K, r, 1.0, 0.2, d)
+        # the spot is a point of the grid, and the others are between two of them
+        for K in (S0, 90.0, 111.1)
+            @test abs(derivative(price)(K) - derivative(exact)(K)) < 1e-10
+            @test abs(derivative(derivative(price))(K) - derivative(derivative(exact))(K)) < 1e-10
+        end
     end
 end

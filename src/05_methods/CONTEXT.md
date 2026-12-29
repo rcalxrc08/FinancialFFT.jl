@@ -8,14 +8,14 @@ control variate on any of them; the pricing plans.
 | Load | Why |
 |:--|:--|
 | `carrmadan.jl` | `CarrMadanMethod`, `FFTGrid`, `carr_madan_weights`, `carr_madan_damping`, the parts shared with the plans: `fft_nodes`, `carr_madan_exponent`, `carr_madan_price` |
-| `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_call`, `carr_madan_lewis_price` |
-| `fft_parameters.jl` | `fixed_size` of the two methods with an FFT: interpolation, truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
+| `carrmadan_lewis.jl` | `CarrMadanLewisMethod`, `lewis_denominator`, `carr_madan_lewis_weights`, `carr_madan_lewis_call`, `carr_madan_lewis_price` |
+| `fft_parameters.jl` | `fixed_size` of the two methods with an FFT: truncation and aliasing bounds, `AliasingExponent`; `lewis_error_setup`, `lewis_aliasing_distance`, `truncation_frequency_bound` for Lewis |
 | `lewis.jl` | `LewisMethod`, `QuadratureGrid`, its `fixed_size` and `quadrature_grid`, the `pricer` of every method with a tolerance, `lewis_nodes`, `lewis_exponent`, `lewis_price`, `lewis_coefficients`, `lewis_amplitudes_phases`, `lw_integrate` |
 | `cos.jl` | `CosMethod`, `CosTerms`, `CosPlannedTerms` (the terms, tail and optima that a tolerance gives, and a plan keeps), `cos_range_and_terms` (the differentiated range, D-016) and `cos_bound_and_terms` (its constants), `cos_log_tail` (the `tail` of `CosMethod(N; tail)`), `fixed_size` (tails and `N` of `CosMethod(ε)`, the derivatives weighted in with `gradient_tolerance`, D-022), `cos_fixed_method` (the fixed form of `CosMethod(ε)` at given parameters), `cos_tails` (its range from the cost of the mirrored paths, D-030), `cos_payoff_envelope`, the range of each strike (`cos_payoff_length`, `cos_payoff_end`, D-023), the shared coefficients (`cos_density_coefficient`, `cos_series_re`, `cos_series_im`), `cos_put` (per mode: `cos_put_sum` on `cos_clenshaw_sums` in `SerialMode`, one option per strike sum, a smile through `clenshaw_exp_sums`; `cos_put_device` elsewhere, on the kernels of `src/03_utils/phased_cos_sum.jl` and `cos_payoff_sums.jl`) |
 | `control_variate.jl` | `ControlVariate`, `control_reference`, `reference_price` (the closed forms), `ModelDifference`, `difference_size` (the size of a method for a difference), `difference_method` (with what the two models share), `difference_aliasing_distance`, `moment_bound_declared` (D-029) |
 | `plans.jl` | the plans of FinancialMonteCarlo (`init`, `solve`, `with_model`, `with_market`, `widen!`): `FixedGrid` (nodes, weights, FFT plans, the exponent of a `LevyProcess` shared by the maturities, or the part of Heston's without the maturity, D-028), `SizedMethods` (the sizes chosen from a tolerance, of any method, `kept_grid`, `covers`, `grid_union`, which grows with a margin, D-032), D-024 |
 | `references/methods.md` | dispatch, quadratures, each method's design and measurements |
-| `references/fft_utils.md` | interpolation, Clenshaw, payoff conversions |
+| `references/fft_utils.md` | the sum at the strikes, Clenshaw, payoff conversions |
 | `references/gpu.md` | what runs on the device per back-end |
 | `references/autodiff.md` | constants for AD, Enzyme limits |
 

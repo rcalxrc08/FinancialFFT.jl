@@ -15,7 +15,7 @@ _Why each dependency exists, hard or weak, and its compat floor._ (Layer 3 refer
 | `IrrationalConstants` | hard | `twoπ`, `invπ` | 0.2 |
 | `LinearAlgebra` | hard (stdlib) | `dot` with the PatternVector weights of Lewis (PatternVectors 0.1.10 lazy `dot`) | 1 |
 | `Adapt` | hard | device arrays | 3, 4 |
-| `CUDA` | weak | `grid_interpolate` of a number on the device | 5, 6 |
+| `CUDA` | weak | `grid_sum` of a number on the device | 5, 6 |
 | `DualNumbers`, `HyperDualNumbers`, `ForwardDiff`, `TaylorSeries` | weak | `fft` overloads, hooks | ForwardDiff 0.10/1; TaylorSeries 0.15-0.23 |
 | `ReverseDiff` | weak | tape instructions | 1.18 (1.17 overflows the stack on complex broadcasts) |
 | `Mooncake` | weak | FFT primitives, `sqrt_mod` overlay | 0.5 |

@@ -5,6 +5,9 @@ the index an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+#165 (2026-12-28, D-036, not released): the Carr-Madan methods sum at the strikes with a non-uniform FFT, exact to rounding, in place of the interpolation: the author keeps the two methods. The README starts with `CosMethod(1e-6)`.
+Open: an FFT whose length is not a power of two, with a tolerance (up to twice fewer nodes).
+
 0.11.12 (2026-12-28, LocalRegistry): the four changes below. GPU suite 629 of 629 (MX150, CUDA 6.6.0, HyperDualNumbers 5).
 
 #167 (2026-12-28, D-035): one `Tolerance`, the sizing as the parameter of the supertype, `fixed_size` in place of `fft_grid` and the like; same numbers.

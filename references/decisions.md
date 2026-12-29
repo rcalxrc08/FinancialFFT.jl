@@ -29,7 +29,7 @@ _Architecture decisions, oldest first. Append; a reversed decision gets a new en
 - **Decision:** `grid_interpolate` with 6-point Lagrange and gathers.
 - **Why:** 65 times more accurate than the cubic spline; differentiable by every back-end, on the device.
 - **Consequences:** strike derivatives jump by ~1e-8 at the nodes (C⁰).
-- **Status:** active
+- **Status:** superseded by D-036
 
 ## D-005 (#44) Hermitian FFT density through `brfft_mod`
 
@@ -539,3 +539,21 @@ were set at the same time.
   elsewhere, and the adjoint sums its parts in another order. `@noinline` on `cos_range_and_terms` moved the ulps to other cases.
 - **Rejected:** a `Tolerance` with a type parameter for each family, which would be three types again; `size_max` checked in `Tolerance` alone, since its unit is that of the method.
 - **Status:** active
+
+## D-036 (2026-12-28, #165) The Carr-Madan methods sum at the strikes with a non-uniform FFT
+
+- **Decision:** `CarrMadanMethod` and `CarrMadanLewisMethod` evaluate their sum at the log-strikes with a non-uniform FFT of type 2 and a Gaussian (`src/03_utils/gridding.jl`: Dutt and Rokhlin 1993, Greengard and Lee 2004), in
+  place of the six-point Lagrange interpolation of the FFT output (D-004). `brfft_mod` has length `4N` instead of `2N`, and 32 values around each strike are summed instead of 6 (16 in Float32).
+- **Why:** the author keeps the two methods, and the interpolation was their weak point: its error depends on the log-strike step `π / A`, so `A` had to be 2 to 8 times larger than the integral needs, whatever `Npow`.
+- **Accuracy** (Black-Scholes, Heston, Variance Gamma, NIG, Kou, Merton): at `(400, 12)`, where the interpolation erred by 1e-9 to 2e-5, 3e-12 or better. `CarrMadanLewisMethod(A, Npow)` has the prices of
+  `LewisMethod(A, 2^(Npow + 1) + 1)`, the same nodes, to 2e-13. With a tolerance the errors are 0.13-0.3 ε, and the grids 2 to 4 times smaller.
+- **Time:** with a tolerance the prices take 0.15-0.2 of the time on 13 to 101 strikes, 0.6-0.7 on 10 000 (Heston at 1e-6, 13 strikes: 1.13 to 0.22 ms), 0.3-0.6 with the plan kept, and the Zygote gradients 0.25-0.35, with a third of the
+  memory. At a given `(A, Npow)`, where the FFT is twice as long, 1.06-1.2 on 13 strikes of Heston and Variance Gamma, 1.5 on Black-Scholes, whose exponent costs nothing. COS and Lewis as before (three alternating rounds, i7-8550U).
+- **Two forms of the sum:** plain numbers of the host are summed by a loop, four interleaved Horner sums (0.78 ms on 10 000 strikes, where the broadcast took 3.3); the device, dual numbers and the reverse rules of Zygote and
+  Mooncake take the broadcast. Enzyme differentiates the loop. `test/fft_parameters_test.jl` compares the loop with `LewisMethod` on the same nodes, the derivatives of every back-end
+  compare the broadcast.
+- **What it removes:** the bound on the interpolation error in `fft_parameters.jl`, the search of `A` by bisection, the strike grid that had to hold the strikes of a `ControlVariate`, the signs that centred the grid, the node of weight 0 at `A`.
+- **At a given `(A, Npow)`** the prices change, by the error of the interpolation. Nothing in the interface does.
+- **Rejected:** a wider Lagrange stencil on the same grid (its error on a frequency is a power of the step times the frequency: at `A / 2`, 12 points still miss 0.5% of the term); the chirp z-transform, which needs strikes equally
+  spaced in the logarithm; a kernel of narrower support, and NFFT.jl, NonuniformFFTs.jl, FINUFFT.jl (`fft_utils.md`).
+- **Status:** active; replaces D-004, and the part of D-011 on the strike step.

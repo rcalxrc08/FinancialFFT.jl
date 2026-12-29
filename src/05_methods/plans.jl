@@ -44,7 +44,7 @@ end
 function FinancialMonteCarlo.plan_structure(method::Union{CarrMadanMethod{<:FFTGrid}, CarrMadanLewisMethod{<:FFTGrid}}, model, und, zero_rate)
     FT, mode = init_float_type(method, model, und, zero_rate), FinancialMonteCarlo.execution_mode(method)
     A, N = to_float_type(FT, method.grid.A), 2^method.grid.Npow
-    return FixedGrid(A, fft_nodes(A, N, mode), nothing, real_transform(FT, 2 * N, mode))
+    return FixedGrid(A, fft_nodes(A, N, mode), nothing, real_transform(FT, 4 * N, mode))
 end
 
 # The exponent of one maturity at the nodes of the plan.
@@ -105,7 +105,7 @@ function planned_method(structure::SizedMethods{FT}, method, model, und, zero_ra
     key = payoff_key(FT, payoff)
     return @lock structure.lock get!(() -> sized_method(FT, method, model, und, zero_rate, payoff), structure.methods, key)
 end
-planned_transform(structure::SizedMethods{FT}, method) where {FT} = @lock structure.lock get!(() -> real_transform(FT, 2 * 2^method.grid.Npow, method.mode), structure.transforms, 2 * 2^method.grid.Npow)
+planned_transform(structure::SizedMethods{FT}, method) where {FT} = @lock structure.lock get!(() -> real_transform(FT, 4 * 2^method.grid.Npow, method.mode), structure.transforms, 4 * 2^method.grid.Npow)
 ChainRulesCore.@non_differentiable planned_method(::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
 ChainRulesCore.@non_differentiable planned_transform(::Any, ::Any)
 
@@ -154,13 +154,13 @@ function grid_union(chosen::QuadratureGrid, required::QuadratureGrid)
     half = ceil(Int, max(chosen.A, with_margin(required.A)) * nodes_over_A / 2)
     return QuadratureGrid(2 * half / nodes_over_A, 2 * half + 1)
 end
-# The FFT methods: A as large (the strike step π / A of the interpolation and the truncation) and the strike grid
-# [-b, b), b = π N / A, as wide (the aliasing). The union has both, the spare nodes in A, as fft_grid_parameters. No margin: a required grid has no spare
+# The FFT methods: A as large (the truncation) and the period 2b of the prices in the log-strike, b = π N / A, as long (the
+# aliasing). The union has both, the spare nodes in A, as fft_grid_parameters. No margin: a required grid has no spare
 # nodes left, and the next length is twice as long. Where it covers the chosen one it is the union, without rounding.
 covers(chosen::FFTGrid, required::FFTGrid) = chosen.A >= required.A && required.A * 2^chosen.Npow >= chosen.A * 2^required.Npow
 function grid_union(chosen::FFTGrid, required::FFTGrid)
     covers(required, chosen) && return required
-    # N / A of the wider strike grid
+    # N / A of the longer period
     N_over_A = max(2^chosen.Npow / chosen.A, 2^required.Npow / required.A)
     Npow = ceil(Int, log2(max(chosen.A, required.A) * N_over_A))
     return FFTGrid(2^Npow / N_over_A, Npow)
