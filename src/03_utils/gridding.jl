@@ -34,13 +34,14 @@ function ChainRulesCore.rrule(::typeof(gridding_padded), c::AbstractVector)
 end
 
 # The point of the grid at the left of each s (a position in steps), and the 2m indices around it, from the right to the left, one row
-# for each s. The grid is periodic: any s is on it.
+# for each s, as one vector: Mooncake has a rule for the gather on the device for a vector of indices only (0.5.74). The grid is periodic: any s is
+# on it.
 wrapped_index(i, n) = 1 <= i <= n ? i : mod1(i, n)
 function gridding_stencil(s, n, m)
     left = floor.(Int, v_value_mod.(s))
     # in steps from the first point, on its own: one division for each s
     first_index = mod.(left, n) .+ 1
-    return left, wrapped_index.(first_index .+ (m:-1:(1-m))', n)
+    return left, vec(wrapped_index.(first_index .+ (m:-1:(1-m))', n))
 end
 ChainRulesCore.@non_differentiable gridding_stencil(::Any, ::Any, ::Any)
 
@@ -58,7 +59,7 @@ gridding_horner(acc, r, g_1, g_2, g_3, g_4, φ_1, φ_2, φ_3, φ_4) = gridding_b
     left, indices = gridding_stencil(s, length(g), m)
     t = s .- left
     r = @. exp(2 * a * t)
-    values = g[indices]
+    values = reshape(g[indices], (length(k), 2 * m))
     # the terms j, …, j - 3, after those above them. The first block starts from its own first term.
     block(j, acc...) = gridding_horner.(acc..., r, view(values, :, m + 1 - j), view(values, :, m + 2 - j), view(values, :, m + 3 - j), view(values, :, m + 4 - j), gridding_factor(FT, j), gridding_factor(FT, j - 1), gridding_factor(FT, j - 2), gridding_factor(FT, j - 3))
     acc = block(m)
