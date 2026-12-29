@@ -539,3 +539,17 @@ were set at the same time.
   elsewhere, and the adjoint sums its parts in another order. `@noinline` on `cos_range_and_terms` moved the ulps to other cases.
 - **Rejected:** a `Tolerance` with a type parameter for each family, which would be three types again; `size_max` checked in `Tolerance` alone, since its unit is that of the method.
 - **Status:** active
+
+## D-037 (2026-12-29, #205) Every back-end takes the partials of the Heston exponent from one function
+
+- **Decision:** `heston_value_and_partials` (D-031), so far the rule of Zygote, is also that of the other back-ends: Mooncake takes the ChainRules rules of `heston_exponent_values` and `heston_exponents`, ForwardDiff
+  and Enzyme have a method and rules of the kernel `heston_exponent` at one node. ReverseDiff and the series keep the kernel.
+- **Why:** the exponent is most of a Heston gradient: more than half of Mooncake's gradient of FinancialCalibrator's loss. Its value and its seven partials take one `sqrt`, one `exp` and one `log`; the back-ends differentiated each
+  of the operations of the kernel, complex products and divisions of dual numbers included.
+- **Mooncake** records a broadcast without a rule element by element. The pricers pass the arguments of the exponent as a broadcast not evaluated yet, to which no rule applies: an overlay evaluates it, in the code that Mooncake compiles only.
+- **ForwardDiff:** the method is for a model whose parameters are all dual numbers of one tag and one length, as `FinancialMonteCarlo` promotes them. Nested dual numbers go through it once for each level. Any other mixture
+  takes the kernel, with the same numbers.
+- **Enzyme:** plain numbers only; dual numbers inside Enzyme take the method of ForwardDiff, which it differentiates. A constant result (a derivative in the spot alone) has rules of its own: Enzyme does not fall back to
+  the code of a function with a rule, and stopped with a `MethodError` without them.
+- **Consequences:** a change of the exponent changes `heston_value_and_partials` too; `test/gradients_test.jl` and `test/enzyme_test.jl` compare every back-end with differences and with ForwardDiff.
+- **Status:** active, extends D-031

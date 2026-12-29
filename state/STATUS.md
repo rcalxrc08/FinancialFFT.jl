@@ -1,9 +1,11 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-28
+the index an agent reads first._ Updated: 2026-12-29
 
 ## Current focus
+
+#205 (2026-12-29, D-037, not released): Mooncake, ForwardDiff and Enzyme take the partials of the Heston exponent from the function that Zygote's rule uses.
 
 0.11.12 (2026-12-28, LocalRegistry): the four changes below. GPU suite 629 of 629 (MX150, CUDA 6.6.0, HyperDualNumbers 5).
 
