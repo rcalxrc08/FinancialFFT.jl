@@ -31,6 +31,8 @@ end
 
 # The zeros after the coefficients of the Carr-Madan methods, on the CPU and on the device.
 Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.gridding_padded), DenseVector{Complex{T}}} where {T <: IEEEFloat}
+# The sum at the strikes in plain numbers is a loop, which Mooncake would record one operation at a time.
+Mooncake.@mooncake_overlay FinancialFFT.grid_sum(g::Vector{T}, h::T, k::Vector{T}) where {T <: IEEEFloat} = FinancialFFT.grid_sum_broadcast(g, h, k)
 
 # The complex sqrt of Base bitcasts its argument, which Mooncake refuses to differentiate. The overlay is only seen by Mooncake.
 # Any real type, not only IEEEFloat: Mooncake over ForwardDiff (the nested derivatives of FinancialCalibrator) meets a

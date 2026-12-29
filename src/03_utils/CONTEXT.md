@@ -24,7 +24,8 @@ Grids and float types, the FFT functions, Clenshaw sums, the sum of the Carr-Mad
 - Clenshaw: keep Reinsch's form near θ = 0, π; the `rrule`s are for Zygote only (O(N²) without them). The CPU callers
   pass the coefficients through `clenshaw_trim` once per series (not per strike): the trailing terms below
   `floatmin / eps` are dropped (#96).
-- The sum at the strikes with one gather only (its pullback is a scatter: device, every back-end).
+- The sum at the strikes with one gather only (its pullback is a scatter: device, every back-end), in `grid_sum_broadcast`; plain numbers of the host take a loop (`grid_sum`), which Enzyme differentiates and Zygote and
+  Mooncake do not see.
 
 ## Outputs
 

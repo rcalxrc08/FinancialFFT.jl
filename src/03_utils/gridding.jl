@@ -53,7 +53,7 @@ ChainRulesCore.@non_differentiable gridding_stencil(::Any, ::Any, ::Any)
 @muladd gridding_block(top, r, g_2, g_3, g_4, φ_2, φ_3, φ_4) = ((top * r + φ_2 * g_2) * r + φ_3 * g_3) * r + φ_4 * g_4
 gridding_horner(r, g_1, g_2, g_3, g_4, φ_1, φ_2, φ_3, φ_4) = gridding_block(φ_1 * g_1, r, g_2, g_3, g_4, φ_2, φ_3, φ_4)
 gridding_horner(acc, r, g_1, g_2, g_3, g_4, φ_1, φ_2, φ_3, φ_4) = gridding_block(muladd(acc, r, φ_1 * g_1), r, g_2, g_3, g_4, φ_2, φ_3, φ_4)
-@muladd function grid_sum(g, h::FT, k::AbstractArray) where {FT}
+@muladd function grid_sum_broadcast(g, h::FT, k::AbstractArray) where {FT}
     m, a = gridding_half_width(FT), gridding_exponent(FT)
     s = @. k / h
     left, indices = gridding_stencil(s, length(g), m)
@@ -69,7 +69,35 @@ gridding_horner(acc, r, g_1, g_2, g_3, g_4, φ_1, φ_2, φ_3, φ_4) = gridding_b
     # the polynomial started from r^(1 - m)
     return @. acc * exp(-a * t^2 - 2 * a * (m - 1) * t)
 end
+grid_sum(g, h, k::AbstractArray) = grid_sum_broadcast(g, h, k)
 grid_sum(g, h, k::Number) = only(grid_sum(g, h, [k]))
+# Plain numbers of the host, one point at a time: no matrix of the values around the points (5 MB for 10⁴ strikes), and three to five times
+# faster. The same polynomial, as four in r⁴ side by side. Zygote and Mooncake differentiate the broadcast instead.
+@inline wrapped_once(i, n) = i < 1 ? i + n : i > n ? i - n : i
+@muladd function grid_sum(g::Vector{FT}, h::FT, k::Vector{FT}) where {FT <: Base.IEEEFloat}
+    m, a, n = gridding_half_width(FT), gridding_exponent(FT), length(g)
+    n >= m || return grid_sum_broadcast(g, h, k)
+    factors = [gridding_factor(FT, j) for j = m:-1:(1-m)]
+    sums = similar(k)
+    @inbounds for i in eachindex(k)
+        s = k[i] / h
+        left = floor(Int, s)
+        t = s - left
+        r = exp(2 * a * t)
+        r_4 = (r * r) * (r * r)
+        right = mod(left, n) + 1 + m
+        acc_1 = acc_2 = acc_3 = acc_4 = zero(FT)
+        for j = 0:4:(2*m-4)
+            acc_1 = acc_1 * r_4 + factors[j+1] * g[wrapped_once(right - j, n)]
+            acc_2 = acc_2 * r_4 + factors[j+2] * g[wrapped_once(right - j - 1, n)]
+            acc_3 = acc_3 * r_4 + factors[j+3] * g[wrapped_once(right - j - 2, n)]
+            acc_4 = acc_4 * r_4 + factors[j+4] * g[wrapped_once(right - j - 3, n)]
+        end
+        sums[i] = (((acc_1 * r + acc_2) * r + acc_3) * r + acc_4) * exp(-a * t^2 - 2 * a * (m - 1) * t)
+    end
+    return sums
+end
+ChainRulesCore.rrule(config::ChainRulesCore.RuleConfig{>:ChainRulesCore.HasReverseMode}, ::typeof(grid_sum), g::Vector{FT}, h::FT, k::Vector{FT}) where {FT <: Base.IEEEFloat} = ChainRulesCore.rrule_via_ad(config, grid_sum_broadcast, g, h, k)
 
 # One zero on the device, of the float type of a number: the extension of CUDA has the only method, for its grid_sum
 # of a number. Declared here for the mark and for the list of src/01_hooks/constants.jl, which cannot name a function of an
