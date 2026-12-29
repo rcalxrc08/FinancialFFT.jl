@@ -207,6 +207,16 @@ heston_exponent_values(imv, κ_s, ρσ, σ², adj_κθ, v0, T) = heston_exponent
 end
 heston_argument_cotangent(partials, ψ̄) = conj(partials[2]) * ψ̄
 heston_number_cotangents(partials, ψ̄) = map(∂ -> real(conj(∂) * ψ̄), Base.tail(Base.tail(partials)))
+# One argument (the exponents of the truncation range), with the partials too: in Zygote.hessian the numbers are dual, and Zygote cannot
+# differentiate the method of the ForwardDiff extension, which builds its result as a Dual.
+function ChainRulesCore.rrule(::typeof(heston_exponent), imv::Complex, numbers::Vararg{Number, 6})
+    partials = heston_value_and_partials(imv, numbers...)
+    function heston_exponent_pullback(ψ̄_)
+        ψ̄ = ChainRulesCore.unthunk(ψ̄_)
+        return NoTangent(), heston_argument_cotangent(partials, ψ̄), heston_number_cotangents(partials, ψ̄)...
+    end
+    return first(partials), heston_exponent_pullback
+end
 function ChainRulesCore.rrule(::typeof(heston_exponent_values), imv, κ_s::Number, ρσ::Number, σ²::Number, adj_κθ::Number, v0::Number, T::Number)
     partials = heston_value_and_partials.(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
     ψ = first.(partials)

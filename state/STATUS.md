@@ -5,9 +5,11 @@ the index an agent reads first._ Updated: 2026-12-29
 
 ## Current focus
 
-#205 (2026-12-29, D-037, not released): Mooncake, ForwardDiff and Enzyme take the partials of the Heston exponent from the function that Zygote's rule uses.
+0.11.13 (2026-12-29, LocalRegistry): #205 and #165 below, and the Enzyme rules with runtime activity (#203). GPU suite 629 of 629 (MX150, 2026-12-29).
 
-#165 (2026-12-28, D-036, not released): the Carr-Madan methods sum at the strikes with a non-uniform FFT, exact to rounding, in place of the interpolation: the author keeps the two methods. The README starts with `CosMethod(1e-6)`.
+#205 (2026-12-29, D-037): Mooncake, ForwardDiff and Enzyme take the partials of the Heston exponent from the function that Zygote's rule uses.
+
+#165 (2026-12-28, D-036): the Carr-Madan methods sum at the strikes with a non-uniform FFT, exact to rounding, in place of the interpolation: the author keeps the two methods. The README starts with `CosMethod(1e-6)`.
 Open: an FFT whose length is not a power of two, with a tolerance (up to twice fewer nodes).
 
 0.11.12 (2026-12-28, LocalRegistry): the four changes below. GPU suite 629 of 629 (MX150, CUDA 6.6.0, HyperDualNumbers 5).

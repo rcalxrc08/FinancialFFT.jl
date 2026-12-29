@@ -74,18 +74,17 @@ The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``
 | `FFTDensityInverter()` | 364 μs | 5.7 | 10 | 140 | 3.6 | 130 | 15 | 4.9 | 8.8 | **2.7** | 3.2 |
 
 Heston with `CosMethod(2^10)`, whose inputs are ``(S_0, r, \sigma, \sigma_0, \kappa, \rho, \theta)``, by task (one
-price takes 251 μs, a smile of 101 strikes 502 μs):
+price takes 178 μs, a smile of 101 strikes 242 μs; 2026-12-29):
 
 | Task | DualNumbers | HyperDualNumbers | TaylorN | ForwardDiff | ReverseDiff | ReverseDiff, compiled tape | Zygote | Mooncake | Enzyme, forward | Enzyme, reverse |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| gradient of a price, 7 inputs | 17 | 22 | 54 | **2.9** | 290 | 42 | 7.6 | 7.2 | **2.9** | 3.5 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | 15 | 27 | 230 | 3.9 | 1000 | 120 | 4.5 | 9.3 | 7.4 | **3.3** |
-| Jacobian of a smile, 101 × 7 | 15 |  | 290 | **3.7** | 11000 |  | 390 |  | 7.6 | 380 |
-| gradient of the sum of a smile in its 101 strikes | 160 | 220 |  | 32 | 770 | 91 | 4.7 | 8.9 | 120 | **2.3** |
-| Hessian of a price, 7 × 7 |  | 85 | 110 | 32 | fails¹ |  | **23**² |  |  |  |
+| gradient of a price, 7 inputs | 14 | 18 | 89 | **2.6** | 510 | 67 | 2.7 | 2.9 | 3.0 | 3.0 |
+| gradient of the sum of a smile of 101 strikes, 7 inputs | 31 | 37 | 560 | 4.1 | 2000 | 270 | 4.5 | 5.0 | 5.4 | **3.8** |
+| Jacobian of a smile, 101 × 7 | 31 |  | 660 | **4.1** | 24000 |  | 330 |  | 4.7 | 480 |
+| gradient of the sum of a smile in its 101 strikes | 370 | 480 |  | 13 | 2700 | 290 | 5.0 | 6.2 | 280 | **3.7** |
+| Hessian of a price, 7 × 7 |  | 92 | 240 | 24 | 15000 |  | **17**¹ |  |  |  |
 
-¹ `ReverseDiff.hessian` nests ReverseDiff in itself, and ReverseDiff has no arithmetic between nested tracked numbers.
-² `Zygote.hessian` is forward over reverse: ForwardDiff through the reverse pass of Zygote.
+¹ `Zygote.hessian` is forward over reverse: ForwardDiff through the reverse pass of Zygote.
 
 On the GPU (`CudaMode`), in Float32: on consumer GPUs Float64 runs at a fraction of the rate of Float32 (1/32 on the
 MX150), and Float32 gradients agree with the Float64 ones to a relative 1e-6 to 1e-4, enough for a calibration. The
