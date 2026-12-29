@@ -23,9 +23,15 @@ gridding_factor(::Type{FT}, j) where {FT} = exp(-gridding_exponent(FT) * j^2)
 gridding_weight(x::FT, h::FT) where {FT} = (a = gridding_exponent(FT); sqrt(a / FT(pi)) * exp((x * h)^2 / (4 * a)))
 ChainRulesCore.@non_differentiable gridding_exponent(::Any)
 ChainRulesCore.@non_differentiable gridding_factor(::Any, ::Any)
-# The coefficients c_0, …, c_{N-1} followed by the zeros of the longer transform: the N + 1 entries up to 2N, of which brfft_mod(·, 4N) takes 2N + 1.
-gridding_zeros(c) = fill!(similar(c, length(c) + 1), zero(eltype(c)))
-ChainRulesCore.@non_differentiable gridding_zeros(::Any)
+# The coefficients c_0, …, c_{N-1} followed by the zeros of the longer transform, up to the 2N + 1 entries that brfft_mod(·, 4N) takes.
+# Written into an array of its own: with vcat(c, zeros) Enzyme finds a constant array where it stores the active one, and asks for runtime activity.
+gridding_padded(c) = copyto!(fill!(similar(c, 2 * length(c) + 1), gridding_zero(c)), c)
+gridding_zero(c) = zero(eltype(c))
+function ChainRulesCore.rrule(::typeof(gridding_padded), c::AbstractVector)
+    project_c = ChainRulesCore.ProjectTo(c)
+    gridding_padded_pullback(ȳ) = ChainRulesCore.NoTangent(), project_c(ChainRulesCore.unthunk(ȳ)[1:length(c)])
+    return gridding_padded(c), gridding_padded_pullback
+end
 
 # The point of the grid at the left of each s (a position in steps), and the 2m indices around it, from the right to the left, one row
 # for each s. The grid is periodic: any s is on it.

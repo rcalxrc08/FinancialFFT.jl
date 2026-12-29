@@ -121,7 +121,7 @@ function carr_madan_price(mcProcess, und, zero_rate, opt, ψ, v, alfa, A, transf
     drift_corr = drift_rd - corr
     # brfft_mod has the sign +i: the conjugate entries give the DFT, which is real
     coefficients = @. conj(weights * exp_or_zero(ψ + v * im * drift_corr))
-    damped = brfft_mod(vcat(coefficients, gridding_zeros(coefficients)), transform)
+    damped = brfft_mod(gridding_padded(coefficients), transform)
 
     k = @. log(opt.K / S0)
     prices = @. S0 * invπ * exp(-dT - (1 + alfa) * corr - alfa * (k - drift_rd)) * $grid_sum(damped, dk, k)

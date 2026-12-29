@@ -46,7 +46,6 @@ const CONSTANTS = (
     # the constants of the sum at the strikes
     gridding_exponent,
     gridding_factor,
-    gridding_zeros,
     fft_nodes,
     fft_float_type,
     lewis_nodes,

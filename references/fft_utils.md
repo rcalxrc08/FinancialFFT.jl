@@ -85,7 +85,7 @@ _Grids and float types, the FFT functions, Clenshaw, interpolation, payoff conve
 `gridding.jl` (#165, D-036): a non-uniform FFT of type 2 with a Gaussian, exact to rounding at any log-strike, in place of the six-point Lagrange interpolation of
 the FFT output (#39, #88). The mathematics is in `docs/src/error_control.md`, "FFT and the sum at the strikes". What to keep:
 
-- The coefficients times `gridding_weight` (constants, with the other weights), `N + 1` zeros after them (`gridding_zeros`), `brfft_mod` of length `4N`, then `grid_sum` at `log(K / S0)`. The grid starts at 0 and is periodic: no
+- The coefficients times `gridding_weight` (constants, with the other weights), `N + 1` zeros after them (`gridding_padded`: written into one array, since Enzyme asks for runtime activity on a `vcat` with constant zeros), `brfft_mod` of length `4N`, then `grid_sum` at `log(K / S0)`. The grid starts at 0 and is periodic: no
   sign `(-1)^j` centres it, and a strike is never outside.
 - `grid_sum` gathers the `2m` values around each strike once, as a matrix with a row for each strike, and sums them by Horner's scheme in `exp(2a t)`, four columns in a broadcast. Measured on 99 strikes and 2048 points
   (i7-8550U, busy, 2026-12-28): 24 μs, a loop over the strikes 23, one exponential for each weight 91-150. The remainder of the index is computed once for each strike: in the broadcast of the matrix it costs four times the rest.

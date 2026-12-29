@@ -29,6 +29,9 @@ function Mooncake.rrule!!(::CoDual{typeof(FinancialFFT.brfft_mod)}, x::CoDual{<:
     return CoDual(y, dy), brfft_pullback!!
 end
 
+# The zeros after the coefficients of the Carr-Madan methods, on the CPU and on the device.
+Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.gridding_padded), DenseVector{Complex{T}}} where {T <: IEEEFloat}
+
 # The complex sqrt of Base bitcasts its argument, which Mooncake refuses to differentiate. The overlay is only seen by Mooncake.
 # Any real type, not only IEEEFloat: Mooncake over ForwardDiff (the nested derivatives of FinancialCalibrator) meets a
 # Complex{<:Dual} here (FinancialCalibrator.jl#41).
