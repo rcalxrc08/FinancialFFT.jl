@@ -567,6 +567,7 @@ were set at the same time.
 - **Time** (idle i7-8550U, Julia 1.13.4, a DAX surface of 99 quotes with `CosMethod(1e-6)`): the exponent of one maturity, gradient in the five parameters, ForwardDiff 28.9 to 16.8 μs, Mooncake 54.2 to 24.4, Enzyme in reverse mode 54.0 to
   23.8, in forward mode 31.1 to 24.9. The gradient of FinancialCalibrator's loss: 454 to 362 μs, 796 to 561, 752 to 535, 483 to 438. Zygote as before.
 - **Mooncake** records a broadcast without a rule element by element. The pricers pass the arguments of the exponent as a broadcast not evaluated yet, to which no rule applies: an overlay evaluates it, in the code that Mooncake compiles only.
+- **Zygote** has a rule of `heston_exponent` at one node too: `Zygote.hessian` runs its reverse pass on dual numbers, and it cannot differentiate the ForwardDiff method, which builds its result as a `Dual`. The Hessian of a price takes 17 prices.
 - **ForwardDiff:** the method is for a model whose parameters are all dual numbers of one tag and one length, as `FinancialMonteCarlo` promotes them. Nested dual numbers go through it once for each level. Any other mixture
   takes the kernel, with the same numbers.
 - **Enzyme:** plain numbers only; dual numbers inside Enzyme take the method of ForwardDiff, which it differentiates. A constant result (a derivative in the spot alone) has rules of its own: Enzyme does not fall back to

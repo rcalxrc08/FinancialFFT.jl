@@ -1,5 +1,14 @@
 # FinancialFFT.jl release notes
 
+## 0.11.13 (2026-12-29)
+
+- `CarrMadanMethod` and `CarrMadanLewisMethod` sum at the strikes themselves, with a non-uniform FFT, in place of an interpolation between the points of the FFT (#165). The interpolation error is gone: the methods with a
+  tolerance need smaller grids and take 0.15 to 0.72 of the time (13 Heston strikes: 0.22 ms, it was 1.13 ms). With a fixed grid, `CarrMadanMethod(A, Npow)`, the prices change within their old error and a
+  smile takes up to 1.6 times the time: prefer a tolerance, `CarrMadanMethod(ε)`.
+- The derivatives of Heston are faster with Mooncake, ForwardDiff and Enzyme, which take the partials of the characteristic exponent from one closed form, as Zygote did (#205): the gradient of a calibration loss on 99 quotes
+  takes 0.80 of the time with ForwardDiff, 0.71 with Mooncake and Enzyme in reverse mode, 0.91 with Enzyme in forward mode. The prices do not change.
+- With `set_runtime_activity`, the Enzyme rules handle the arrays that are constant only at run time.
+
 ## 0.11.12 (2026-12-28)
 
 - `LogNormalMixture` works with every method (#82): options, binaries, smiles, surfaces and densities, on the CPU and the GPU, with every AD backend.

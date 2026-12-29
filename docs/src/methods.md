@@ -55,7 +55,7 @@ so their last bit moves with `N`, the CPU and the Julia version:
 |:--|:--|:--|
 | An option, a smile or a surface | `CosMethod(ε)`, for example `CosMethod(1e-6)` | It converges exponentially, chooses its range and its terms for the tolerance, and a smile needs no more terms than one option |
 | A reference value | `LewisMethod(600.0, 20000)` | No truncation of the law, an error at the rounding of the prices |
-| Thousands of strikes at one maturity | `CarrMadanLewisMethod(ε)`, `CarrMadanMethod(ε)` | One FFT for all the strikes: the cost does not grow with their number |
+| Thousands of strikes at one maturity | `CarrMadanLewisMethod(ε)`, `CarrMadanMethod(ε)` | One FFT for all the strikes: the cost grows slowly with their number (13 Heston strikes 0.22 ms, 10 000 strikes 1.1 ms) |
 | The same smiles many times, where COS needs many terms | `ControlVariate(LewisMethod(ε))` in a [plan](#Many-prices-of-one-model) | Fewer evaluations of the characteristic function, see [Control variate](#Control-variate) |
 | The density, or an estimator that uses it | `CosDensityMethod()`, `FFTDensityInverter()` | They price with their [`density`](@ref), see [Densities](#Densities) |
 

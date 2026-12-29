@@ -63,6 +63,8 @@ end
     @test only(Zygote.gradient(price, x0)) ≈ gradient rtol = 1e-10
     @test mooncake_gradient(price, x0) ≈ gradient rtol = 1e-10
     @test ForwardDiff.hessian(price, x0) ≈ reduce(hcat, [difference(x -> ForwardDiff.gradient(price, x), k, steps[k]) for k in eachindex(x0)]) rtol = 1e-6
+    # forward over reverse: ForwardDiff's numbers in the rules that Zygote takes, those of the truncation range too
+    @test Zygote.hessian(price, x0) ≈ ForwardDiff.hessian(price, x0) rtol = 1e-8
     some = [2, 4]
     constant_parts(y) = pricer(HestonProcess(x0[1], y[1], 0.0, x0[3], y[2], x0[5]), Underlying(100.0, 0.01), ZeroRate(0.02), method, EuropeanOption(x0[6], 105.0))
     @test ForwardDiff.gradient(constant_parts, x0[some]) ≈ gradient[some] rtol = 1e-10
