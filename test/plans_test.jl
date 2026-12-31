@@ -196,6 +196,19 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         @test maximum(abs.(solve(with_model(plan, build(optimum)), smiles[3]) .- reference)) < ε
     end
 
+    # So does a plan whose first sizes come from widen!, as those of a calibration: from its own solution it does not refine twice for a rounding (D-038).
+    @testset "sizes next to the first ones of widen!, $(name(method)), $model_name" for (method, ε) in zip(tolerances_[1:5], (1e-6, 1e-6, 1e-4, 1e-4, 1e-6)), (model_name, build, p) in (("NIG", p -> NormalInverseGaussianProcess(p...), (0.16, -0.316, 0.265)), ("Merton", p -> MertonProcess(p...), (0.122, 0.749, -0.18, 0.12)), ("Heston", p -> HestonProcess(p[1], p[2], 0.0, p[3], p[4], p[5]), (1.14, 0.208, 6.1, -0.692, 0.0522)))
+        smiles = vanilla.((0.25, 0.5, 1.0, 3.0))
+        plan = init(method, build(p), und, zero_rate)
+        @test !any([FinancialMonteCarlo.widen!(plan, smile) for smile in smiles])
+        for x in (1e-12, -1e-12, 1e-8, -1e-8, 1e-5, -1e-5, 1e-3, -1e-3)
+            model = build(p .* (1 + x))
+            @test !any([FinancialMonteCarlo.widen!(with_model(plan, model), smile) for smile in smiles])
+        end
+        reference = pricer(build(p), und, zero_rate, LewisMethod(2000.0, 40001), smiles[3])
+        @test maximum(abs, solve(plan, smiles[3]) - reference) < ε
+    end
+
     @testset "float types, $(name(method))" for method in (grids..., LewisMethod(1.0f-2), CosMethod(1.0f-2), CarrMadanMethod(1.0f-1), CarrMadanLewisMethod(1.0f-1), ControlVariate(LewisMethod(1.0f-2)))
         und32, rate32 = Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
         smile32 = FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32.(Ks), iscall)

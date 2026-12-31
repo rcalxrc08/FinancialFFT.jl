@@ -135,7 +135,7 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
   For COS the optima of the range at the first price are kept too (`KeptOptimum`, by `kept_grid`), the start of the searches at other parameters (D-028, `range.md`). `ControlVariate(CosMethod(ε))` and the others without a `difference_size`
   leave the tolerance to the method inside, which sizes every price, in a plan as in `pricer`. The type of the kept methods comes from inference (`Base.promote_op`), as that of the elements of an empty
   broadcast.
-  `widen!` checks them at the parameters of the plan and grows those that miss the tolerance, with a margin (`covers`, `grid_union`, D-032; moved
+  `widen!` checks them at the parameters of the plan and grows those that miss the tolerance, with a margin (`covers`, `grid_union`, D-032), which its first sizes have too (D-038; moved
   here from FinancialCalibrator, #47, #55 there).
 - `CosMethod(N)`, `CosDensityMethod`, `FFTDensityInverter`: the default plan, which calls `pricer`. Their frequencies
   `kπ / (b - a)` move with the range of each maturity: nothing is shared.

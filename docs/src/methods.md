@@ -279,7 +279,7 @@ What a plan keeps depends on the method:
 
 A size is chosen for the parameters of the first price. Where the parameters have moved far since, as at the end of a calibration,
 `FinancialMonteCarlo.widen!(plan, payoff)` checks it, makes it larger if it no longer meets the tolerance, and returns
-whether it did:
+whether it did. Called before the first price, it chooses the size with a small margin, so that parameters nearby need no other:
 
 ```@example methods
 tolerance_plan = init(CosMethod(1e-6), levy, und, zero_rate)

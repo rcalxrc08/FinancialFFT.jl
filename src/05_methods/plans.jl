@@ -123,12 +123,13 @@ end
 
 # The sizes at other parameters (FinancialCalibrator.jl#47, #55): kept where they cover the ones required there, else
 # replaced by ones that cover both, so that they only grow and a calibration does not move back and forth between two.
+# The first ones have the margin of grid_union too: whoever asks for them will price at other parameters (D-038).
 function FinancialMonteCarlo.widen!(model, und, zero_rate, method::AbstractIntegrationMethod, structure::SizedMethods{FT}, payoff::FourierPayoff) where {FT}
     plan_float_type(method, model, und, zero_rate, payoff.T) === FT || return false
     key = payoff_key(FT, payoff)
     required = sized_method(FT, method, model, und, zero_rate, payoff)
     return @lock structure.lock begin
-        chosen = get!(structure.methods, key, required)
+        chosen = get!(() -> with_grid(required, grid_union(method_grid(required), method_grid(required))), structure.methods, key)
         covers(method_grid(chosen), method_grid(required)) && return false
         structure.methods[key] = with_grid(chosen, grid_union(method_grid(chosen), method_grid(required)))
         true
@@ -146,6 +147,7 @@ with_margin(size) = 33 * size / 32
 
 # A tolerance that a ControlVariate leaves to its method (difference_size) is no size: nothing to grow.
 covers(::Tolerance, ::Tolerance) = true
+grid_union(chosen::Tolerance, ::Tolerance) = chosen
 # Lewis: as wide, and its nodes as close: the truncation error falls with A and the aliasing error with the spacing
 # 2A / (N - 1). The union is the wider range at the finer spacing, with an odd number of nodes, as lewis_grid.
 covers(chosen::QuadratureGrid, required::QuadratureGrid) = chosen.A >= required.A && chosen.A * (required.N - 1) <= required.A * (chosen.N - 1)

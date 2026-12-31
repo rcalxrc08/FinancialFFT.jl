@@ -574,3 +574,16 @@ were set at the same time.
   the code of a function with a rule, and stopped with a `MethodError` without them.
 - **Consequences:** a change of the exponent changes `heston_value_and_partials` too; `test/gradients_test.jl` and `test/enzyme_test.jl` compare every back-end with differences and with ForwardDiff.
 - **Status:** active, extends D-031
+
+## D-038 (2026-12-31, rcalxrc08/FinancialCalibrator.jl#137) The first sizes that `widen!` chooses have the margin of D-032
+
+- **Decision:** where a payoff has no sizes yet, `widen!` keeps the required ones with the margin of `grid_union`, as where a plan grows. The first price of a payoff still takes the exact ones: `solve` of a new plan gives
+  the numbers of `pricer`.
+- **Why:** a calibration takes its first sizes from `widen!`, checks them after its polish, and polishes again where they are short. Without a margin a step of 3e-8 was enough: the sizes grew by the margin of D-032, which moves the
+  optimum by 1e-7, and the second polish followed it. Every derivative through a calibration starts from its solution, where this was half of the work or more.
+- **Measured** (DAX, 99 quotes, FinancialCalibrator 0.9.0; evaluations with dual numbers, from the solution and once more from there): Heston 8 and 8 to 5 and 2, Merton 10 and 11 to 5 and 2, NIG 7 and 4 to 5 and 3 (`CosMethod(1e-6)`), NIG with
+  `LewisMethod(1e-6)` 5 and 2 to 2 and 2, Kou 2 as before. From 24 random starts, in all: Heston 1162 to 1107, Merton 1383 to 1380, NIG 1034 to 1045, NIG with Lewis 859 to 855, Kou 2782 to 2928; in `Float32` 1252 to 1188, 1458 to 1533, 1157 to 1151,
+  1182 to 977, 1770 to 1838. No optimum is worse.
+- **Cost:** 3% more terms or nodes in a plan whose sizes come from `widen!`.
+- **Rejected:** a polish that ends at a step of 1e-7 (in FinancialCalibrator): the derivatives of Variance Gamma lose the agreement of 1e-9 with the implicit function theorem.
+- **Status:** active, extends D-032

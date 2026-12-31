@@ -1,9 +1,11 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2026-12-29
+the index an agent reads first._ Updated: 2026-12-31
 
 ## Current focus
+
+0.11.14 (not released): the first sizes of `widen!` have a margin (D-038, rcalxrc08/FinancialCalibrator.jl#137).
 
 0.11.13 (2026-12-29, LocalRegistry): #205 and #165 below, and the Enzyme rules with runtime activity (#203). GPU suite 629 of 629 (MX150, 2026-12-29).
 
