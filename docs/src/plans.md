@@ -24,7 +24,7 @@ other = KouProcess(0.25, 0.5, 0.4, 10.0, 15.0)
 solve(with_model(plan, other), smile)
 ```
 
-The next prices took a third of the time of `pricer` with `CosMethod(1e-6)`, in tests on Kou, Merton, Normal Inverse Gaussian and Heston. In Variance Gamma the gain is small, because there most of the time is the price itself. With a fixed size, such as `CosMethod(2^12)`, a plan saves nothing.
+The next prices were 3 to 5 times faster than `pricer` with `CosMethod(1e-6)`, in tests on Kou, Merton, Normal Inverse Gaussian and Heston. In Variance Gamma the gain is small, because there most of the time is the price itself. With a fixed size, such as `CosMethod(2^12)`, a plan saves nothing.
 
 ## Differentiate through a plan
 

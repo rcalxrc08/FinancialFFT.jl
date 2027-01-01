@@ -1,6 +1,6 @@
 # Price a smile or a surface
 
-Every method prices European options and options that pay 1. Put all the strikes in one contract, and not in a loop: they share most of the work, so 101 strikes took 1.4 times as long as one.
+Every method prices European options and options that pay 1. Put all the strikes in one contract, and not in a loop: they share most of the work, so 101 strikes took 1.8 times as long as one.
 
 - **One option**: `EuropeanOption(T, K)` is a call, and `EuropeanOption(T, K, false)` a put
 - **Many strikes at one maturity**: `EuropeanOptionSmile(T, strikes, is_call)`

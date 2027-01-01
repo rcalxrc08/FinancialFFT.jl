@@ -28,7 +28,7 @@ function EnzymeRules.forward(config::EnzymeRules.FwdConfig, ::Const{typeof(Finan
     y = e * c
     EnzymeRules.needs_shadow(config) || return EnzymeRules.needs_primal(config) ? y : nothing
     W = Val(EnzymeRules.width(config))
-    dys = z isa Const ? ntuple(_ -> zero(y), W) : map(dz -> e * muladd(c, real(dz), -s * imag(dz)), lanes(config, z.dval))
+    dys = z isa Const ? ntuple(_ -> zero(y), W) : lanewise(dz -> e * muladd(c, real(dz), -s * imag(dz)), lanes(config, z.dval))
     EnzymeRules.needs_primal(config) || return unlanes(config, dys)
     return EnzymeRules.width(config) == 1 ? Duplicated(y, only(dys)) : BatchDuplicated(y, dys)
 end
@@ -39,8 +39,8 @@ end
 function EnzymeRules.reverse(config::EnzymeRules.RevConfig, ::Const{typeof(FinancialFFT.exp_mod)}, dret, tape, z::Annotation{<:Complex{<:IEEEFloat}})
     z isa Active || return (nothing,)
     e, s, c = tape
-    ȳs = dret isa Active ? (dret.val,) : map(d -> d.val, dret)
-    z̄s = map(ȳ -> complex(ȳ * e * c, -ȳ * e * s), ȳs)
+    ȳs = lanewise(d -> d.val, lanes(config, dret))
+    z̄s = lanewise(ȳ -> complex(ȳ * e * c, -ȳ * e * s), ȳs)
     return (EnzymeRules.width(config) == 1 ? only(z̄s) : z̄s,)
 end
 
@@ -68,11 +68,11 @@ function EnzymeRules.augmented_primal(config::EnzymeRules.RevConfig, func::Const
     return EnzymeRules.AugmentedReturn(EnzymeRules.needs_primal(config) ? func.val(f.val, imv.val, map(a -> a.val, numbers)...) : nothing, nothing, nothing)
 end
 exponent_cotangent(x::Const, ∂, ψ̄s, config) = nothing
-exponent_cotangent(x::Active, ∂, ψ̄s, config) = unlanes(config, map(ψ̄ -> project_as(x.val, conj(∂) * ψ̄), ψ̄s))
+exponent_cotangent(x::Active, ∂, ψ̄s, config) = unlanes(config, lanewise(ψ̄ -> project_as(x.val, conj(∂) * ψ̄), ψ̄s))
 project_as(::Real, x̄) = real(x̄)
 project_as(::Complex, x̄) = x̄
 function EnzymeRules.reverse(config::EnzymeRules.RevConfig, func::Const{<:Exponent}, dret, ∂, f::Const, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:Union{IEEEFloat, Integer}}})
-    ψ̄s = dret isa Active ? (dret.val,) : map(d -> d.val, dret)
+    ψ̄s = lanewise(d -> d.val, lanes(config, dret))
     return (nothing, map((x, ∂ⱼ) -> exponent_cotangent(x, ∂ⱼ, ψ̄s, config), (imv, numbers...), ∂)...)
 end
 function EnzymeRules.reverse(config::EnzymeRules.RevConfig, func::Const{<:Exponent}, ::Type{<:Const}, ::Nothing, f::Const, imv::Annotation{<:Complex{<:IEEEFloat}}, numbers::Vararg{Annotation{<:Union{IEEEFloat, Integer}}})
@@ -84,6 +84,8 @@ end
 const ComplexVector = Vector{<:Complex{<:IEEEFloat}}
 lanes(config, shadow) = EnzymeRules.width(config) == 1 ? (shadow,) : shadow
 unlanes(config, shadows) = EnzymeRules.width(config) == 1 ? only(shadows) : shadows
+# Not map: over a tuple of 32 or more its result is not inferred, and Enzyme rejects the rule.
+lanewise(f::F, xs::NTuple{N, Any}) where {F, N} = ntuple(b -> f(xs[b]), Val(N))
 # With set_runtime_activity an array whose activity is known only at run time comes as Duplicated. Where it is constant its
 # shadow is the array itself: not a tangent, and not to be written (that would change the values of the caller).
 constant_lane(config, x, dx) = EnzymeRules.runtime_activity(config) && dx === x.val
@@ -91,7 +93,7 @@ constant_lane(config, x, dx) = EnzymeRules.runtime_activity(config) && dx === x.
 function linear_forward(config, x, plan)
     y = EnzymeRules.needs_primal(config) || x isa Const ? plan * x.val : nothing
     EnzymeRules.needs_shadow(config) || return EnzymeRules.needs_primal(config) ? y : nothing
-    dys = x isa Const ? map(_ -> zero(y), ntuple(identity, Val(EnzymeRules.width(config)))) : map(dx -> constant_lane(config, x, dx) ? zero(plan * dx) : plan * dx, lanes(config, x.dval))
+    dys = x isa Const ? ntuple(_ -> zero(y), Val(EnzymeRules.width(config))) : lanewise(dx -> constant_lane(config, x, dx) ? zero(plan * dx) : plan * dx, lanes(config, x.dval))
     EnzymeRules.needs_primal(config) || return unlanes(config, dys)
     return EnzymeRules.width(config) == 1 ? Duplicated(y, only(dys)) : BatchDuplicated(y, dys)
 end

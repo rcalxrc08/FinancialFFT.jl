@@ -36,6 +36,12 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
+    # 40 directions in one batch: map over a tuple of 32 or more has no inferred result, and Enzyme rejects a rule that returns one.
+    @testset "$(nameof(typeof(method))), gradient in 40 strikes" for method in (CosMethod(64), LewisMethod(100.0, 1001), CarrMadanMethod(100.0, 10))
+        Ks = collect(range(80.0, 120.0, 40))
+        price(K) = sum(pricer(HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04), Underlying(100.0, 0.01), ZeroRate(0.02), method, FinancialMonteCarlo.EuropeanOptionSmile(1.0, K, Ks .>= 100.0)))
+        @test collect(only(Enzyme.gradient(Enzyme.Forward, Const(price), Ks))) ≈ ForwardDiff.gradient(price, Ks) rtol = 1e-11
+    end
     # The rule of the exponents (D-039): in every parameter and the maturity, in the first parameter, and in the spot alone, where the exponent is constant.
     @testset "$(model.name) $(nameof(typeof(method))), $inputs, $mode_name" for model in PARAMETRIC_MODELS, method in (CosMethod(128), LewisMethod(100.0, 1001)), inputs in ("all", "first", "spot"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
         build, p0 = model.build, model.x0

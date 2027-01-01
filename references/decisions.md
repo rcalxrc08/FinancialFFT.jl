@@ -578,12 +578,15 @@ were set at the same time.
 ## D-039 (2027-01-01, #182) One branch-free formula per model, and its derivatives for every back-end
 
 - **Decision:** each of the seven models has its constants (`exponent_constants`), a formula with the functions of Base for one argument (`exponent_formula`), and `value_and_partials`: the value and the derivatives
-  in the argument, in every constant and in `T`, without branches, on the functions of `BranchFreeMath` (FinancialToolbox 0.8.16). The grids take their value from the last one, and the rules of ChainRules, Mooncake, ForwardDiff
+  in the argument, in every constant and in `T`, without branches, on the functions of `BranchFreeMath` (FinancialToolbox 0.8.17). The grids take their value from the last one, and the rules of ChainRules, Mooncake, ForwardDiff
   and Enzyme their derivatives. The exponentials and the `sincos` of the elements of a grid are branch-free too (`exp_lane`, `sincos_lane`).
 - **Why:** the loop over a grid now vectorizes. The `exp`, `log`, `log1p` and `sincos` of Base take one number at a time, and in Float32 they compute in Float64, so that Float32 gained little. And the five Lévy models and the
   mixture had no rule of their own (#182).
 - **One argument keeps Base:** for a single number the branch-free functions are slower. The drift, the range and the search of the number of terms take one argument at a time. There Heston does not compute `exp(-γT)` once it has
   decayed (`heston_decayed`), which a grid cannot do without a branch.
+- **The other numbers** (Taylor series, hyper-dual, dual and tracked numbers) take the formula with Base on a grid too. There every operation is expensive, and three that cost nothing for a
+  plain number made Heston 1.1 to 2.7 times slower than 0.11.13: products with an `exp(-γT)` of zero (the formula returns before them), `sincos` where the cosine alone is used (`cos_lane`),
+  a product with `T = true` (`times_maturity`). `@muladd` in Heston's formula was 10% slower with DualNumbers. With them, against 0.11.13 in two alternated runs, the time of a price or a gradient with these numbers is 0.9 to 1.1 times the old one, and down to 0.8 for Black-Scholes and ReverseDiff.
 - **Time** (nine maturities of 12 strikes, minima of two alternated runs, i7-8550U, Julia 1.13.4, 0.11.13 → after, ms):
 
 | | Float32, price | Float64, price | Float32, ForwardDiff | Float64, ForwardDiff |

@@ -34,8 +34,11 @@ sincos_lane(x) = sincos_mod(x)
     s, c = BranchFreeMath.sincos(ifelse(in_range, x, zero(x)))
     return ifelse(in_range, s, zero(s)), ifelse(in_range, c, zero(c))
 end
+# cos alone: for the other numbers sincos is work for nothing.
+cos_lane(x) = cos(x)
+@inline cos_lane(x::PlainFloat) = last(sincos_lane(x))
 # real(exp(z)) of an element, without the imaginary part of the exponential (zero where exp_or_zero is).
-@inline exp_mod(x) = exp_lane(real(x)) * last(sincos_lane(imag(x)))
+@inline exp_mod(x) = exp_lane(real(x)) * cos_lane(imag(x))
 # The value of a number without its derivatives: FinancialToolbox's innermost_value (#81, 0.8.9) for the dual numbers,
 # tracked reals and Taylor series of every back-end, nested ones included. On IEEE floats the identity, inlined: there is
 # nothing to strip, exp_or_zero calls it on every element, and Mooncake differentiates it as the identity instead of a

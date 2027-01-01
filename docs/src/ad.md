@@ -1,10 +1,10 @@
 # Choose a differentiation package
 
-Use ForwardDiff. It is the fastest, or close to it, for the Greeks and for the gradient in the parameters of a model, and it starts in seconds.
+Use ForwardDiff. It is the fastest for two or three Greeks, close to it for the gradient in the parameters of a model, and it starts in seconds.
 
 - **Greeks, and a gradient in up to ten inputs or so**: ForwardDiff
 - **Every price of a smile, in the parameters**: ForwardDiff, in one pass. The others need one pass for each strike
-- **A gradient in many inputs**, such as the strikes or the points of a curve: Enzyme, then Zygote
+- **A gradient in many inputs**, such as the strikes or the points of a curve, **or thousands of gradients in one session**: Enzyme or Zygote
 - **Second derivatives**: `ForwardDiff.hessian`, or `Zygote.hessian` with many inputs. For one of them, such as a gamma, HyperDualNumbers
 - **Derivatives of any order**: TaylorSeries with [`LewisMethod`](spectral.md)
 - **On a GPU**: ForwardDiff, then Zygote or Mooncake
@@ -44,7 +44,7 @@ The chart says how many times longer a gradient takes than the price itself, for
 Main.DocumentationFigures.measured_note()  # hide
 ```
 
-The first gradient of a session also compiles. That takes about 5 seconds with ForwardDiff, and one to two minutes with Zygote, Mooncake and Enzyme. ReverseDiff compiles fast, but each gradient takes tens to hundreds of prices.
+The first gradient of a session also compiles. That takes about 5 seconds with ForwardDiff, and one to two minutes with Zygote, Mooncake and Enzyme. So with seven inputs Zygote is faster for each gradient, but ForwardDiff is the better choice unless you need very many. ReverseDiff compiles fast, but a gradient here takes more than a hundred prices, also with a compiled tape.
 
 ## Code for the other packages
 

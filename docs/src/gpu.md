@@ -4,7 +4,7 @@ The GPU is a setting of the method, and the number type is that of your inputs.
 
 ## Is a GPU worth it?
 
-For one smile, no: a smile of 101 strikes took 242 μs on the CPU of a laptop, and 462 μs on its GPU, in `Float32`. A GPU is worth it with thousands of strikes, or when the rest of your code is there already.
+For one smile, no: a smile of 101 strikes took 125 μs on the CPU of a laptop, and 462 μs on its GPU, in `Float32`. A GPU is worth it with thousands of strikes, or when the rest of your code is there already.
 
 Load CUDA.jl and give the mode to the method:
 
