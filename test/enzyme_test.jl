@@ -36,15 +36,16 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
         x0 = [100.0, 0.02, 0.3, 0.2, 1.5, -0.7, 0.04]
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-12
     end
-    # The rule of the Heston exponent (D-037): in every parameter and the maturity, in some of them, and in the spot alone, where the exponent is constant.
-    @testset "Heston $(nameof(typeof(method))), $inputs, $mode_name" for method in (CosMethod(1e-10), LewisMethod(1e-10)), inputs in ("all", "some", "spot"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
-        heston(S0, σ, σ₀, κ, ρ, θ, T) = pricer(HestonProcess(σ, σ₀, 0.0, κ, ρ, θ), Underlying(S0, 0.01), ZeroRate(0.02), method, EuropeanOption(T, 105.0))
+    # The rule of the exponents (D-039): in every parameter and the maturity, in the first parameter, and in the spot alone, where the exponent is constant.
+    @testset "$(model.name) $(nameof(typeof(method))), $inputs, $mode_name" for model in PARAMETRIC_MODELS, method in (CosMethod(128), LewisMethod(100.0, 1001)), inputs in ("all", "first", "spot"), (mode_name, mode) in ("Forward" => Enzyme.Forward, "Reverse" => Enzyme.Reverse)
+        build, p0 = model.build, model.x0
+        value(process, S0, T) = pricer(process, Underlying(S0, 0.01), ZeroRate(0.02), method, EuropeanOption(T, 105.0))
         price, x0 = if inputs == "all"
-            (x -> heston(x[1], x[2], x[3], x[4], x[5], x[6], x[7])), [100.0, 0.3, 0.2, 1.5, -0.7, 0.04, 0.8]
-        elseif inputs == "some"
-            (x -> heston(100.0, 0.3, x[1], 1.5, x[2], 0.04, 0.8)), [0.2, -0.7]
+            (x -> value(build(x), 100.0, x[end])), [p0; 0.8]
+        elseif inputs == "first"
+            (x -> value(build([x[1]; p0[2:end]]), 100.0, 0.8)), p0[1:1]
         else
-            (x -> heston(x[1], 0.3, 0.2, 1.5, -0.7, 0.04, 0.8)), [100.0]
+            (x -> value(build(p0), x[1], 0.8)), [100.0]
         end
         @test only(Enzyme.gradient(mode, Const(price), x0)) ≈ ForwardDiff.gradient(price, x0) rtol = 1e-10
     end

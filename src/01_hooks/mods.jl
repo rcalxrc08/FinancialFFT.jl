@@ -14,14 +14,28 @@ sincos_mod(x) = sincos(x)
 # (down to about eps) normal too; floatmin / eps did not (Carr-Madan). The argument is replaced too, so no subnormal
 # exponential is computed; the test is on the value (a constant for differentiation, and the derivatives there are as
 # negligible). Every mode, the GPU included.
-function exp_or_zero(x)
+@inline function exp_or_zero(exponential::F, x) where {F}
     x_r = v_value_mod(real(x))
     negligible = x_r < log(floatmin(typeof(x_r))) / 2
-    e = exp(ifelse(negligible, zero(x), x))
+    e = exponential(ifelse(negligible, zero(x), x))
     return ifelse(negligible, zero(e), e)
 end
-# real(exp(z)), without the imaginary part of the exponential (zero where exp_or_zero is).
-exp_mod(x) = exp_or_zero(real(x)) * cos(imag(x))
+exp_or_zero(x) = exp_or_zero(exp, x)
+# The same and sincos for the elements of an array (D-039): branch-free, so that the loop vectorizes, for Float32, Float64 and ForwardDiff's duals of them, the
+# functions of Base for the other numbers. For a single number they cost more than those of Base.
+const PlainFloat = Union{Float32, Float64}
+@inline exp_lane(x) = exp_or_zero(BranchFreeMath.exp, x)
+# sincos of BranchFreeMath is NaN above its range (1e6 in Float32, where the phase has an error of 0.06): (0, 0) there, as a term with a random phase,
+# so that a term whose amplitude is negligible does not make the sum NaN.
+sincos_lane(x) = sincos_mod(x)
+@inline sincos_lane(x::PlainFloat) = sincos_in_range(x)
+@inline function sincos_in_range(x)
+    in_range = abs(v_value_mod(x)) <= BranchFreeMath.sincos_max(typeof(v_value_mod(x)))
+    s, c = BranchFreeMath.sincos(ifelse(in_range, x, zero(x)))
+    return ifelse(in_range, s, zero(s)), ifelse(in_range, c, zero(c))
+end
+# real(exp(z)) of an element, without the imaginary part of the exponential (zero where exp_or_zero is).
+@inline exp_mod(x) = exp_lane(real(x)) * last(sincos_lane(imag(x)))
 # The value of a number without its derivatives: FinancialToolbox's innermost_value (#81, 0.8.9) for the dual numbers,
 # tracked reals and Taylor series of every back-end, nested ones included. On IEEE floats the identity, inlined: there is
 # nothing to strip, exp_or_zero calls it on every element, and Mooncake differentiates it as the identity instead of a

@@ -36,11 +36,11 @@ function ChainRulesCore.rrule(::typeof(phased_cos_sum), coefficient, phase, u, x
     return FinancialFFT.real.(y_and_slope), phased_cos_sum_back
 end
 @inline function phased_cos_and_slope(c, φ, u, x)
-    s, co = sincos_mod(@muladd(u * x + φ))
+    s, co = sincos_lane(@muladd(u * x + φ))
     return complex(c * co, -u * c * s)
 end
 @inline function phased_cos_and_sin(φ, u, x, ȳ)
-    s, co = sincos_mod(@muladd(u * x + φ))
+    s, co = sincos_lane(@muladd(u * x + φ))
     return complex(co * ȳ, s * ȳ)
 end
 # A cotangent on the device of x: the reverse rule of sum gives a lazy vector (FillArrays, PatternVectors) that a device

@@ -61,6 +61,8 @@ give the time of each derivative as a multiple of the time of the price it diffe
 on smiles), measured with [`benchmark/ad.jl`](https://github.com/rcalxrc08/FinancialFFT.jl/blob/master/benchmark/ad.jl)
 and [`benchmark/ad_gpu.jl`](https://github.com/rcalxrc08/FinancialFFT.jl/blob/master/benchmark/ad_gpu.jl) on an Intel
 Core i7-8550U and an NVIDIA GeForce MX150 (Julia 1.13); the ratios carry over to other machines better than the times.
+`TaylorN` has one variable per input and order 1, order 2 for the Hessian. A number of order ``k`` in ``n`` variables has
+``\binom{n + k}{k}`` coefficients, 8 at order 1 and 36 at order 2 with seven inputs, so its cost grows fast with the order.
 
 The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``, for every method:
 
@@ -108,8 +110,8 @@ and the Heston tasks with `CosMethod(2^10)` (a price takes 226 μs, a smile 462 
 | gradient of the sum of a smile of 101 strikes, 7 inputs | **1.2** | 3.8 |
 | Jacobian of a smile, 101 × 7 | **1.2** | 320 |
 
-Both tables are of 2026-12-26, except the column of Enzyme and the rows of the two Carr–Madan methods (2026-12-29). Heston and the COS smile have reverse rules for the whole formula
-([#160](https://github.com/rcalxrc08/FinancialFFT.jl/issues/160)), so a Zygote gradient launches 32 kernels with `CosMethod`, where it launched 133; the other models launch 34 to 54. Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
+Both tables are of 2026-12-26, except the column of Enzyme and the rows of the two Carr–Madan methods (2026-12-29). Every model and the COS smile have reverse rules for the whole formula
+([#160](https://github.com/rcalxrc08/FinancialFFT.jl/issues/160), [#182](https://github.com/rcalxrc08/FinancialFFT.jl/issues/182)), so a Zygote gradient launches 30 kernels with `CosMethod`, whatever the model. Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
 what runs after it. `CosDensityMethod` prices with the Simpson sums in closed form
 ([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)): its gradients take about 1 MB on the device, where
 the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis and COS,

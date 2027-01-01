@@ -23,3 +23,14 @@ const METHOD_CASES = [(name = "LewisMethod", method = LewisMethod(600.0, 20000),
 
 # Non Black Scholes models, with the parameters used across the package examples.
 model_cases() = ["Merton" => MertonProcess(0.2, 5.0, 0.03, 0.02), "Kou" => KouProcess(0.2, 5.0, 0.3, 30.0, 20.0), "VarianceGamma" => VarianceGammaProcess(0.2, 0.03, 0.01), "NormalInverseGaussian" => NormalInverseGaussianProcess(0.2, 0.01, 0.01), "LogNormalMixture" => LogNormalMixture((0.15, 0.3), (0.6,)), "Heston" => HestonProcess(0.3, 0.2, 0.0, 1.5, -0.7, 0.04)]
+
+# The same models as functions of their parameters, for the derivatives in each of them, and a point where no parameter is small.
+const PARAMETRIC_MODELS = [
+    (name = "Black Scholes", build = x -> BlackScholesProcess(x[1]), x0 = [0.2]),
+    (name = "Merton", build = x -> MertonProcess(x[1], x[2], x[3], x[4]), x0 = [0.15, 0.6, -0.1, 0.2]),
+    (name = "Kou", build = x -> KouProcess(x[1], x[2], x[3], x[4], x[5]), x0 = [0.15, 0.6, 0.4, 8.0, 6.0]),
+    (name = "Variance Gamma", build = x -> VarianceGammaProcess(x[1], x[2], x[3]), x0 = [0.2, -0.1, 0.3]),
+    (name = "NIG", build = x -> NormalInverseGaussianProcess(x[1], x[2], x[3]), x0 = [0.2, -0.1, 0.3]),
+    (name = "LogNormalMixture", build = x -> LogNormalMixture((x[1], x[2]), (x[3],)), x0 = [0.15, 0.3, 0.6]),
+    (name = "Heston", build = x -> HestonProcess(x[1], x[2], zero(x[1]), x[3], x[4], x[5]), x0 = [0.3, 0.2, 1.5, -0.7, 0.04]),
+]

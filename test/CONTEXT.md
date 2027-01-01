@@ -18,6 +18,7 @@ The suites, how to select them, what CI runs.
 | `enzyme_test.jl` | Enzyme forward and reverse (loads Enzyme itself) |
 | `constants_test.jl` | the list of constants for differentiation against the `@non_differentiable` marks and the rules of Enzyme and Mooncake (#166) |
 | `other_models_test.jl` | Merton, Kou, VG, NIG, Heston against `LewisMethod` |
+| `exponents_test.jl` | the seven models (`PARAMETRIC_MODELS`): prices in Float32 and Float64 against BigFloat, derivatives in every parameter and the maturity with every back-end but Enzyme (D-039) |
 | `multiple_options_test.jl` | smiles |
 | `density_test.jl` | densities and their prices |
 | `spectral_test.jl` | the Dual Spectral Theorem: `Taylor1` through `LewisMethod`, the identities of `d`, `r`, `S0` (#49) |

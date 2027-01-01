@@ -4,7 +4,7 @@ using FFTW, PatternVectors, MuladdMacro, ChainRulesCore, FinancialMonteCarlo, Ad
 import FinancialMonteCarlo: BinaryEuropeanOptionSmile, EuropeanOptionSmile
 using IrrationalConstants: twoπ, invπ
 using FinancialClosedForms: AnalyticMethod
-using FinancialToolbox: blsbin
+using FinancialToolbox: blsbin, BranchFreeMath
 using Accessors: @set
 using FinancialToolbox.PrimalValues: innermost_value
 using LinearAlgebra: dot

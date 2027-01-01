@@ -103,7 +103,7 @@ function fft_density_values(mcProcess, und, r, N, A, a, T, mode)
     # the vectorised exponent, called directly: broadcasting characteristic_exponent_i over an array passes the model as
     # Ref(model), which Mooncake refuses on the GPU (#63); a lazy argument (Lewis, COS) already reaches this method
     char_exp = characteristic_exponent_vi(u_im, mcProcess, T)
-    Y_r = brfft_mod((@. exp_or_zero(char_exp + phase * u_im)), 2 * n2)
+    Y_r = brfft_mod((@. exp_lane(char_exp + phase * u_im)), 2 * n2)
     twice_A = 2 * A
     density_vals_adj = density_floor.(Y_r ./ twice_A, eps(FT))
     check_density_values(density_vals_adj, twice_A, n2)

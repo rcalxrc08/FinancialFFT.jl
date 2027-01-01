@@ -1,70 +1,44 @@
-# All of the current implemented characteristic exponents are implemented as a real function with a complex input.
-# In the scalar exponents the squares of the complex argument are products, imv * imv: what literal_pow computes for
-# Complex{Float64}, while for a complex of ReverseDiff's tracked reals Base's ^ promotes the exponent and fails converting
-# it to an integer (the COS frequencies carry derivatives since #64). The vectorised ones keep imv^2, a broadcast Zygote
-# differentiates with its own rule (as a product its gradient of a Black-Scholes Lewis option was 1.6 times slower); the
-# ReverseDiff extension evaluates them with the scalar ones.
-#This allows us to compute directly the drift without the use of complex numbers.
-# Namely characteristic_exponent(v)=characteristic_exponent_i(v*im)
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess)
-    σ = mcProcess.σ
-    adj_σ = σ^2 / 2
-    val_ = imv * imv * adj_σ
-    return val_
-end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BlackScholesProcess, T = true)
-    σ = mcProcess.σ
-    adj_σ = σ^2 / 2
-    val_ = @. (imv^2 * adj_σ) * T
-    return val_
+# The characteristic exponents: log E[exp(z X_T)], X_T the driftless log price, as functions of a complex z (imv), so that the drift is the exponent at
+# the real number 1. Every model is one formula (#182, D-039):
+#   exponent_constants(model)            the numbers of the formula, from the parameters;
+#   exponent_formula(model)              the function f(imv, constants..., T), with the functions of Base: one argument at a time;
+#   value_and_partials(f, imv, constants..., T)   the value, and the derivatives in imv, in each constant and in T.
+# The last one is branch-free (BranchFreeMath of FinancialToolbox), so the loop over a grid vectorizes, and it is the rule of every back-end: the exponent
+# is holomorphic in each argument, so a tangent is the sum of the ∂ times the tangents, and a cotangent is conj(∂) times that of the result.
+# The value and its derivatives share the exp, the log and the sqrt.
+
+# The squares of the complex argument are products, imv * imv: Base's ^ on a complex of ReverseDiff's tracked reals promotes the exponent and fails converting
+# it to an integer (the COS frequencies carry derivatives since #64).
+@inline @muladd black_scholes_exponent(imv, a, T) = (imv * imv * a) * T
+exponent_formula(::FinancialMonteCarlo.BlackScholesProcess) = black_scholes_exponent
+exponent_constants(p::FinancialMonteCarlo.BlackScholesProcess) = (p.σ^2 / 2,)
+@inline function value_and_partials(::typeof(black_scholes_exponent), imv, a, T)
+    ∂a = imv * imv * T
+    return a * ∂a, 2 * a * T * imv, ∂a, a * (imv * imv)
 end
 
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.MertonProcess)
-    σ = mcProcess.σ
-    sigma1 = mcProcess.σ_jump
-    mu1 = mcProcess.μ_jump
-    lam = mcProcess.λ
-    adj_σ = σ^2 / 2
-    adj_σ₀ = sigma1^2 / 2
-    val = adj_σ * (imv * imv) + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)
-    return val
+@inline @muladd merton_exponent(imv, a, b, μ, λ, T) = (a * (imv * imv) + λ * (exp_or_zero(imv * (b * imv + μ)) - 1)) * T
+exponent_formula(::FinancialMonteCarlo.MertonProcess) = merton_exponent
+exponent_constants(p::FinancialMonteCarlo.MertonProcess) = (p.σ^2 / 2, p.σ_jump^2 / 2, p.μ_jump, p.λ)
+@inline @muladd function value_and_partials(::typeof(merton_exponent), imv, a, b, μ, λ, T)
+    imv² = imv * imv
+    jump = exp_or_zero(BranchFreeMath.exp, b * imv² + μ * imv)
+    λ_jump_T = (λ * T) * jump
+    ∂T = a * imv² + λ * (jump - 1)
+    return ∂T * T, (2 * a * T) * imv + λ_jump_T * (2 * b * imv + μ), T * imv², λ_jump_T * imv², λ_jump_T * imv, (jump - 1) * T, ∂T
 end
 
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.MertonProcess, T = true)
-    σ = mcProcess.σ
-    sigma1 = mcProcess.σ_jump
-    mu1 = mcProcess.μ_jump
-    lam = mcProcess.λ
-    adj_σ = σ^2 / 2
-    adj_σ₀ = sigma1^2 / 2
-    val = @. (adj_σ * imv^2 + lam * (exp_or_zero(imv * (adj_σ₀ * imv + mu1)) - 1)) * T
-    return val
-end
-
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.KouProcess)
-    σ = mcProcess.σ
-    lamp = mcProcess.λ₊
-    lamm = mcProcess.λ₋
-    p = mcProcess.p
-    λ = mcProcess.λ
-
-    adj_σ = σ^2 / 2
-    one_minus_p = 1 - p
-    val_ = imv * (adj_σ * imv + λ * (p / (lamp - imv) - one_minus_p / (lamm + imv)))
-    return val_
-end
-
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.KouProcess, T = true)
-    σ = mcProcess.σ
-    lamp = mcProcess.λ₊
-    lamm = mcProcess.λ₋
-    p = mcProcess.p
-    λ = mcProcess.λ
-
-    adj_σ = σ^2 / 2
-    one_minus_p = 1 - p
-    val_ = @. (imv * (adj_σ * imv + λ * (p / (lamp - imv) - one_minus_p / (lamm + imv)))) * T
-    return val_
+@inline @muladd kou_exponent(imv, a, p, λ₊, λ₋, λ, T) = (imv * (a * imv + λ * (p / (λ₊ - imv) - (1 - p) / (λ₋ + imv)))) * T
+exponent_formula(::FinancialMonteCarlo.KouProcess) = kou_exponent
+exponent_constants(p::FinancialMonteCarlo.KouProcess) = (p.σ^2 / 2, p.p, p.λ₊, p.λ₋, p.λ)
+@inline @muladd function value_and_partials(::typeof(kou_exponent), imv, a, p, λ₊, λ₋, λ, T)
+    up, down = BranchFreeMath.divide(one(imv), λ₊ - imv), BranchFreeMath.divide(one(imv), λ₋ + imv)
+    jumps = p * up - (1 - p) * down
+    ∂λ₊, ∂λ₋ = -p * (up * up), (1 - p) * (down * down)
+    imv_T = imv * T
+    λ_imv_T = λ * imv_T
+    line = a * imv + λ * jumps
+    return line * imv_T, line * T + imv_T * (a - λ * (∂λ₊ - ∂λ₋)), imv * imv_T, λ_imv_T * (up + down), λ_imv_T * ∂λ₊, λ_imv_T * ∂λ₋, jumps * imv_T, line * imv
 end
 
 # log(1 - x) and 1 - sqrt(1 - x) of the exponents of Variance Gamma and NIG. At a real argument (the drift, the exponents of the
@@ -75,109 +49,135 @@ log_one_minus(x) = log(1 - x)
 log_one_minus(x::Real) = log1p(-x)
 one_minus_sqrt(x) = 1 - sqrt_mod(1 - x)
 one_minus_sqrt(x::Real) = x / (1 + sqrt_mod(1 - x))
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess)
-    σ = mcProcess.σ
-    θ = mcProcess.θ
-    κ = mcProcess.κ
-    adj_σ = σ^2 * κ / 2
-    adj_θ = θ * κ
-    val_ = -inv(κ) * log_one_minus(imv * (imv * adj_σ + adj_θ))
 
-    return val_
+# In both a and b come with κ, and c is 1 / κ with the sign of the formula.
+@inline @muladd variance_gamma_exponent(imv, a, b, c, T) = (c * log_one_minus(imv * (imv * a + b))) * T
+exponent_formula(::FinancialMonteCarlo.VarianceGammaProcess) = variance_gamma_exponent
+exponent_constants(p::FinancialMonteCarlo.VarianceGammaProcess) = (p.σ^2 * p.κ / 2, p.θ * p.κ, -inv(p.κ))
+@inline @muladd function value_and_partials(::typeof(variance_gamma_exponent), imv, a, b, c, T)
+    w = 1 - imv * (imv * a + b)
+    log_w = BranchFreeMath.log(w)
+    c_log = c * log_w
+    return subordinated_partials(c_log * T, -(c * T) * BranchFreeMath.divide(one(w), w), log_w * T, c_log, imv, a, b)
 end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.VarianceGammaProcess, T = true)
-    σ = mcProcess.σ
-    θ = mcProcess.θ
-    κ = mcProcess.κ
-    adj_σ = σ^2 * κ / 2
-    adj_θ = θ * κ
-    val_ = @. (-inv(κ) * log(1 - imv * (imv * adj_σ + adj_θ))) * T
-
-    return val_
+@inline @muladd normal_inverse_gaussian_exponent(imv, a, b, c, T) = (c * one_minus_sqrt(imv * (imv * a + b))) * T
+exponent_formula(::FinancialMonteCarlo.NormalInverseGaussianProcess) = normal_inverse_gaussian_exponent
+exponent_constants(p::FinancialMonteCarlo.NormalInverseGaussianProcess) = (p.σ^2 * p.κ, 2 * p.θ * p.κ, inv(p.κ))
+@inline @muladd function value_and_partials(::typeof(normal_inverse_gaussian_exponent), imv, a, b, c, T)
+    root = BranchFreeMath.sqrt(1 - imv * (imv * a + b))
+    c_root = c * (1 - root)
+    return subordinated_partials(c_root * T, (c * T / 2) * BranchFreeMath.divide(one(root), root), (1 - root) * T, c_root, imv, a, b)
 end
-
-function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.NormalInverseGaussianProcess)
-    σ = mcProcess.σ
-    θ = mcProcess.θ
-    κ = mcProcess.κ
-    adj_σ = σ^2 * κ
-    adj_θ = 2 * θ * κ
-    val_ = one_minus_sqrt(imv * (imv * adj_σ + adj_θ)) / κ
-
-    return val_
-end
-function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.NormalInverseGaussianProcess, T = true)
-    σ = mcProcess.σ
-    θ = mcProcess.θ
-    κ = mcProcess.κ
-    adj_σ = σ^2 * κ
-    adj_θ = 2 * θ * κ
-    val_ = @. ((1 - sqrt_mod(1 - imv * (imv * adj_σ + adj_θ))) / κ) * T
-
-    return val_
-end
-
-# Log of E[exp(imv * X_T)], where X_T is the driftless log price. It is linear in T for a Lévy process, which only needs the
-# methods above; a process that is not Lévy defines these ones instead. The vectorised exponents above multiply by T
-# inside their broadcast (the default `true` is exact): `.* T` after it made a second complex array per call (#111); the
-# fallback below serves a Lévy process without that argument.
-characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
-characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
-
-# LogNormalMixture, which is not a Lévy process: the log price at T has a mixture of normal laws, so the exponent is
-# log(Σⱼ wⱼ exp(ηⱼ² c)), c = z (z - 1) T / 2. The drift of each law is in it, as in Heston's: it is 0 at z = 1. The term with the largest
-# modulus is taken out of the sum, so that no exponential overflows; it cancels in the derivatives, so its choice is a constant.
-@muladd function characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LogNormalMixture, T)
-    weights, variances = FinancialMonteCarlo.mixture_weights(mcProcess), map(η -> η^2, mcProcess.η)
-    c = imv * (imv - 1) * (T / 2)
-    volatilities = map(v_value_mod, mcProcess.η)
-    largest = variances[v_value_mod(real(c)) < 0 ? argmin(volatilities) : argmax(volatilities)]
-    return largest * c + log(sum(map((w, v) -> w * exp_or_zero((v - largest) * c), weights, variances)))
-end
-# In broadcasts of its steps, 30% faster than one of the kernel above, and which Zygote differentiates with its rules. The smallest variance has the
-# largest term where Re c < 0; elsewhere, near the real axis with the damping of Carr-Madan, Re c is of the order of T.
-@muladd function characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LogNormalMixture, T)
-    weights, variances = FinancialMonteCarlo.mixture_weights(mcProcess), map(η -> η^2, mcProcess.η)
-    c = @. imv * (imv - 1) * (T / 2)
-    smallest = variances[argmin(map(v_value_mod, mcProcess.η))]
-    terms = map((w, v) -> (@. w * exp_or_zero((v - smallest) * c)), weights, variances)
-    total = broadcast(+, terms...)
-    return @. smallest * c + log(total)
-end
+# The derivatives of a function of x = imv² a + imv b, from the one in x
+@inline @muladd subordinated_partials(ψ, ∂x, ∂c, ∂T, imv, a, b) = ψ, ∂x * (2 * a * imv + b), ∂x * (imv * imv), ∂x * imv, ∂c, ∂T
 
 # Formulation of Albrecher et al. ("The little Heston trap"), where the principal branches of sqrt and log are continuous.
 # It is even in γ, and exp(-γ * T) does not overflow.
-# The constants of the Heston exponent: κ + λ, ρσ, σ², κθ / σ², v0.
-function heston_constants(mcProcess::FinancialMonteCarlo.HestonProcess)
-    σ = mcProcess.σ
-    σ² = σ^2
-    return mcProcess.κ + mcProcess.λ, mcProcess.ρ * σ, σ², mcProcess.κ * mcProcess.θ / σ², mcProcess.σ₀^2
-end
-# The exponent at one argument. @inline: broadcast as one kernel it is as fast as six broadcasts of its steps, and a
-# sixth of the memory; not inlined it was 5% slower (#111).
-@inline function heston_exponent(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
-    β = κ_s - ρσ * imv
-    α = imv * (imv - 1)
-    γ = sqrt_mod(β * β - σ² * α)
-    v0α = v0 * α
-    heston_decayed(γ, T) && return heston_limit(γ, β, heston_log_ratio(γ, β), v0α / (γ + β), adj_κθ, T)
-    return heston_transient(γ, β, v0α, adj_κθ, T)
-end
-# exp(-γT) is all that is not linear in T. Where it is below eps, with a margin of e⁻⁴ for the derivatives, 1 ± exp(-γT) is 1 to
-# rounding and the exponent is a line in T, whose log and ratio do not depend on the maturity (D-028): in the pricers most
-# nodes of a given grid, since γ grows like the frequency.
+# Where exp(-γT) is below eps, with a margin of e⁻⁴ for the derivatives, 1 ± exp(-γT) is 1 to rounding: for one argument it is not
+# computed. The search of the number of terms of CosMethod(ε) is mostly there, since γ grows like the frequency.
 @inline function heston_decayed(γ, T)
     γT = v_value_mod(real(γ)) * v_value_mod(T)
     return γT > 4 - log(eps(typeof(γT)))
 end
-@inline heston_log_ratio(γ, β) = log((γ + β) / (2 * γ))
-@inline heston_limit(γ, β, log_ratio, v0α_ratio, adj_κθ, T) = adj_κθ * ((β - γ) * T - 2 * log_ratio) + v0α_ratio
-@inline function heston_transient(γ, β, v0α, adj_κθ, T)
-    exp_γT = exp_or_zero(-γ * T)
+@inline @muladd function heston_exponent(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+    β = κ_s - ρσ * imv
+    α = imv * (imv - 1)
+    γ = sqrt_mod(β * β - σ² * α)
+    exp_γT = heston_decayed(γ, T) ? zero(γ) : exp_or_zero(-γ * T)
     den = γ + β + (γ - β) * exp_γT
-    return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + v0α * (1 - exp_γT) / den
+    return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + (v0 * α) * (1 - exp_γT) / den
 end
-characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent(imv, heston_constants(mcProcess)..., T)
+exponent_formula(::FinancialMonteCarlo.HestonProcess) = heston_exponent
+# κ + λ, ρσ, σ², κθ / σ², v0
+function exponent_constants(p::FinancialMonteCarlo.HestonProcess)
+    σ² = p.σ^2
+    return p.κ + p.λ, p.ρ * p.σ, σ², p.κ * p.θ / σ², p.σ₀^2
+end
+@inline @muladd function value_and_partials(::typeof(heston_exponent), imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+    β = κ_s - ρσ * imv
+    α = imv * (imv - 1)
+    γ = BranchFreeMath.sqrt(β * β - σ² * α)
+    exp_γT = exp_or_zero(BranchFreeMath.exp, -γ * T)
+    den = γ + β + (γ - β) * exp_γT
+    inv_den, inv_γ = BranchFreeMath.divide(one(γ), den), BranchFreeMath.divide(one(γ), γ)
+    ratio = (1 - exp_γT) * inv_den
+    line = (β - γ) * T - 2 * BranchFreeMath.log(den * inv_γ / 2)
+    v0α = v0 * α
+    ∂den = -(2 * adj_κθ + v0α * ratio) * inv_den
+    # the derivative in exp(-γT), whose own are -T exp(-γT) in γ and -γ exp(-γT) in T
+    ∂exp = (∂den * (γ - β) - v0α * inv_den) * exp_γT
+    ∂γ = adj_κθ * (2 * inv_γ - T) + ∂den * (1 + exp_γT) - ∂exp * T
+    ∂β = adj_κθ * T + ∂den * (1 - exp_γT)
+    # γ² = β² - σ² α
+    half_∂γ² = ∂γ * inv_γ / 2
+    ∂κ_s = ∂β + 2 * β * half_∂γ²
+    ∂α = v0 * ratio - σ² * half_∂γ²
+    return adj_κθ * line + v0α * ratio, (2 * imv - 1) * ∂α - ρσ * ∂κ_s, ∂κ_s, -imv * ∂κ_s, -α * half_∂γ², line, α * ratio, adj_κθ * (β - γ) - ∂exp * γ
+end
+
+# LogNormalMixture: the log price at T has a mixture of normal laws, so the exponent is log(Σⱼ wⱼ exp(vⱼ c)), c = z (z - 1) T / 2, vⱼ the variances. The drift of each
+# law is in it, as in Heston's: it is 0 at z = 1. The term with the largest modulus is taken out of the sum, so that no exponential overflows: that of the
+# smallest variance where Re c < 0, of the largest elsewhere. It cancels in the derivatives. The numbers are the weights, the variances and T.
+# The functions given to map are marked @inline: Julia keeps a large one as a call, and the loop over a grid is then scalar, 6 times slower.
+@inline mixture_parts(numbers::Vararg{Any, N}) where {N} = (n = (N - 1) ÷ 2; (ntuple(j -> numbers[j], Val(n)), ntuple(j -> numbers[n + j], Val(n)), numbers[N]))
+@inline dominant_variance(variances, c) = ifelse(v_value_mod(real(c)) < 0, min(variances...), max(variances...))
+@inline @muladd function mixture_exponent(imv, numbers::Vararg{Any, N}) where {N}
+    weights, variances, T = mixture_parts(numbers...)
+    c = imv * (imv - 1) * (T / 2)
+    v0 = dominant_variance(variances, c)
+    return v0 * c + log(sum(map((w, v) -> (@inline; w * exp_or_zero((v - v0) * c)), weights, variances)))
+end
+exponent_formula(::FinancialMonteCarlo.LogNormalMixture) = mixture_exponent
+exponent_constants(p::FinancialMonteCarlo.LogNormalMixture) = (FinancialMonteCarlo.mixture_weights(p)..., map(η -> η^2, p.η)...)
+@inline @muladd function value_and_partials(::typeof(mixture_exponent), imv, numbers::Vararg{Any, N}) where {N}
+    weights, variances, T = mixture_parts(numbers...)
+    α = imv * (imv - 1) / 2
+    c = α * T
+    v0 = dominant_variance(variances, c)
+    exponentials = map(v -> (@inline; exp_or_zero(BranchFreeMath.exp, (v - v0) * c)), variances)
+    total = sum(map(*, weights, exponentials))
+    inv_total = BranchFreeMath.divide(one(total), total)
+    ∂weights = map(e -> e * inv_total, exponentials)
+    ∂variances = map((w, ∂w) -> w * ∂w * c, weights, ∂weights)
+    ∂c = sum(map((w, v, ∂w) -> w * v * ∂w, weights, variances, ∂weights))
+    return v0 * c + BranchFreeMath.log(total), ∂c * (2 * imv - 1) * (T / 2), ∂weights..., ∂variances..., ∂c * α
+end
+
+const LevyFormula = Union{FinancialMonteCarlo.BlackScholesProcess, FinancialMonteCarlo.MertonProcess, FinancialMonteCarlo.KouProcess, FinancialMonteCarlo.VarianceGammaProcess, FinancialMonteCarlo.NormalInverseGaussianProcess}
+# not linear in T
+const MaturityFormula = Union{FinancialMonteCarlo.HestonProcess, FinancialMonteCarlo.LogNormalMixture}
+const EXPONENT_FORMULAS = (black_scholes_exponent, merton_exponent, kou_exponent, variance_gamma_exponent, normal_inverse_gaussian_exponent, heston_exponent, mixture_exponent)
+
+# One argument: the formula with the functions of Base, faster than the branch-free ones for a single number. With a rule in every back-end.
+# Vararg{Any, N} and not numbers...: Julia compiles a function that only passes on its numbers... once for all types, and the loop was 4 times slower.
+@inline exponent_at(f::F, imv, numbers::Vararg{Any, N}) where {F, N} = exponent_of_type(promote_type(real(typeof(imv)), map(typeof, numbers)...), f, imv, numbers...)
+# by the type of all the numbers: the ForwardDiff extension has a method for its duals
+@inline exponent_of_type(::Type, f::F, imv, numbers::Vararg{Any, N}) where {F, N} = f(imv, numbers...)
+# One argument of a grid
+@inline exponent_lane(f::F, imv, numbers::Vararg{Any, N}) where {F, N} = exponent_at(f, imv, numbers...)
+@inline exponent_lane(f::F, imv::Complex{<:PlainFloat}, numbers::Vararg{Union{PlainFloat, Integer}, N}) where {F, N} = first(value_and_partials(f, imv, numbers...))
+# The exponent of a model and a maturity without their derivatives, a function of the argument, for the loops of the choice of a size (truncation_frequency_bound),
+# which is a constant for differentiation. exponent_of_values(model, T) is below, with the types of the models.
+struct ExponentOfValues{F, N}
+    formula::F
+    numbers::N
+end
+@inline (e::ExponentOfValues)(imv) = exponent_lane(e.formula, imv, e.numbers...)
+# A grid: in a function of its own, for its rule
+exponent_values(f::F, imv, numbers::Vararg{Any, N}) where {F, N} = exponent_lane.(f, imv, numbers...)
+
+# characteristic_exponent_i(imv, process[, T]) is the exponent at one argument, characteristic_exponent_vi that of a grid. For a Lévy process it is linear in T,
+# and only the methods without T are needed: the fallbacks below serve the process of a user.
+characteristic_exponent_i(imv, mcProcess::LevyFormula) = exponent_at(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., true)
+characteristic_exponent_vi(imv, mcProcess::LevyFormula, T = true) = exponent_values(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., T)
+characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
+
+exponent_of_values(model::Union{LevyFormula, MaturityFormula}, T) = ExponentOfValues(exponent_formula(model), (map(v_value_mod, exponent_constants(model))..., v_value_mod(T)))
+exponent_of_values(model, T) = imv -> (ψ = characteristic_exponent_i(imv, model, T); complex(v_value_mod(real(ψ)), v_value_mod(imag(ψ))))
+
+characteristic_exponent_vi(imv, mcProcess::MaturityFormula, T) = exponent_values(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., T)
+characteristic_exponent_i(imv, mcProcess::MaturityFormula, T) = exponent_at(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., T)
 # γ is imaginary for a large real imv, the exponent is still real as long as E[exp(imv * X_T)] is finite.
 function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.HestonProcess, T)
     val_ = real(characteristic_exponent_i(complex(imv), mcProcess, T))
@@ -185,108 +185,55 @@ function characteristic_exponent_i(imv::Real, mcProcess::FinancialMonteCarlo.Hes
     isone(imv) && return zero(val_)
     return val_
 end
-# One fused broadcast of the scalar kernel (#111): the forward modes and Mooncake 5-17% faster on Heston smiles, a sixth of the memory.
-# In a function of its own, for its rule below: Zygote differentiates a broadcast of a kernel on complex numbers 10-13 times slower than its
-# rules for the steps, and those launch a kernel for each step and each parameter on the device.
-characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.HestonProcess, T) = heston_exponent_values(imv, heston_constants(mcProcess)..., T)
-heston_exponent_values(imv, κ_s, ρσ, σ², adj_κθ, v0, T) = heston_exponent.(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
 
-# The value and the derivatives at one node, with one sqrt, one exp and one log. The exponent is holomorphic in each argument: the
-# cotangent of an argument is conj(∂) times that of the result.
-@inline function heston_value_and_partials(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
-    β = κ_s - ρσ * imv
-    α = imv * (imv - 1)
-    γ = sqrt_mod(β * β - σ² * α)
-    exp_γT = heston_decayed(γ, T) ? zero(γ) : exp_or_zero(-γ * T)
-    ψ, ∂γ, ∂β, ∂v0α, ∂adj_κθ, ∂T = heston_transient_partials(γ, β, v0 * α, exp_γT, adj_κθ, T)
-    # γ² = β² - σ² α
-    half_∂γ² = ∂γ / (2 * γ)
-    ∂κ_s = ∂β + 2 * β * half_∂γ²
-    ∂α = v0 * ∂v0α - σ² * half_∂γ²
-    return ψ, (2 * imv - 1) * ∂α - ρσ * ∂κ_s, ∂κ_s, -imv * ∂κ_s, -α * half_∂γ², ∂adj_κθ, α * ∂v0α, ∂T
-end
-heston_argument_cotangent(partials, ψ̄) = conj(partials[2]) * ψ̄
-heston_number_cotangents(partials, ψ̄) = map(∂ -> real(conj(∂) * ψ̄), Base.tail(Base.tail(partials)))
-# One argument (the exponents of the truncation range), with the partials too: in Zygote.hessian the numbers are dual, and Zygote cannot
-# differentiate the method of the ForwardDiff extension, which builds its result as a Dual.
-function ChainRulesCore.rrule(::typeof(heston_exponent), imv::Complex, numbers::Vararg{Number, 6})
-    partials = heston_value_and_partials(imv, numbers...)
-    function heston_exponent_pullback(ψ̄_)
+argument_cotangent(partials, ψ̄) = conj(partials[2]) * ψ̄
+number_cotangents(partials, ψ̄) = map(∂ -> real(conj(∂) * ψ̄), Base.tail(Base.tail(partials)))
+# One argument (the drift and the exponents of the truncation range), with the partials too: in Zygote.hessian the numbers are dual, and Zygote cannot
+# differentiate the method of the ForwardDiff extension, which builds its result as a Dual. At a real argument the value is that of the
+# formula, which keeps the digits that the difference from 1 loses.
+function ChainRulesCore.rrule(::typeof(exponent_at), f::F, imv::Number, numbers::Vararg{Number}) where {F}
+    partials = value_and_partials(f, imv, numbers...)
+    function exponent_at_pullback(ψ̄_)
         ψ̄ = ChainRulesCore.unthunk(ψ̄_)
-        return NoTangent(), heston_argument_cotangent(partials, ψ̄), heston_number_cotangents(partials, ψ̄)...
+        return NoTangent(), NoTangent(), argument_cotangent(partials, ψ̄), number_cotangents(partials, ψ̄)...
     end
-    return first(partials), heston_exponent_pullback
+    return imv isa Real ? exponent_at(f, imv, numbers...) : first(partials), exponent_at_pullback
 end
-function ChainRulesCore.rrule(::typeof(heston_exponent_values), imv, κ_s::Number, ρσ::Number, σ²::Number, adj_κθ::Number, v0::Number, T::Number)
-    partials = heston_value_and_partials.(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
-    ψ = first.(partials)
-    function heston_exponent_values_pullback(ψ̄_)
+function ChainRulesCore.rrule(::typeof(exponent_values), f::F, imv, numbers::Vararg{Number, N}) where {F, N}
+    partials = grid_partials(f, imv, numbers...)
+    function exponent_values_pullback(ψ̄_)
         ψ̄ = ChainRulesCore.unthunk(ψ̄_)
-        # six sums in one pass, as a tuple
-        zero_sum = real(zero(eltype(ψ)))
-        numbers = mapreduce(identity, (a, b) -> map(+, a, b), Broadcast.instantiate(Broadcast.broadcasted(heston_number_cotangents, partials, ψ̄)); init = ntuple(_ -> zero_sum, Val(6)))
-        return NoTangent(), heston_argument_cotangent.(partials, ψ̄), numbers...
+        x̄, sums = grid_cotangents(partials, ψ̄, Val(N))
+        return NoTangent(), NoTangent(), x̄, sums...
     end
-    return ψ, heston_exponent_values_pullback
+    return grid_value(partials), exponent_values_pullback
 end
-
-# The part of the Heston exponent that the maturities share, at the arguments imv: what a pricing plan keeps for a grid
-# (D-028). With it a maturity costs exp(-γT) and one log at the nodes where exp(-γT) has not decayed, a line in T at the others.
-struct HestonGridValues{valuesType, num}
-    γ::valuesType
-    β::valuesType
-    v0α::valuesType
-    # log((γ + β) / 2γ) and v0 α / (γ + β), the limits for a long maturity
-    log_ratio::valuesType
-    v0α_ratio::valuesType
-    adj_κθ::num
+# The value and the partials of every node: an array of tuples, and the sums of every number in one pass, as a tuple
+grid_partials(f::F, imv, numbers::Vararg{Any, N}) where {F, N} = value_and_partials.(f, imv, numbers...)
+grid_value(partials) = first.(partials)
+function grid_cotangents(partials, ψ̄, ::Val{N}) where {N}
+    zero_sum = zero(real(first(eltype(partials).parameters)))
+    sums = mapreduce(identity, (a, b) -> map(+, a, b), Broadcast.instantiate(Broadcast.broadcasted(number_cotangents, partials, ψ̄)); init = ntuple(_ -> zero_sum, Val(N)))
+    return argument_cotangent.(partials, ψ̄), sums
 end
-# In broadcasts of its steps, which Zygote differentiates with its rules.
-function heston_grid_values(imv, mcProcess::FinancialMonteCarlo.HestonProcess)
-    κ_s, ρσ, σ², adj_κθ, v0 = heston_constants(mcProcess)
-    β = @. κ_s - ρσ * imv
-    α = @. imv * (imv - 1)
-    γ = @. sqrt_mod(β * β - σ² * α)
-    v0α = @. v0 * α
-    return HestonGridValues(γ, β, v0α, (@. log((γ + β) / (2 * γ))), (@. v0α / (γ + β)), adj_κθ)
-end
-# The exponent of a maturity: the operations of heston_exponent, so the same numbers, bit for bit.
-@inline heston_exponent_kept(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T) = heston_decayed(γ, T) ? heston_limit(γ, β, log_ratio, v0α_ratio, adj_κθ, T) : heston_transient(γ, β, v0α, adj_κθ, T)
-heston_exponents(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T) = heston_exponent_kept.(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
-maturity_exponent(values::HestonGridValues, T) = heston_exponents(values.γ, values.β, values.v0α, values.log_ratio, values.v0α_ratio, values.adj_κθ, T)
-# Its derivatives in every argument, for the rule of Zygote, which is 10 times slower on a broadcast of a kernel of complex
-# numbers. The exponent is holomorphic in each: the cotangent of an argument is conj(∂) times that of the result.
-@inline function heston_partials(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
-    zero_ψ, one_ψ = zero(γ), one(γ)
-    if heston_decayed(γ, T)
-        line = (β - γ) * T - 2 * log_ratio
-        return -adj_κθ * T * one_ψ, adj_κθ * T * one_ψ, zero_ψ, -2 * adj_κθ * one_ψ, one_ψ, line, adj_κθ * (β - γ)
+# On the host a matrix with a column for each: a loop that stores tuples does not vectorize, and took up to 4 times longer
+function grid_partials(f::F, imv::Vector{Complex{T}}, numbers::Vararg{Union{PlainFloat, Integer}, N}) where {F, T <: PlainFloat, N}
+    partials = Matrix{Complex{promote_type(T, map(typeof, numbers)...)}}(undef, length(imv), N + 2)
+    @inbounds @simd ivdep for i in eachindex(imv)
+        at_node = value_and_partials(f, imv[i], numbers...)
+        ntuple(k -> (@inbounds partials[i, k] = at_node[k]; nothing), Val(N + 2))
     end
-    _, ∂γ, ∂β, ∂v0α, ∂adj_κθ, ∂T = heston_transient_partials(γ, β, v0α, exp_or_zero(-γ * T), adj_κθ, T)
-    return ∂γ, ∂β, ∂v0α, zero_ψ, zero_ψ, ∂adj_κθ, ∂T
+    return partials
 end
-# heston_transient for a given exp(-γT) (zero once it has decayed), and its derivatives in γ, β, v0 α, κθ / σ² and T.
-@inline function heston_transient_partials(γ, β, v0α, exp_γT, adj_κθ, T)
-    den = γ + β + (γ - β) * exp_γT
-    ratio = (1 - exp_γT) / den
-    line = (β - γ) * T - 2 * log(den / (2 * γ))
-    ∂den = -(2 * adj_κθ + v0α * ratio) / den
-    # the derivative in exp(-γT), whose own are -T exp(-γT) in γ and -γ exp(-γT) in T
-    ∂exp = (∂den * (γ - β) - v0α / den) * exp_γT
-    ∂γ = adj_κθ * (2 / γ - T) + ∂den * (1 + exp_γT) - ∂exp * T
-    ∂β = adj_κθ * T + ∂den * (1 - exp_γT)
-    return adj_κθ * line + v0α * (1 - exp_γT) / den, ∂γ, ∂β, ratio, line, adj_κθ * (β - γ) - ∂exp * γ
-end
-function ChainRulesCore.rrule(::typeof(heston_exponents), γ, β, v0α, log_ratio, v0α_ratio, adj_κθ::Number, T::Number)
-    ψ = heston_exponents(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
-    function heston_exponents_pullback(ψ̄_)
-        ψ̄ = ChainRulesCore.unthunk(ψ̄_)
-        partials = heston_partials.(γ, β, v0α, log_ratio, v0α_ratio, adj_κθ, T)
-        array_cotangent(i) = conj.(getindex.(partials, i)) .* ψ̄
-        number_cotangent(i) = sum(real.(array_cotangent(i)))
-        return NoTangent(), array_cotangent(1), array_cotangent(2), array_cotangent(3), array_cotangent(4), array_cotangent(5), number_cotangent(6), number_cotangent(7)
+grid_value(partials::Matrix) = partials[:, 1]
+grid_cotangents(partials::Matrix, ψ̄, ::Val{N}) where {N} = conj.(view(partials, :, 2)) .* ψ̄, ntuple(k -> column_cotangent(partials, k + 2, ψ̄), Val(N))
+function column_cotangent(partials, k, ψ̄)
+    s = zero(real(eltype(partials)))
+    @inbounds @simd for i in eachindex(ψ̄)
+        ∂, c = partials[i, k], ψ̄[i]
+        s += @muladd(real(∂) * real(c) + imag(∂) * imag(c))
     end
-    return ψ, heston_exponents_pullback
+    return s
 end
 
 # A lazy argument (v * im + c) is evaluated with the vectorised exponent, in a loop of its own: faster than fusing the

@@ -14,6 +14,7 @@ _The suites, the case tables, known failures._ (Layer 3 reference.)
 - `cases.jl` (`METHOD_CASES`) declares, per method, the supported payoffs and the tolerance for each number type / AD
   back-end; `black_scholes` and `gradients` loop over it against `blsprice`/`blsbin` from FinancialToolbox.
   `other_models` compares the other methods with `LewisMethod` on Merton, Kou, VG, NIG and Heston (`model_cases`).
+  `exponents` checks the exponent of each model and its derivatives (`PARAMETRIC_MODELS`), apart from `gradients` so that each fits in the memory maps of a process on the phone.
 - Known failures are recorded as `Broken(toll)` (see `utils.jl`), which becomes `@test_broken`: the suite reports
   "Unexpected Pass" as soon as one starts working, so update `cases.jl` when fixing one.
 - `aqua` runs `Aqua.test_all` (the one excluded ambiguity, `Base.broadcasted` of the vectorised characteristic exponent
