@@ -5,7 +5,7 @@ the index an agent reads first._ Updated: 2027-01-01
 
 ## Current focus
 
-0.11.14 (not released): #182, D-039. One branch-free formula per model with its derivatives, for every back-end, on FinancialToolbox 0.8.16: the loops over a grid vectorize. Prices 1.1 to 4.6 times faster with a given size,
+0.11.14 (not released): #182, D-039. Whole suite on aarch64 and GPU suite (629 of 629, MX150) pass with the final code, 2027-01-01. One branch-free formula per model with its derivatives, for every back-end, on FinancialToolbox 0.8.17: the loops over a grid vectorize. Prices 1.1 to 4.6 times faster with a given size,
 ForwardDiff gradients 1.04 to 3.2; a plan keeps nothing of Heston's exponent any more. The choice of a size evaluates 16 nodes at a time on the values of the model (#112): a smile with `CosMethod(1e-5)` 1.5 to 3.6 times faster, same sizes. Next: whether `characteristic_exponent_vi` and the explicit loops are still needed (#211), FinancialFFT.jl#199 (`ShiftedProcess`), #92 (a surface in one launch on the GPU), #210.
 
 0.11.13 (2026-12-29, LocalRegistry): #205 and #165 below, and the Enzyme rules with runtime activity (#203). GPU suite 629 of 629 (MX150, 2026-12-29).

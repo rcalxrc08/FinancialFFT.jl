@@ -268,11 +268,11 @@ What a plan keeps depends on the method:
 
 - **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): the nodes, the FFT
   plans, and the characteristic exponent of a Lévy model. That exponent is `T` times the one at a maturity of 1, so all
-  the maturities share one evaluation. Nine smiles of 13 strikes are priced up to 1.3 times faster with `LewisMethod`, up to 2.4 times with `CarrMadanMethod`. For Heston and the
-  lognormal mixture the exponent is not linear in `T`, and it is evaluated at each maturity: with `LewisMethod` a plan takes the same time as `pricer`.
+  the maturities share one evaluation. Nine smiles of 13 strikes are priced 1.1 to 1.4 times faster with `LewisMethod`, 1.2 to 1.6 times with `CarrMadanMethod`. For Heston and the
+  lognormal mixture the exponent is not linear in `T`: it is evaluated at each maturity, and a plan keeps the nodes and the FFT plans only.
 - **A tolerance** (`LewisMethod(ε)`, `CosMethod(ε)`, …): the size chosen for each smile, at the first price. Choosing it
-  costs more than the price itself for `CarrMadanMethod(ε)`, so the later prices are 1.6 to 4.1 times faster there and 2.8 to
-  3.8 times for `CosMethod(1e-6)`, in Kou, NIG, Merton and Heston. Variance Gamma needs so many terms that the choice hardly counts.
+  costs more than the price itself for `CarrMadanMethod(ε)`, so the later prices are 2 to 4 times faster there and 3 to
+  5 times for `CosMethod(1e-6)` (its gradients 1.6 to 2.7 times), in Kou, NIG, Merton and Heston. Variance Gamma needs so many terms that the choice hardly counts.
   `CosMethod(ε)` also starts the search of its range from the one of the first price.
 - `CosMethod(N)` and the density methods keep nothing: their range, and so their frequencies, change with the maturity.
 
