@@ -1,17 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> From a price tolerance to a grid</p>
-```
-
 # Error control
 
-How the package turns a price tolerance ``\varepsilon`` into the parameters of a method: every bound, with its proof or
-the reason why it is only an estimate. The guide is [Parameters from a tolerance](@ref); this page is the mathematics
-behind it. The identities and the constants are checked numerically when the page is built.
+You give a price tolerance ``\varepsilon``, and the package chooses the size of each sum. This page has every rule, with its proof or the reason why it is only an estimate. [Choose a method](methods.md) says how to use them.
 
-```@raw html
-</div>
-```
+The identities and the constants are checked numerically when the page is built.
 
 ## Notation and error budget
 
@@ -467,7 +458,7 @@ Where ``f`` is not smooth (Variance Gamma at a short maturity has a cusp) the la
 
 ## Sizes kept by a plan
 
-A [plan](@ref "Many prices of one model") chooses a size at the first price of a payoff and keeps it. `widen!` compares it with the size required at other parameters: kept
+A [plan](plans.md) chooses a size at the first price of a payoff and keeps it. `widen!` compares it with the size required at other parameters: kept
 where it *covers* the required one, else replaced by a union that covers both.
 
 | Method | The chosen size covers the required one if | Union |
@@ -530,9 +521,7 @@ The recurrences that sum the series are covered in [Series of a smile](@ref).
 A model with a new `characteristic_exponent_i` and no `exponential_moment_bound` is taken to have every moment: the Chernoff bounds of COS, of
 the binaries and of Carr–Madan are then wrong if it has not.
 
-Open cases: `gradient_tolerance` can be exceeded for Kou with rare down jumps, where the end of the range moves fast with ``p``
-([#173](https://github.com/rcalxrc08/FinancialFFT.jl/issues/173)); a certified bound for the derivatives of the series is studied in
-[#151](https://github.com/rcalxrc08/FinancialFFT.jl/issues/151).
+`gradient_tolerance` can also be exceeded in Kou with rare jumps down, where the end of the range moves fast with ``p``.
 
 ## Measured errors
 
@@ -547,15 +536,14 @@ models = ["Merton" => MertonProcess(0.2, 0.5, -0.1, 0.15), "Kou" => KouProcess(0
 ε = 1e-6
 methods = [LewisMethod(ε), CarrMadanLewisMethod(ε), CarrMadanMethod(ε), CosMethod(ε), ControlVariate(LewisMethod(ε))]
 smile = EuropeanOptionSmile(1.0, collect(70.0:10.0:140.0), fill(true, 8))
-rows = map(models) do (name, model)
+errors = map(models) do (name, model)
     exact = pricer(model, und, zero_rate, LewisMethod(1e-11), smile)
-    errors = [maximum(abs, pricer(model, und, zero_rate, method, smile) .- exact) / ε for method in methods]
-    "| $name | " * join([@sprintf("%.2f", e) for e in errors], " | ") * " |"
+    [maximum(abs, pricer(model, und, zero_rate, method, smile) .- exact) / ε for method in methods]
 end
-Markdown.parse(join(["| Model | Lewis | Carr–Madan–Lewis | Carr–Madan | COS | Control variate on Lewis |"; "|:--|:--|:--|:--|:--|:--|"; rows], "\n"))
+names = ["`LewisMethod`", "`CarrMadanLewisMethod`", "`CarrMadanMethod`", "`CosMethod`", "`ControlVariate(LewisMethod)`"]
+rows = map(eachindex(methods)) do j
+    worst = argmax(e -> errors[e][j], eachindex(models))
+    @sprintf("| %s | %.2f | %s |", names[j], errors[worst][j], first(models[worst]))
+end
+Markdown.parse(join(["| Method | largest error over ``ε`` | in the model |"; "|:--|:--|:--|"; rows], "\n"))
 ```
-
-The rules are in `src/02_range/extrema_computation_opt.jl` (range), `src/05_methods/fft_parameters.jl` (Lewis, Carr–Madan), `src/05_methods/cos.jl`
-(COS), `src/05_methods/control_variate.jl` and `src/05_methods/plans.jl`, with the reasons of each choice in
-[`references/decisions.md`](https://github.com/rcalxrc08/FinancialFFT.jl/blob/master/references/decisions.md): D-003 and D-025 (range), D-011 (trapezoidal
-rule), D-022 and D-030 (COS), D-028 (plans), D-029 (control variate).

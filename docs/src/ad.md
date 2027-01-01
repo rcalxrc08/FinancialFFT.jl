@@ -1,174 +1,71 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Guide</span> Every Greek from one code path</p>
-```
+# Choose a differentiation package
 
-# Automatic differentiation
+Use ForwardDiff. It is the fastest, or close to it, for the Greeks and for the gradient in the parameters of a model, and it starts in seconds.
 
-Prices are generic functions of the inputs of the model, the curve, and the payoff, so they can be differentiated by the
-following back-ends, loaded with the corresponding package:
+- **Greeks, and a gradient in up to ten inputs or so**: ForwardDiff
+- **Every price of a smile, in the parameters**: ForwardDiff, in one pass. The others need one pass for each strike
+- **A gradient in many inputs**, such as the strikes or the points of a curve: Enzyme, then Zygote
+- **Second derivatives**: `ForwardDiff.hessian`, or `Zygote.hessian` with many inputs. For one of them, such as a gamma, HyperDualNumbers
+- **Derivatives of any order**: TaylorSeries with [`LewisMethod`](spectral.md)
+- **On a GPU**: ForwardDiff, then Zygote or Mooncake
 
-```@raw html
-</div>
-```
-
-| Method | DualNumbers | HyperDualNumbers | TaylorSeries | ForwardDiff | ReverseDiff | Zygote | Mooncake | Enzyme |
-|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| `LewisMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CosMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CarrMadanLewisMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CarrMadanMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `ControlVariate` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `FFTDensityInverter` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CosDensityMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-
-The test suite checks each entry against the closed formulas of Black and Scholes, for European and binary options and
-their smiles, with all of the inputs `S0`, `K`, `r`, `T`, `σ`, `d`. Gradients can be taken through the Heston model too.
-TaylorSeries covers both `Taylor1` and `TaylorN`, which gives the mixed derivatives of several inputs at once:
+Every method, density and contract of this package works with all of them, and with DualNumbers and ReverseDiff too.
 
 ```@example ad
-using FinancialFFT, FinancialMonteCarlo, ForwardDiff
+using FinancialFFT, FinancialMonteCarlo, FinancialToolbox, ForwardDiff
 
-method, option = LewisMethod(600.0, 20000), EuropeanOption(1.0, 100.0)
-price(x) = pricer(BlackScholesProcess(x[3]), Underlying(x[1], x[4]), ZeroRate(x[2]), method, option)
-ForwardDiff.gradient(price, [100.0, 0.02, 0.2, 0.01])
+method, option = CosMethod(1e-6; gradient_tolerance = 1e-6), BinaryEuropeanOption(1.0, 105.0)
+price(x) = pricer(BlackScholesProcess(x[3]), Underlying(x[1], 0.01), ZeroRate(x[2]), method, option)
+formula(x) = blsbin(x[1], 105.0, x[2], 1.0, x[3], 0.01)
+inputs = [100.0, 0.02, 0.2]   # spot, rate, volatility
+[ForwardDiff.gradient(price, inputs) ForwardDiff.gradient(formula, inputs)]
 ```
 
-`TaylorN` works in the same way; its variables are declared with `variables!`, or `set_variables` before TaylorSeries 0.23:
+The option pays 1, where the derivatives of a simulation are wrong. Here they agree with the formula.
+
+## When are the derivatives wrong?
+
+- **With a tolerance alone, they err more than the price.** In tests the error was up to 55 times the tolerance. Use [`gradient_tolerance`](methods.md#Accuracy-of-the-derivatives), or a smaller tolerance
+- **Second derivatives err more again.** Compare them once with a tolerance a hundred times smaller
+- **In Variance Gamma with a short maturity** some derivatives are not finite, or cannot be computed in this way. `gradient_tolerance` throws an error there, and a fixed size gives a wrong number
+- **With a compiled tape of ReverseDiff**, the choices that the method made for the first inputs stay. Use the tape only near them
+
+## Which is the fastest?
+
+The chart has the time of a gradient, as a number of prices, for Heston with `CosMethod`. On the left the inputs are the spot, the rate and five parameters, and on the right the 101 strikes of a smile:
+
+![Time of a gradient in prices, with 7 inputs and with 101 inputs, for four packages](assets/figures/gradients-light.svg)![Time of a gradient in prices, with 7 inputs and with 101 inputs, for four packages](assets/figures/gradients-dark.svg)
+
+```@example ad
+Main.DocumentationFigures.measured_note()  # hide
+```
+
+The first gradient of a session also compiles. That takes about 5 seconds with ForwardDiff, and one to two minutes with Zygote, Mooncake and Enzyme. ReverseDiff compiles fast, but each gradient takes tens to hundreds of prices.
+
+## Code for the other packages
+
+Each needs its own package, loaded with `using`. They take the function `price` above, which is real valued, with a vector:
+
+```julia
+using Zygote
+Zygote.gradient(price, inputs)[1]
+
+using Mooncake
+cache = Mooncake.prepare_gradient_cache(price, inputs)
+value, (_, gradient) = Mooncake.value_and_gradient!!(cache, price, inputs)
+
+using Enzyme
+Enzyme.gradient(Enzyme.Reverse, Const(price), inputs)[1]
+```
+
+With Enzyme write the function with a vector and its indices, as here. `x -> f(x...)` fails. Enzyme does not work on a GPU, and neither does ReverseDiff.
+
+For mixed derivatives of several inputs in one pass use `TaylorN`:
 
 ```julia
 using TaylorSeries
-
 δS, δσ = TaylorSeries.variables!("δS δσ"; order = 2)
 pricer(BlackScholesProcess(0.2 + δσ), Underlying(100.0 + δS, 0.01), ZeroRate(0.02), method, option)
 ```
 
-Densities are differentiated in the same way, through `log(f(y))` (see [Densities](methods.md#Densities)):
-
-| Density | DualNumbers | HyperDualNumbers | TaylorSeries | ForwardDiff | ReverseDiff | Zygote | Mooncake | Enzyme |
-|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| `FFTDensityInverter` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CosDensityMethod` | yes | yes | yes | yes | yes | yes | yes | yes |
-
-## Choosing a back-end
-
-All the back-ends give the same derivatives, at very different costs. A forward-mode back-end (DualNumbers,
-HyperDualNumbers, TaylorSeries, ForwardDiff) carries the derivatives along with the values through the characteristic
-function, the sums and the FFTs: its cost grows with the number of inputs and does not depend on the number of
-outputs. A reverse-mode back-end (ReverseDiff, Zygote, Mooncake) records or transforms the pricer and runs it
-backwards: its cost does not depend on the number of inputs, but each output needs its own backward pass. The tables
-give the time of each derivative as a multiple of the time of the price it differentiates (of one smile for the tasks
-on smiles), measured with [`benchmark/ad.jl`](https://github.com/rcalxrc08/FinancialFFT.jl/blob/master/benchmark/ad.jl)
-and [`benchmark/ad_gpu.jl`](https://github.com/rcalxrc08/FinancialFFT.jl/blob/master/benchmark/ad_gpu.jl) on an Intel
-Core i7-8550U and an NVIDIA GeForce MX150 (Julia 1.13); the ratios carry over to other machines better than the times.
-`TaylorN` has one variable per input and order 1, order 2 for the Hessian. A number of order ``k`` in ``n`` variables has
-``\binom{n + k}{k}`` coefficients, 8 at order 1 and 36 at order 2 with seven inputs, so its cost grows fast with the order.
-
-The gradient of a Black–Scholes price in its three inputs ``(S_0, r, \sigma)``, for every method:
-
-| Method | price | DualNumbers | HyperDualNumbers | TaylorN | ForwardDiff | ReverseDiff | ReverseDiff, compiled tape | Zygote | Mooncake | Enzyme, forward | Enzyme, reverse |
-|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| `LewisMethod(600, 20000)` | 283 μs | 6.2 | 6.4 | 150 | **1.8** | 230 | 36 | 3.8 | 8.1 | 2.5 | 2.2 |
-| `CosMethod(2^12)` | 351 μs | 3.2 | 4.0 | 41 | **1.3** | 47 | 6.0 | 6.2 | 6.9 | **1.3** | 1.8 |
-| `CarrMadanLewisMethod(400, 12)` | 311 μs | 5.6 | 9.5 | 68 | 3.3 | 97 | 13 | 3.5 | 3.8 | 2.8 | **2.3** |
-| `CarrMadanMethod(400, 12)` | 357 μs | 5.3 | 8.8 | 61 | 3.1 | 85 | 15 | 3.4 | 3.0 | **2.3** | 3.4 |
-| `CosDensityMethod()` | 89 μs | 3.2 | 3.4 | 9.9 | **1.1** | 14 | 1.3 | 3.0 | 1.7 | 1.6 | 1.7 |
-| `FFTDensityInverter()` | 364 μs | 5.7 | 10 | 140 | 3.6 | 130 | 15 | 4.9 | 8.8 | **2.7** | 3.2 |
-
-Heston with `CosMethod(2^10)`, whose inputs are ``(S_0, r, \sigma, \sigma_0, \kappa, \rho, \theta)``, by task (one
-price takes 178 μs, a smile of 101 strikes 242 μs; 2026-12-29):
-
-| Task | DualNumbers | HyperDualNumbers | TaylorN | ForwardDiff | ReverseDiff | ReverseDiff, compiled tape | Zygote | Mooncake | Enzyme, forward | Enzyme, reverse |
-|:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| gradient of a price, 7 inputs | 14 | 18 | 89 | **2.6** | 510 | 67 | 2.7 | 2.9 | 3.0 | 3.0 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | 31 | 37 | 560 | 4.1 | 2000 | 270 | 4.5 | 5.0 | 5.4 | **3.8** |
-| Jacobian of a smile, 101 × 7 | 31 |  | 660 | **4.1** | 24000 |  | 330 |  | 4.7 | 480 |
-| gradient of the sum of a smile in its 101 strikes | 370 | 480 |  | 13 | 2700 | 290 | 5.0 | 6.2 | 280 | **3.7** |
-| Hessian of a price, 7 × 7 |  | 92 | 240 | 24 | 15000 |  | **17**¹ |  |  |  |
-
-¹ `Zygote.hessian` is forward over reverse: ForwardDiff through the reverse pass of Zygote.
-
-On the GPU (`CudaMode`), in Float32: on consumer GPUs Float64 runs at a fraction of the rate of Float32 (1/32 on the
-MX150), and Float32 gradients agree with the Float64 ones to a relative 1e-6 to 1e-4, enough for a calibration. The
-gradient of the sum of a Heston smile of 101 strikes in its 7 inputs, the shape of a calibration loss, for every
-method (in brackets the relative error against the Float64 gradient on the CPU):
-
-| Method (GPU, Float32) | price | ForwardDiff | Zygote | Mooncake | Enzyme |
-|:--|--:|--:|--:|--:|:--|
-| `LewisMethod(400, 4001)` | 361 μs | **2.6** (3e-6) | 5.6 (1e-6) | 7.8 (2e-6) | fails |
-| `CosMethod(2^10)` | 484 μs | **1.2** (5e-6) | 3.5 (6e-6) | 4.9 (1e-5) | fails |
-| `CarrMadanLewisMethod(400, 12)` | 785 μs | **1.4** (6e-7) | 5.2 (2e-6) | 9.0 (3e-6) | fails |
-| `CarrMadanMethod(400, 12)` | 821 μs | **1.4** (3e-7) | 5.0 (2e-7) | 8.8 (2e-7) | fails |
-| `CosDensityMethod()` | 546 μs | **1.1** (7e-6) | 4.0 (4e-6) | 5.7 (8e-6) | fails |
-| `FFTDensityInverter()` | 1.7 ms | **2.9** (8e-5) | 7.7 (7e-5) | 4.4 (7e-5) | fails |
-
-and the Heston tasks with `CosMethod(2^10)` (a price takes 226 μs, a smile 462 μs, mostly in kernel launches):
-
-| Task (GPU, Float32) | ForwardDiff | Zygote |
-|:--|--:|--:|
-| gradient of a price, 7 inputs | **1.1** | 6.2 |
-| gradient of the sum of a smile of 101 strikes, 7 inputs | **1.2** | 3.8 |
-| Jacobian of a smile, 101 × 7 | **1.2** | 320 |
-
-Both tables are of 2026-12-26, except the column of Enzyme and the rows of the two Carr–Madan methods (2026-12-29). Every model and the COS smile have reverse rules for the whole formula
-([#160](https://github.com/rcalxrc08/FinancialFFT.jl/issues/160), [#182](https://github.com/rcalxrc08/FinancialFFT.jl/issues/182)), so a Zygote gradient launches 30 kernels with `CosMethod`, whatever the model. Each row is measured in a process of its own, since on a small GPU the pressure on the memory pool of one case slows
-what runs after it. `CosDensityMethod` prices with the Simpson sums in closed form
-([#106](https://github.com/rcalxrc08/FinancialFFT.jl/issues/106)): its gradients take about 1 MB on the device, where
-the node-by-node sum took 0.4 GB. In Float64 the MX150 gives ForwardDiff 3 to 8 prices on Lewis and COS,
-at prices 1.1 to 2 times those in Float32 (`CosDensityMethod`: price 1.6 ms, ForwardDiff 1.3,
-Zygote 4.3, Mooncake 3.5 prices).
-
-The tables leave out the first call, which compiles the derivative. In a new session, the first gradient of a
-`CosMethod` price takes, including the compilation of the price itself (4.1 s): DualNumbers 5.0 s, ForwardDiff 5.2 s,
-HyperDualNumbers 6.3 s, ReverseDiff 9.3 s, TaylorN 25 s, Zygote 55 s, Mooncake 116 s (with the preparation of its
-cache, which the tables leave out too), Enzyme 63 s in forward and 65 s in reverse mode (compilation times measured
-before the CPU tables, which are of 2026-12-04, and the rows of the Carr–Madan methods of 2026-12-29).
-
-Which back-end to use:
-
-- **Greeks, and a gradient in a few parameters** (a calibration loss, the scores of a density): ForwardDiff. It is the
-  fastest or close in every row with a few inputs, at 1.1 to 5 prices, and compiles in about the time of the price.
-  Enzyme is as fast or faster on the costlier methods and on smiles (1.3 to 3.5 prices, reverse mode first on the
-  Carr–Madan methods and on a smile), at the cost of a minute of compilation at the first call, and on the CPU only.
-  On the GPU ForwardDiff is the fastest for every method, at 1.1 to 5 prices
-  in Float32, since the dual numbers ride in the kernels of the price; use Float32 there.
-- **A Jacobian with more outputs than inputs** (a smile in the parameters of the model, the step of a
-  Levenberg–Marquardt calibration, as in [FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/calibration/)): ForwardDiff, which gets every output in one
-  pass. A reverse-mode back-end needs one backward pass per strike.
-- **A gradient in many inputs** (every strike of a smile, the points of a curve): Enzyme in reverse mode, whose
-  backward pass costs about 2 to 4 times the function whatever the number of inputs (2.3 smiles for the 101 strikes),
-  then Zygote (4.7) and Mooncake (8.9); ForwardDiff, which carries the inputs in chunks, takes 32 smiles with 101 of
-  them, and falls further behind as they grow. Zygote and Mooncake also run on the GPU, Enzyme not yet. The three
-  compile for about a minute or two at the first call, which pays off over many gradients only.
-- **Second derivatives:** `ForwardDiff.hessian`, or `Zygote.hessian` (forward over reverse) when the inputs are many.
-  For one second derivative only (a gamma, one cross Greek), HyperDualNumbers in one pass of the pair of directions.
-- **One directional derivative** (one Greek, a derivative along a direction): DualNumbers, one pass of a single dual
-  number, cheaper than a full gradient.
-- **Derivatives of high order:** TaylorSeries, `Taylor1` for one input to any order, `TaylorN` for all the mixed
-  derivatives of several inputs in one pass. Its numbers are heap-allocated polynomials, so for first and
-  second derivatives it is tens of times slower than ForwardDiff: use it for the orders the others do not reach. Why a
-  `Taylor1` through `LewisMethod` gives every order of any parameter, and the identities it satisfies:
-  [The Dual Spectral Theorem](spectral.md).
-- **ReverseDiff** is the slowest: every operation on a tracked number is recorded on a tape at each call. A compiled
-  tape is 6 to 10 times faster, but it replays the operations recorded at one point, with every quantity that the
-  package keeps constant for differentiation frozen at that point: the optima of the COS range, the range of the densities,
-  and the grid of the Carr-Madan methods chosen from a tolerance. Reuse a compiled tape only near the point where it
-  was recorded.
-
-## Known limitations
-
-- ReverseDiff.jl requires version 1.18 or later.
-- On the GPU ForwardDiff.jl, Zygote.jl and Mooncake.jl (0.5.74 and later) differentiate every method, see [GPU](@ref)
-  ([#63](https://github.com/rcalxrc08/FinancialFFT.jl/issues/63)).
-- Enzyme.jl differentiates every method and density on the CPU, in forward and reverse mode, through an extension
-  on EnzymeCore that marks the constants of the methods inactive and gives the rules of the FFTs
-  ([#62](https://github.com/rcalxrc08/FinancialFFT.jl/issues/62)). Pass the function to differentiate as `Const(f)`,
-  with its inputs indexed, not splatted (`x -> f(x...)` makes Enzyme look for a shadow of `f`). On the GPU it does
-  not work yet: with Enzyme 0.13.221 and CUDA.jl 6.5.1 both modes stop on every method at an assertion of Enzyme
-  (`num_inline_roots == inline_roots_type(arg.typ)`,
-  [Enzyme.jl#4094](https://github.com/EnzymeAD/Enzyme.jl/issues/4094)); behind it, reverse mode fails on broadcasts
-  over `CuArray`s ([Enzyme.jl#3451](https://github.com/EnzymeAD/Enzyme.jl/issues/3451)), and forward mode needed
-  runtime activity even with constant arrays ([Enzyme.jl#4017](https://github.com/EnzymeAD/Enzyme.jl/issues/4017))
-  and had no derivative of the CUDA `sincos` intrinsic of the complex exponential, which every method uses
-  ([Enzyme#2552](https://github.com/EnzymeAD/Enzyme/issues/2552),
-  [Enzyme#3307](https://github.com/EnzymeAD/Enzyme/issues/3307)).
+Each coefficient is a derivative divided by the factorials of its orders. Before version 0.23 of TaylorSeries the function is `set_variables`.

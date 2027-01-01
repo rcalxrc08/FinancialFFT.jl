@@ -1,19 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> Greeks of every order from one Taylor series</p>
-```
-
 # The Dual Spectral Theorem
 
-Price with [`LewisMethod`](@ref) and a `TaylorSeries.Taylor1` parameter, and you get every derivative of the price up
-to order ``n`` in one pass. This works for every model with a characteristic exponent and every parameter, the jump
-parameters included. Behind it is the Dual Spectral Theorem, the frequency space form of the
-[Spectral Theorem](https://rcalxrc08.github.io/VibratoMonteCarlo.jl/spectral/) of VibratoMonteCarlo.jl: the two packages
-differentiate the same price on the two sides of the Fourier transform.
+Give [`LewisMethod`](@ref) a parameter of type `Taylor1`, and one price has all its derivatives up to order ``n``. It works in every model and for every parameter, those of the jumps included. This page shows it and says why.
 
-```@raw html
-</div>
-```
+The reason is the Dual Spectral Theorem, the form in frequency space of the [Spectral Theorem](https://rcalxrc08.github.io/VibratoMonteCarlo.jl/spectral/) of VibratoMonteCarlo.jl. The two packages differentiate the same price on the two sides of the Fourier transform.
 
 ## Every order in one pass
 
@@ -41,7 +30,7 @@ d2 = ForwardDiff.derivative(λ -> ForwardDiff.derivative(price, λ), 5.0)
 
 A `Taylor1` of order ``n`` carries ``n + 1`` coefficients, where ``n`` nested ForwardDiff duals carry ``2^n``
 components, most of them repeated. For several parameters at once, `TaylorN` gives the mixed derivatives
-([Automatic differentiation](ad.md)).
+([Choose a differentiation package](ad.md)).
 
 ## Why it works
 

@@ -1,14 +1,5 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Reference</span> Bibliography</p>
-```
-
 # References
 
-
-```@raw html
-</div>
-```
 ## Fourier pricing
 
 - P. Carr and D. B. Madan, *Option Valuation Using the Fast Fourier Transform*, Journal of Computational Finance 2(4),

@@ -1,0 +1,10 @@
+# The times shown in the chart of ad.md, measured by hand on the author's PC with benchmark/ad.jl. docs/figures.jl draws them.
+measured = "29 December 2026"
+cpu = "Intel Core i7-8550U"
+versions = "Julia 1.13"
+
+# the time of a gradient over that of what it differentiates, Heston with CosMethod(2^10)
+[gradient]
+packages = ["ForwardDiff", "Zygote", "Mooncake", "Enzyme, reverse"]
+price_7_inputs = [2.6, 2.7, 2.9, 3.0]
+smile_101_strikes = [13, 5.0, 6.2, 3.7]
