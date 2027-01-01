@@ -100,7 +100,7 @@ smaller(x, y) = ifelse(y < x, y, x)
 larger(x, y) = ifelse(y > x, y, x)
 
 # g_k W for the exponent ψ_re + i ψ_im at u, x the distance of the drift from the start of the range; first flags k = 0.
-@inline @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_lane(ψ_re) * last(sincos_lane(u * x + ψ_im)))
+@inline @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_lane(ψ_re) * cos_lane(u * x + ψ_im))
 # C_k from g_k: its real part (the weight of -cos(u l) in the payoff) and its imaginary part (that of sin(u l)).
 cos_series_re(::VanillaPayoff, g, u) = @. @muladd(-g / (1 + u * u))
 cos_series_re(::BinaryPayoff, g, _) = zero(g)

@@ -7,9 +7,16 @@
 # is holomorphic in each argument, so a tangent is the sum of the ∂ times the tangents, and a cotangent is conj(∂) times that of the result.
 # The value and its derivatives share the exp, the log and the sqrt.
 
+# The exponent of a Lévy process is that at the maturity 1 times T. `true` stands for 1: no product, which for a Taylor series is a loop and an array.
+@inline times_maturity(ψ, T) = ψ * T
+@inline times_maturity(ψ, ::Bool) = ψ
+
+# The formulas have no @muladd: a grid of plain numbers or of ForwardDiff's duals takes value_and_partials, and for the other numbers a muladd saves nothing; with
+# DualNumbers and HyperDualNumbers it took 10 to 15% more (Heston, Merton).
+
 # The squares of the complex argument are products, imv * imv: Base's ^ on a complex of ReverseDiff's tracked reals promotes the exponent and fails converting
 # it to an integer (the COS frequencies carry derivatives since #64).
-@inline @muladd black_scholes_exponent(imv, a, T) = (imv * imv * a) * T
+@inline black_scholes_exponent(imv, a, T) = times_maturity(imv * imv * a, T)
 exponent_formula(::FinancialMonteCarlo.BlackScholesProcess) = black_scholes_exponent
 exponent_constants(p::FinancialMonteCarlo.BlackScholesProcess) = (p.σ^2 / 2,)
 @inline function value_and_partials(::typeof(black_scholes_exponent), imv, a, T)
@@ -17,7 +24,7 @@ exponent_constants(p::FinancialMonteCarlo.BlackScholesProcess) = (p.σ^2 / 2,)
     return a * ∂a, 2 * a * T * imv, ∂a, a * (imv * imv)
 end
 
-@inline @muladd merton_exponent(imv, a, b, μ, λ, T) = (a * (imv * imv) + λ * (exp_or_zero(imv * (b * imv + μ)) - 1)) * T
+@inline merton_exponent(imv, a, b, μ, λ, T) = times_maturity(a * (imv * imv) + λ * (exp_or_zero(imv * (b * imv + μ)) - 1), T)
 exponent_formula(::FinancialMonteCarlo.MertonProcess) = merton_exponent
 exponent_constants(p::FinancialMonteCarlo.MertonProcess) = (p.σ^2 / 2, p.σ_jump^2 / 2, p.μ_jump, p.λ)
 @inline @muladd function value_and_partials(::typeof(merton_exponent), imv, a, b, μ, λ, T)
@@ -28,7 +35,7 @@ exponent_constants(p::FinancialMonteCarlo.MertonProcess) = (p.σ^2 / 2, p.σ_jum
     return ∂T * T, (2 * a * T) * imv + λ_jump_T * (2 * b * imv + μ), T * imv², λ_jump_T * imv², λ_jump_T * imv, (jump - 1) * T, ∂T
 end
 
-@inline @muladd kou_exponent(imv, a, p, λ₊, λ₋, λ, T) = (imv * (a * imv + λ * (p / (λ₊ - imv) - (1 - p) / (λ₋ + imv)))) * T
+@inline kou_exponent(imv, a, p, λ₊, λ₋, λ, T) = times_maturity(imv * (a * imv + λ * (p / (λ₊ - imv) - (1 - p) / (λ₋ + imv))), T)
 exponent_formula(::FinancialMonteCarlo.KouProcess) = kou_exponent
 exponent_constants(p::FinancialMonteCarlo.KouProcess) = (p.σ^2 / 2, p.p, p.λ₊, p.λ₋, p.λ)
 @inline @muladd function value_and_partials(::typeof(kou_exponent), imv, a, p, λ₊, λ₋, λ, T)
@@ -51,7 +58,7 @@ one_minus_sqrt(x) = 1 - sqrt_mod(1 - x)
 one_minus_sqrt(x::Real) = x / (1 + sqrt_mod(1 - x))
 
 # In both a and b come with κ, and c is 1 / κ with the sign of the formula.
-@inline @muladd variance_gamma_exponent(imv, a, b, c, T) = (c * log_one_minus(imv * (imv * a + b))) * T
+@inline variance_gamma_exponent(imv, a, b, c, T) = times_maturity(c * log_one_minus(imv * (imv * a + b)), T)
 exponent_formula(::FinancialMonteCarlo.VarianceGammaProcess) = variance_gamma_exponent
 exponent_constants(p::FinancialMonteCarlo.VarianceGammaProcess) = (p.σ^2 * p.κ / 2, p.θ * p.κ, -inv(p.κ))
 @inline @muladd function value_and_partials(::typeof(variance_gamma_exponent), imv, a, b, c, T)
@@ -60,7 +67,7 @@ exponent_constants(p::FinancialMonteCarlo.VarianceGammaProcess) = (p.σ^2 * p.κ
     c_log = c * log_w
     return subordinated_partials(c_log * T, -(c * T) * BranchFreeMath.divide(one(w), w), log_w * T, c_log, imv, a, b)
 end
-@inline @muladd normal_inverse_gaussian_exponent(imv, a, b, c, T) = (c * one_minus_sqrt(imv * (imv * a + b))) * T
+@inline normal_inverse_gaussian_exponent(imv, a, b, c, T) = times_maturity(c * one_minus_sqrt(imv * (imv * a + b)), T)
 exponent_formula(::FinancialMonteCarlo.NormalInverseGaussianProcess) = normal_inverse_gaussian_exponent
 exponent_constants(p::FinancialMonteCarlo.NormalInverseGaussianProcess) = (p.σ^2 * p.κ, 2 * p.θ * p.κ, inv(p.κ))
 @inline @muladd function value_and_partials(::typeof(normal_inverse_gaussian_exponent), imv, a, b, c, T)
@@ -74,16 +81,18 @@ end
 # Formulation of Albrecher et al. ("The little Heston trap"), where the principal branches of sqrt and log are continuous.
 # It is even in γ, and exp(-γ * T) does not overflow.
 # Where exp(-γT) is below eps, with a margin of e⁻⁴ for the derivatives, 1 ± exp(-γT) is 1 to rounding: for one argument it is not
-# computed. The search of the number of terms of CosMethod(ε) is mostly there, since γ grows like the frequency.
+# computed, and neither is a product with it, a full one for a Taylor series or a hyper-dual number. The search of the number of terms of
+# CosMethod(ε) is mostly there, since γ grows like the frequency.
 @inline function heston_decayed(γ, T)
     γT = v_value_mod(real(γ)) * v_value_mod(T)
     return γT > 4 - log(eps(typeof(γT)))
 end
-@inline @muladd function heston_exponent(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
+@inline function heston_exponent(imv, κ_s, ρσ, σ², adj_κθ, v0, T)
     β = κ_s - ρσ * imv
     α = imv * (imv - 1)
     γ = sqrt_mod(β * β - σ² * α)
-    exp_γT = heston_decayed(γ, T) ? zero(γ) : exp_or_zero(-γ * T)
+    heston_decayed(γ, T) && return adj_κθ * ((β - γ) * T - 2 * log((γ + β) / (2 * γ))) + v0 * α / (γ + β)
+    exp_γT = exp_or_zero(-γ * T)
     den = γ + β + (γ - β) * exp_γT
     return adj_κθ * ((β - γ) * T - 2 * log(den / (2 * γ))) + (v0 * α) * (1 - exp_γT) / den
 end

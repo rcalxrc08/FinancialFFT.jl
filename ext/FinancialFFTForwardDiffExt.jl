@@ -46,6 +46,7 @@ end
     return dual_exponent(D, FinancialFFT.value_and_partials(f, map(dual_value, args)...), args)
 end
 @inline FinancialFFT.sincos_lane(x::ForwardDiff.Dual) = FinancialFFT.sincos_in_range(x)
+@inline FinancialFFT.cos_lane(x::ForwardDiff.Dual) = last(FinancialFFT.sincos_lane(x))
 
 # The sums of a CPU smile with dual coefficients and dual points (#128). S(c, θ) = Σ_k c_k exp(i k θ) has
 # ∂S/∂θ = S(i k c, θ), so the partials of θ become one more partial of the coefficients, the sum runs at the plain
