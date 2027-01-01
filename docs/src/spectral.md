@@ -53,7 +53,7 @@ V_0 = \frac{1}{2 \pi} \int_{\mathbb{R}} \hat\Phi(z)\, e^{L(w; \theta)}\, d\xi, \
 ``\partial^n_\theta e^{L} = e^{L} B_n(\partial_\theta L, \dots, \partial^n_\theta L)``, with ``B_n`` the complete
 exponential Bell polynomials, gives:
 
-!!! note "Dual Spectral Theorem"
+!!! theorem "Dual Spectral Theorem"
     Where the derivatives can be taken under the integral,
 
     ```math

@@ -5,7 +5,7 @@ Use `CosMethod(1e-6)`. The number is the largest error of a price, in the unit o
 - **One option, a smile or a surface**: `CosMethod(ε)`
 - **To check another method**: `LewisMethod(ε)`, which works in a different way, with a small `ε`
 - **Thousands of strikes at one maturity**: `CarrMadanLewisMethod(ε)`, whose time hardly grows with the strikes
-- **The same strikes again and again**, as in a calibration: any of them in a [plan](plans.md), and maybe [`ControlVariate`](#Control-variate)
+- **The same strikes again and again**, as in a calibration: any of them in a [plan](plans.md), and maybe a [control variate](#Control-variate)
 - **The density of the return**: [`FFTDensityInverter()`](densities.md)
 
 ```@example methods

@@ -24,7 +24,7 @@ und, rate = Underlying(100.0, 0.01), ZeroRate(0.02)
 model = HestonProcess(0.6, 0.2, 0.0, 1.5, -0.7, 0.04)
 
 # 21 strikes at each of four maturities
-maturities = [0.1, 0.25, 1.0, 3.0]
+maturities = [1 / 12, 0.25, 1.0, 3.0]
 strikes = collect(80.0:2.0:120.0)
 is_call = strikes .>= 100
 surface = EuropeanOptionSurface(maturities,
@@ -88,7 +88,8 @@ Any of eight packages for automatic differentiation works, such as ForwardDiff. 
 
 ```@example home
 using ForwardDiff
-binary(S) = pricer(model, Underlying(S, 0.01), rate, CosMethod(1e-6), BinaryEuropeanOption(1.0, 110.0))
+pays_one = BinaryEuropeanOption(1.0, 110.0)
+binary(S) = pricer(model, Underlying(S, 0.01), rate, CosMethod(1e-6), pays_one)
 delta(S) = ForwardDiff.derivative(binary, S)
 delta(100.0), ForwardDiff.derivative(delta, 100.0)
 ```

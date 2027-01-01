@@ -114,7 +114,7 @@ save_themes("convergence") do theme
     error_of(method) = max(abs(pricer(model, und, zero_rate, method, option) - exact), eps(S0))
     # LewisMethod evaluates the exponent on the nodes in [0, A] only
     families = ("CosMethod" => [(n + 1, CosMethod(n)) for n in 2 .^ (3:10)], "LewisMethod" => [(n ÷ 2, LewisMethod(100.0, n)) for n in 2 .^ (4:11)], "CarrMadanMethod" => [(2^n, CarrMadanMethod(100.0, n)) for n = 3:10])
-    p = base_plot(theme; title = "Error of a price of 7.4", xlabel = "evaluations of the model", xscale = :log10, yscale = :log10, legend = :topright, yticks = 10.0 .^ (-12:3:0), xticks = ([10, 100, 1000], ["10", "100", "1000"]), ylims = (1e-14, 1e2), size = (760, 340))
+    p = base_plot(theme; title = "Error of one price, against the formula", xlabel = "evaluations of the model", xscale = :log10, yscale = :log10, legend = :bottomleft, yticks = 10.0 .^ (-12:3:0), xlims = (1, 1500), xticks = ([10, 100, 1000], ["10", "100", "1000"]), ylims = (1e-14, 1e2), size = (760, 340))
     for (j, (name, family)) in enumerate(families)
         plot!(p, first.(family), [error_of(method) for (_, method) in family]; label = name, color = theme.series[j], linewidth = 2, marker = MARKERS[j], markersize = 5, markerstrokewidth = 0)
     end
@@ -152,8 +152,8 @@ end
 
 save_themes("gradients") do theme
     measured = MEASURED["gradient"]
-    panels = map((("7 inputs", measured["price_7_inputs"], "prices"), ("101 inputs", measured["smile_101_strikes"], "smiles"))) do (title, ratios, unit)
-        bars(theme, measured["packages"], Float64.(ratios); title, colors = [x == minimum(ratios) ? theme.series[1] : theme.quiet for x in ratios], text_of = x -> @sprintf("%.3g %s", x, unit))
+    panels = map((("Times one price, 7 inputs", measured["price_7_inputs"]), ("Times one smile, 101 inputs", measured["smile_101_strikes"]))) do (title, ratios)
+        bars(theme, measured["packages"], Float64.(ratios); title, colors = [x == minimum(ratios) ? theme.series[1] : theme.quiet for x in ratios], text_of = x -> @sprintf("%.1f", x))
     end
     plot(panels...; layout = (1, 2), size = (820, 230), background_color = :transparent, left_margin = 9Plots.mm)
 end

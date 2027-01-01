@@ -14,8 +14,12 @@ Every method, density and contract of this package works with all of them, and w
 ```@example ad
 using FinancialFFT, FinancialMonteCarlo, FinancialToolbox, ForwardDiff
 
-method, option = CosMethod(1e-6; gradient_tolerance = 1e-6), BinaryEuropeanOption(1.0, 105.0)
-price(x) = pricer(BlackScholesProcess(x[3]), Underlying(x[1], 0.01), ZeroRate(x[2]), method, option)
+method = CosMethod(1e-6; gradient_tolerance = 1e-6)
+option = BinaryEuropeanOption(1.0, 105.0)
+function price(x)
+    S, r, σ = x
+    return pricer(BlackScholesProcess(σ), Underlying(S, 0.01), ZeroRate(r), method, option)
+end
 formula(x) = blsbin(x[1], 105.0, x[2], 1.0, x[3], 0.01)
 inputs = [100.0, 0.02, 0.2]   # spot, rate, volatility
 [ForwardDiff.gradient(price, inputs) ForwardDiff.gradient(formula, inputs)]
@@ -32,7 +36,7 @@ The option pays 1, where the derivatives of a simulation are wrong. Here they ag
 
 ## Which is the fastest?
 
-The chart has the time of a gradient, as a number of prices, for Heston with `CosMethod`. On the left the inputs are the spot, the rate and five parameters, and on the right the 101 strikes of a smile:
+The chart says how many times longer a gradient takes than the price itself, for Heston with `CosMethod`. On the left the inputs are the spot, the rate and five parameters of one price, and on the right the 101 strikes of a smile:
 
 ![Time of a gradient in prices, with 7 inputs and with 101 inputs, for four packages](assets/figures/gradients-light.svg)![Time of a gradient in prices, with 7 inputs and with 101 inputs, for four packages](assets/figures/gradients-dark.svg)
 
