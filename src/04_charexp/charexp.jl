@@ -181,6 +181,10 @@ characteristic_exponent_i(imv, mcProcess::LevyFormula) = exponent_at(exponent_fo
 characteristic_exponent_vi(imv, mcProcess::LevyFormula, T = true) = exponent_values(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., T)
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
 characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
+# A model of a user defines the exponent at one argument, and no form for a grid (#211). In a closure: the broadcast of characteristic_exponent_i over a lazy grid
+# comes back to characteristic_exponent_vi, see the method of Base.broadcasted below.
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess) = (z -> characteristic_exponent_i(z, mcProcess)).(imv)
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = (z -> characteristic_exponent_i(z, mcProcess, T)).(imv)
 
 exponent_of_values(model::Union{LevyFormula, MaturityFormula}, T) = ExponentOfValues(exponent_formula(model), (map(v_value_mod, exponent_constants(model))..., v_value_mod(T)))
 exponent_of_values(model, T) = imv -> (ψ = characteristic_exponent_i(imv, model, T); complex(v_value_mod(real(ψ)), v_value_mod(imag(ψ))))

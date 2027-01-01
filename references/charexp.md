@@ -4,7 +4,7 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
 
 - Per-process `characteristic_exponent_i(imv, process)` (scalar) and `characteristic_exponent_vi` (broadcast),
   implemented as real functions of an imaginary-argument input (`ψ(v) = ψ_i(v*im)`) to avoid complex arithmetic. A new
-  process needs these methods (and `exponential_moment_bound` with semi-heavy tails, `range.md`).
+  process needs the first only (and `exponential_moment_bound` with semi-heavy tails, `range.md`): without a `characteristic_exponent_vi` of its own, a grid calls it for each node (#211).
 - A broadcast of `characteristic_exponent_i` over a lazy argument (`v .* im .+ c`) goes to `characteristic_exponent_vi`
   through a `Base.broadcasted` overload, in a loop of its own: faster than fusing the scalar exponent into the
   surrounding broadcast (Lewis 0.68 against 0.95 ms, FFT density 1.60 against 1.93 ms on Merton without it), at the cost
@@ -23,7 +23,7 @@ _`src/04_charexp/charexp.jl`._ (Layer 3 reference; `docs/src/models.md` document
   `rrule_via_ad` in the forward pass (#77; recomputing it in the pullback cost 5-25% of a gradient, CPU and GPU, Float64
   and Float32).
 - Methods call the three-argument `characteristic_exponent_i(imv, process, T)`, the log of `E[exp(imv X_T)]`, which
-  is `ψ_i * T` for a `FinancialMonteCarlo.LevyProcess`: a process that is not Lévy (Heston, nonlinear in `T`) defines the three-argument `_i`/`_vi`
+  is `ψ_i * T` for a `FinancialMonteCarlo.LevyProcess`: a process that is not Lévy (Heston, nonlinear in `T`) defines the three-argument `_i`
   instead.
 - `exp(-γT)` (Heston) and the Merton jump term `exp(…) - 1` go through `exp_or_zero`: at large frequencies they
   underflow, and the subnormals made Heston's exponent 35% slower in Float32 (#96).
