@@ -70,8 +70,8 @@ function process_table()
         @assert isapprox(at_numeric(substitute(ψ, Dict(u => 0.7)), m), FinancialFFT.characteristic_exponent_i(0.7, m.numeric); rtol = 1e-13) "ψ of $(m.name)"
         "| $(m.name) | `$(m.constructor)` | ``" * latex(ψ) * "`` |"
     end
-    heston = "| Heston | `HestonProcess(σ, σ₀, λ, κ, ρ, θ)` | not a Lévy process, see below |"
-    mixture = "| Mixture of lognormals | `LogNormalMixture((η₁, …, ηₙ), (w₁, …, wₙ₋₁))` | not a Lévy process, see below |"
+    heston = "| Heston | `HestonProcess(σ, σ₀, λ, κ, ρ, θ)` | not a Lévy process, [see below](#Heston) |"
+    mixture = "| Mixture of lognormals | `LogNormalMixture((η₁, …, ηₙ), (w₁, …, wₙ₋₁))` | not a Lévy process, [see below](#Mixture-of-lognormals) |"
     return markdown_table(["| Process | Constructor | ``\\psi(u)`` |", "|:--|:--|:--|"], [collect(rows); heston; mixture])
 end
 
@@ -167,16 +167,15 @@ function moment_strips()
 end
 # Lee's moment formula: the slope of the implied total variance in the log-strike, beyond the last finite moment.
 lee_slope(p) = isinf(p) ? zero(p) : 2 - 4 * (sqrt(p^2 + p) - p)
-# The strip at the parameters of the examples, the wing slopes of Lee and the largest damping of CarrMadanMethod, which
+# The wing slopes of Lee at the parameters of the examples, and a check of the largest damping of CarrMadanMethod, which
 # keeps E[S^(1 + α)] finite (carr_madan_damping, checked against (u₊ - 1) / 2).
 function wing_table()
     rows = map(levy) do m
         lower, upper = FinancialFFT.exponential_moment_bound(m.numeric, -1), FinancialFFT.exponential_moment_bound(m.numeric, 1)
         damping = FinancialFFT.carr_madan_damping(m.numeric, 1.0, Inf)
         @assert isinf(upper) ? isinf(damping) : isapprox(damping, (upper - 1) / 2; rtol = 1e-14) "the damping cap of $(m.name)"
-        number(x) = isinf(x) ? "``\\infty``" : string(round(x; sigdigits = 4))
-        parameters = join((getfield(m.numeric, n) for n in fieldnames(typeof(m.numeric))), ", ")
-        "| $(m.name) | `$(nameof(typeof(m.numeric)))($parameters)` | $(number(lower)) | $(number(upper)) | $(number(lee_slope(lower))) | $(number(lee_slope(upper - 1))) | $(number(damping)) |"
+        number(x) = string(round(x; digits = 3))
+        "| $(m.name) | $(number(lee_slope(lower))) | $(number(lee_slope(upper - 1))) |"
     end
-    return markdown_table(["| Process | Example | ``u_-`` | ``u_+`` | ``\\beta_L`` | ``\\beta_R`` | largest ``\\alpha`` |", "|:--|:--|--:|--:|--:|--:|--:|"], rows)
+    return markdown_table(["| Process | slope for low strikes | slope for high strikes |", "|:--|:--|:--|"], rows)
 end

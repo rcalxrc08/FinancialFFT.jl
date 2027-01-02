@@ -1,14 +1,10 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Reference</span> Every exported name</p>
+# API
+
+Every exported name, and the functions that the guides use.
+
+```@index
 ```
 
-# API reference
-
-
-```@raw html
-</div>
-```
 ## Methods
 
 ```@docs
@@ -38,10 +34,5 @@ FinancialFFT.CosDensity
 pricer(::FinancialMonteCarlo.BaseProcess, ::FinancialMonteCarlo.AbstractUnderlying, ::FinancialMonteCarlo.AbstractZeroRateCurve, ::LewisMethod{<:FinancialFFT.QuadratureGrid}, ::FinancialFFT.FourierPayoff)
 ```
 
-[Pricing plans](methods.md#Many-prices-of-one-model) (`init`, `solve`, `with_model`, `with_market`) are functions of
+[Plans](plans.md) (`init`, `solve`, `with_model`, `with_market`) are functions of
 [FinancialMonteCarlo.jl](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/), exported by it.
-
-## Index
-
-```@index
-```
