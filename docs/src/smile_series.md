@@ -51,7 +51,7 @@ With ForwardDiff, ``\theta`` itself can carry derivatives: the range of `CosMeth
 derivative of the sum with respect to ``\theta`` is a series of the same kind, with coefficients ``i k c_k``. So the
 package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``.
 
-On the GPU the series stays one broadcast over terms and strikes.
+On the GPU a smile is one broadcast over terms and strikes. A surface runs the same recurrence, once for each quote and all of them together, in blocks of 1024 terms: a block that starts at the term ``k_0`` is a sum of its own, times ``e^{i k_0 \theta}``.
 
 ## One range per strike
 

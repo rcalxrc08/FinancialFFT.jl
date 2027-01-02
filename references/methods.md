@@ -25,7 +25,7 @@ reference.)
   strikes in `SerialMode`); the internal kernels keep a `mode` argument.
 - Every method has one `pricer` for options and smiles (`FourierPayoff`): several strikes are priced through smiles,
   options with different maturities by broadcasting `pricer.`, and there is no `pricer` taking a vector of strikes or an
-  array of options (#92 proposes surfaces in one call; a pricing plan shares the setup of the smiles of a surface).
+  array of options. A surface is one call, and on the device one batch (`surface_batch.jl`, D-043).
 - The methods only call `integral` on the rate and on the dividend, each a number or a curve, which works on
   FinancialMonteCarlo 0.7-0.9 (0.9: curves are `SVector`s and two curves no longer multiply, FMC#79, #81).
 

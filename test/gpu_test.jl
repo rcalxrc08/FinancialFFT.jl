@@ -4,6 +4,7 @@
 # can be on either device. ReverseDiff is not supported on the GPU; Mooncake (0.5.74) differentiates every method (#63),
 # with the tolerance `mooncake_gpu` of cases.jl.
 using CUDA
+CUDA.allowscalar(false)
 
 function gpu_payoff(kind, T, K, iscall)
     kind == :european_smile && return FinancialMonteCarlo.EuropeanOptionSmile(T, CuArray([K]), CuArray([iscall]))
@@ -130,6 +131,39 @@ end
                     @testset "$name" for (name, gradient) in backends
                         @test max_abs_diff(gradient(f, Float32.(x)), reference) < toll * maximum(abs, reference)
                     end
+                end
+            end
+        end
+
+        # Every maturity in the same kernels (#92): the prices, and the gradient in the market and in every parameter of the model, against the CPU. The maturities have
+        # different numbers of strikes, and one of them a series of several blocks of terms (1500 terms).
+        @testset "Surfaces, GPU vs CPU" begin
+            T, Ks = [0.08, 0.5, 1.0, 3.0], [[80.0, 95.0, 100.0, 120.0], [70.0, 100.0], [100.0], [50.0, 100.0, 200.0]]
+            calls = [isodd.(eachindex(K)) for K in Ks]
+            weights = cos.(1:sum(length, Ks))
+            surface_types = ("vanilla" => FinancialMonteCarlo.EuropeanOptionSurface, "binary" => FinancialMonteCarlo.BinaryEuropeanOptionSurface)
+            families = ("Black Scholes" => (p -> BlackScholesProcess(p[1]), [0.2]), "Heston" => (p -> HestonProcess(p[1], p[2], zero(p[1]), p[3], p[4], p[5]), [0.4, 0.2, 1.5, -0.7, 0.04]), "mixture" => (p -> LogNormalMixture((p[1], p[2]), (p[3],)), [0.2, 0.4, 0.3]))
+            surface_methods = (CosMethod(1e-6), CosMethod(1500), LewisMethod(1e-6), LewisMethod(100.0, 500), CarrMadanMethod(1e-4), CarrMadanLewisMethod(200.0, 11), ControlVariate(CosMethod(1e-6)))
+            loss(make, method, surface, w) = x -> sum(pricer(make(x[4:end]), Underlying(x[1], x[3]), ZeroRate(x[2]), method, surface) .* w)
+            @testset "$name $(nameof(typeof(method))) $kind" for (name, (make, p)) in families, method in surface_methods, (kind, surface_type) in surface_types
+                x = vcat(100.0, 0.02, 0.01, p)
+                surface, on_gpu = surface_type(T, Ks, calls), FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode())
+                prices = pricer(make(p), Underlying(100.0, 0.01), ZeroRate(0.02), on_gpu, surface)
+                @test prices isa CuArray
+                @test max_abs_diff(Array(prices), pricer(make(p), Underlying(100.0, 0.01), ZeroRate(0.02), method, surface)) < 1e-10
+                # the strikes on the device already
+                @test pricer(make(p), Underlying(100.0, 0.01), ZeroRate(0.02), on_gpu, FinancialMonteCarlo.to_mode(surface, FinancialMonteCarlo.CudaMode())) ≈ prices rtol = 1e-12
+                reference = ForwardDiff.gradient(loss(make, method, surface, weights), x)
+                f = loss(make, on_gpu, surface, CuArray(weights))
+                @test ForwardDiff.gradient(f, x) ≈ reference rtol = 1e-9
+                @test Zygote.gradient(f, x)[1] ≈ reference rtol = 1e-9
+                method isa ControlVariate || @test mooncake_gradient(f, x) ≈ reference rtol = 1e-9
+            end
+            @testset "strikes, $kind" for (kind, surface_type) in surface_types
+                strikes_sum(method) = K -> sum(pricer(HestonProcess(0.4, 0.2, 0.0, 1.5, -0.7, 0.04), Underlying(100.0, 0.01), ZeroRate(0.02), method, surface_type([0.5, 1.0], [K[1:2], K[3:3]], [[true, false], [true]])))
+                K = [90.0, 110.0, 100.0]
+                for method in (CosMethod(200), LewisMethod(100.0, 501), CarrMadanMethod(200.0, 11))
+                    @test Zygote.gradient(strikes_sum(FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.CudaMode())), K)[1] ≈ ForwardDiff.gradient(strikes_sum(method), K) rtol = 1e-9
                 end
             end
         end

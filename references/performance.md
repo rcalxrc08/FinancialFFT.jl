@@ -19,4 +19,4 @@ How to measure:
   20% in the comment of a pull request is measured again so before it is believed (#162).
 - Zygote: interpolated non-constant arguments, no `$(args)...` splat (FluxML/Zygote.jl#1752, fixed in Zygote 0.7.19:
   still the fair way to time it on older versions).
-- Open: #92 (surfaces launch-bound on the GPU), #106 closed (`CosDensityMethod` in closed form: about 1 MB per gradient of a smile, was 0.4-0.8 GB). On the GPU measure Float32 (the MX150 runs Float64 at 1/32; Float64 timings of `FFTDensityInverter` varied by up to 10x between runs), each case in a fresh process.
+- #92 closed (a surface in one batch on the GPU, D-043), #106 closed (`CosDensityMethod` in closed form: about 1 MB per gradient of a smile, was 0.4-0.8 GB). On the GPU measure Float32 (the MX150 runs Float64 at 1/32; Float64 timings of `FFTDensityInverter` varied by up to 10x between runs), each case in a fresh process.

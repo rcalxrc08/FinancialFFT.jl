@@ -6,7 +6,7 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   `mode` field of every method (`methods.md`, "Dispatch design").
 - CUDA extension: `grid_sum` of a number on the device; the grids go to the device through `adapt_array`,
   which is `FinancialMonteCarlo.to_mode`, whose CUDA extension makes `CuArray`s keeping the element type.
-- Kernels must not index arrays element-wise (`CUDA.allowscalar(false)`). The rrule of `sum` of PatternVectors gives any
+- Kernels must not index arrays element-wise (the tests set `CUDA.allowscalar(false)`, the package does not). The rrule of `sum` of PatternVectors gives any
   vector a `PatternVector` cotangent, and ChainRules then computes `dot(Ȳ, B)` with a device `B`: PatternVectors does
   that `dot` with broadcasts (`autodiff.md`).
 - Zygote cannot differentiate broadcasts whose intermediate results are tuples: pass real and imaginary parts as
@@ -50,5 +50,6 @@ _What runs on the device and what each back-end cannot do there._ (Layer 3 refer
   the indices start at 1). Two guards failed in #155: `iszero(u)` is false for a dual number of value zero (wrong Zygote and
   Mooncake gradients), an `ifelse` gives a NaN in Enzyme's reverse mode.
 - The `gpu` suite runs METHOD_CASES (prices, ForwardDiff, Zygote) in `CudaMode`, with smile strikes as `CuArray`s, and
-  compares other models and smiles with the CPU. GPU timings: `benchmark/ad_gpu.jl`. #92: a surface is launch-bound per
-  maturity on the GPU.
+  compares other models and smiles with the CPU. GPU timings: `benchmark/ad_gpu.jl`.
+- A kernel costs its launch, 10-30 μs, whatever it computes: put independent pieces of different lengths (the maturities of a surface) in one flat list, and find the
+  piece of an element by a binary search in the kernel. A recurrence is serial: cut it in blocks that run in parallel (`surface_batch.jl`, D-043).

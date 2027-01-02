@@ -5,6 +5,8 @@ the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
+Unreleased, #92 (D-043): a surface on the GPU is one batch, every maturity in the same kernels, with COS, Lewis and the two Carr-Madan methods, and one reverse rule. Prices 14 to 70 times faster than one maturity after the other, gradients 7 to 64 times (MX150, `Float32`). The CPU keeps its loop.
+
 Unreleased, #173 (D-042): `gradient_tolerance` computes how the range and the exponent move with each parameter, in place of guessing it: the derivatives of Kou with rare jumps down erred by up to 9.9 times the tolerance. The bound of #151 with computed slopes, for every model.
 
 0.11.15 (2027-01-02, LocalRegistry), #220: with the forward mode of Enzyme a gradient of the Carr-Madan methods could be wrong when a garbage collection ran between the allocation and the `copyto!` of `gridding_padded`: Enzyme does not keep the tangent alive. The padding of the host is a loop, that of the device is in the CUDA extension. Do not write `copyto!(similar(...), c)` on the path of a derivative.
@@ -169,7 +171,7 @@ measured on the runners with `.github/workflows/Lanes.yml` (label `lanes` on a P
 - #98 closed (af1a35a, D-013): Zygote 2-5% faster; the blocks kept then are gone since #189.
 - Enzyme against ForwardDiff (86e5300, D-014): forward wins on smiles and in FinancialCalibrator; reverse improved, still slower below ~5 parameters (next: the Heston exponent broadcast, the Clenshaw tape).
 - #63 closed (30fbc42): Mooncake differentiates every method on the GPU.
-- #92 surfaces in one call; #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; `ShiftedProcess`
+- #91 barriers for Lévy models; #90 Heston from an arbitrary starting variance; `ShiftedProcess`
   by a strike shift (left out of #82).
 - #64 differentiate the COS range (released in 0.10.6, PR #115, D-016; prompted by FinancialCalibrator.jl#66, Heston with `CosMethod(128)`); #109 the density methods from a tolerance; #110 (point 1 of #38, `value_model`).
 - #42 closed (2026-12-04): step 1 kept (aa1b319); the complex Clenshaw array (steps 2-4) measured on every back-end and dropped: Enzyme forward 40-70% slower on Lewis smiles, though 33% faster on COS (numbers in the issue).

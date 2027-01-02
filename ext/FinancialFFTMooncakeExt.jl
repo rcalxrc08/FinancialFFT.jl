@@ -57,6 +57,10 @@ const Formula = Union{map(typeof, FinancialFFT.EXPONENT_FORMULAS)...}
 for n = 2:11 # T and the constants: one to five, and the weights and variances of a mixture of up to five laws
     @eval Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.exponent_values), Formula, DenseVector{Complex{T}}, $(fill(:T, n)...)} where {T <: IEEEFloat}
 end
+# A surface in one batch on the device (#92), through its ChainRules rule: one method for each number of constants, as above without T.
+for n = 1:10
+    @eval Mooncake.@from_rrule DefaultCtx Tuple{typeof(FinancialFFT.surface_prices), FinancialFFT.SurfaceSeries, Formula, Vector{Int}, Vector{Int}, Vector{Tuple{T, T}}, DenseVector{Bool}, DenseVector{T}, Vector{T}, Vector{T}, Vector{T}, Vector{T}, Vector{T}, Vector{T}, $(fill(:T, n)...)} where {T <: IEEEFloat}
+end
 # The pricers pass their arguments of the exponent as a broadcast not evaluated yet, which has no rule: an array for the differentiated code.
 # materialize and not copy: on the device Mooncake has a rule for the first only (Mooncake 0.5.81, from Julia 1.11).
 Mooncake.@mooncake_overlay FinancialFFT.exponent_values(f::Formula, imv::Base.Broadcast.Broadcasted, numbers::Vararg{IEEEFloat, N}) where {N} = FinancialFFT.exponent_values(f, Base.materialize(imv), numbers...)
