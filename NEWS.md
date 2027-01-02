@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- **A surface on the GPU is priced in one go (#92).** TIMINGS
+- **A surface on the GPU is priced in one go (#92).** Every maturity is in the same kernels, with every method but a `ControlVariate`, and the gradient has one rule for the whole surface. On the GPU of a laptop, in `Float32`, with Heston: a surface of 1920 quotes with `CosMethod` takes 0.46 ms, it was 18.6 ms, and its Zygote gradient 2.1 ms,
+  it was 79 ms; 99 quotes with `CarrMadanMethod` 0.19 ms, it was 10 to 13 ms. The CPU is as before.
 - **The derivatives meet `gradient_tolerance` (#173).** `CosMethod(ε; gradient_tolerance)` guessed how fast the truncation range moves with the parameters, and for a Kou model with rare jumps the derivatives erred by up to 9.9 times the tolerance.
   It now computes it, for every model. The number of terms stays about the same; choosing it takes 1.4 to 2.7 times longer (10 to 110 μs), once in a pricing plan.
 - `pricer` takes a surface with the same code as a pricing plan.
+- Loading CUDA.jl next to the package does not change `CUDA.allowscalar` any more: it is a setting of yours.
 
 ## 0.11.15 (2027-01-02)
 

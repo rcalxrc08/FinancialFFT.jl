@@ -4,7 +4,20 @@ The GPU is a setting of the method, and the number type is that of your inputs.
 
 ## Is a GPU worth it?
 
-For one smile, no: a smile of 101 strikes took 142 μs on the CPU of a laptop in `Float64`, and 444 μs on its GPU in `Float32`. A GPU is worth it with thousands of strikes, or when the rest of your code is there already.
+- **One smile: no.** A GPU takes longer to start than a CPU to finish.
+- **A large surface: yes**, above all for its derivatives. All the maturities are priced at once, so the time hardly grows with their number.
+- **When the rest of your code is on the GPU already: yes**, the prices stay there.
+
+A surface of 1920 quotes, 40 maturities, with Heston in `Float32`, on the CPU and on the small GPU of the same laptop:
+
+| | CPU | GPU |
+|:--|--:|--:|
+| Prices, `CarrMadanMethod(1f-3)` | 0.68 ms | 0.23 ms |
+| Gradient with Zygote, `CarrMadanMethod(1f-3)` | 7.2 ms | 1.0 ms |
+| Prices, `CosMethod(1f-3)` | 0.38 ms | 0.46 ms |
+| Gradient with Zygote, `CosMethod(1f-3)` | 3.0 ms | 2.1 ms |
+
+## Move a method to the GPU
 
 Load CUDA.jl and give the mode to the method:
 
@@ -12,11 +25,14 @@ Load CUDA.jl and give the mode to the method:
 using CUDA, FinancialFFT, FinancialMonteCarlo
 
 method = CosMethod(1.0f-3; mode = CudaMode())
-smile = EuropeanOptionSmile(1.0f0, collect(80.0f0:0.01f0:120.0f0), fill(true, 4001))
-pricer(BlackScholesProcess(0.2f0), Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0), method, smile)
+maturities = collect(0.1f0:0.1f0:3.0f0)
+strikes = [collect(80.0f0:1.0f0:120.0f0) for _ in maturities]
+surface = EuropeanOptionSurface(maturities, strikes, [K .>= 100 for K in strikes])
+pricer(BlackScholesProcess(0.2f0), Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0), method, surface)
 ```
 
-- Every method works, and the prices of a smile stay on the GPU
+- Every method works, and the prices of a smile or a surface stay on the GPU
+- Give a surface, not one smile after the other. A `ControlVariate`, or a model of your own, is priced one maturity at a time
 - Use `Float32`: most GPUs compute `Float64` many times slower
 - `FinancialMonteCarlo.with_mode(method, CudaMode())` moves a method that you already have
 - For derivatives use ForwardDiff, Zygote or Mooncake. Enzyme and ReverseDiff do not work on a GPU
