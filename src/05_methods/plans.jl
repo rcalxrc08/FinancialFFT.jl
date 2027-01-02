@@ -167,3 +167,8 @@ function grid_union(chosen::CosPlannedTerms, required::CosPlannedTerms)
     tail = map((t, t_required) -> min(t, 7 * t_required / 8), chosen.tail, required.tail)
     return CosPlannedTerms(max(scaled_terms(chosen, tail), ceil(Int, with_margin(scaled_terms(required, tail)))), tail, required.lower, required.upper)
 end
+
+# A surface: in one batch where the mode has one (surface_batch.jl). The two methods differ in the structure only: with one for both, a call is ambiguous with the
+# method of FinancialMonteCarlo for any plan.
+FinancialMonteCarlo.plan_price(model, und, zero_rate, method::AbstractIntegrationMethod, structure::FinancialMonteCarlo.AbstractPlanStructure, values, surface::FinancialMonteCarlo.AbstractSurface) = surface_price_of(FinancialMonteCarlo.execution_mode(method), model, und, zero_rate, method, structure, values, surface)
+FinancialMonteCarlo.plan_price(model, und, zero_rate, method::AbstractIntegrationMethod, structure::Nothing, values, surface::FinancialMonteCarlo.AbstractSurface) = surface_price_of(FinancialMonteCarlo.execution_mode(method), model, und, zero_rate, method, structure, values, surface)
