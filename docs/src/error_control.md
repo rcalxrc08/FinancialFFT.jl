@@ -387,14 +387,15 @@ The [quadrature above](#Tail-of-a-frequency-integral) finds the ``u^*`` where it
 
 ### Tolerance of the derivatives
 
-The derivative of a term in ``\theta`` brings down ``i u`` from its phase, and ``\partial_\theta \psi_T`` from ``\varphi``. In
-Black–Scholes ``\psi_T(i u) = -\sigma^2 T u^2 / 2``, and ``\sigma\, \partial_\sigma \psi_T = 2 \psi_T`` exactly. With `gradient_tolerance = ε_g` a term is therefore weighted by
+Write a term as ``c(u)\, e^{\psi_T(i u) + i u x}``, with ``c`` the coefficient of the payoff and ``x`` the distance of the drift from the start of the range. Let a prime be the relative derivative ``\theta\, \partial_\theta`` in the spot, in a rate or in a parameter of the model. The ends of the range move with ``\theta``, so ``u = k \pi / W`` does too: ``u' = -u\, W' / W``. The derivative of the term is then at most
 
 ```math
-\max\left(1,\ \frac{\varepsilon}{\varepsilon_g} \left(u + 2 |\psi_T(i u)|\right)\right),
+|\varphi(i u)| \left[\, |c'| + |c| \left( \left| \frac{D'}{D} - \frac{W'}{W} \right| + |\psi_T'(i u)| + \left| \frac{W'}{W}\, u\, \partial_u \psi_T(i u) \right| + u \left| x' - \frac{W'}{W} x \right| \right) \right] .
 ```
 
-so that one sum compared with ``\varepsilon / 2`` covers the price and the relative derivatives ``\theta\, \partial_\theta V``. At an end of the
+The slopes ``W'``, ``x'`` and ``\psi_T'`` are computed, as the difference between ``\theta`` and ``\theta\, (1 - \sqrt{\epsilon})``, and ``|c'|`` has a bound in closed form. This needs nothing but the characteristic exponent, so it also works for your own model.
+
+With `gradient_tolerance = ε_g` the largest of these bounds, times ``\varepsilon / \varepsilon_g``, takes the place of the modulus of the term where it is larger. One sum compared with ``\varepsilon / 2`` then covers the price and the relative derivatives ``\theta\, \partial_\theta V``. At an end of the
 range the same derivative of ``e^{\kappa(s) - s x}`` brings down ``s x`` or ``2 \kappa(s)``, both of the size of ``2 \Lambda`` with
 ``\Lambda = \log(4 K D / \varepsilon_g)``: the range is computed for ``\min(\varepsilon, \varepsilon_g / 2 \Lambda)``.
 
@@ -515,13 +516,11 @@ The recurrences that sum the series are covered in [Series of a smile](@ref).
 | Sum of the Carr–Madan methods at the strikes | proved, below rounding |
 | Tail of the frequency integrals (truncation, series) | estimate: a quadrature on ``[10^{-3}, 10^6]`` of a proved bound |
 | Sum of the COS terms by an integral | estimate, close where ``\pi / W`` is short against the decay of ``\varphi`` |
-| `gradient_tolerance` | estimate: the weight has the size of ``\theta\, \partial_\theta \psi_T``, it does not bound it |
+| `gradient_tolerance` | estimate: a proved bound of each term, with slopes from differences, and the two estimates above |
 | Rounding | not included |
 
 A model with a new `characteristic_exponent_i` and no `exponential_moment_bound` is taken to have every moment: the Chernoff bounds of COS, of
 the binaries and of Carr–Madan are then wrong if it has not.
-
-`gradient_tolerance` can also be exceeded in Kou with rare jumps down, where the end of the range moves fast with ``p``.
 
 ## Measured errors
 

@@ -49,6 +49,9 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
 
     @testset "a model of a user, $(name(method))" for method in (grids..., tolerances_...)
         model = VarianceProcess(0.04)
+        # the terms for the derivatives need the parameters of the model, and nothing else of it (#173)
+        with_gradient = CosMethod(1e-6; gradient_tolerance = 1e-6)
+        @test pricer(model, und, zero_rate, with_gradient, EuropeanOption(1.0, 105.0)) ≈ pricer(BlackScholesProcess(0.2), und, zero_rate, with_gradient, EuropeanOption(1.0, 105.0)) rtol = 1e-10
         @test solve(init(method, model, und, zero_rate), surface) == pricer(model, und, zero_rate, method, surface)
         @test reduce(vcat, pricer(model, und, zero_rate, method, surface)) ≈ reduce(vcat, pricer(BlackScholesProcess(0.2), und, zero_rate, method, surface)) rtol = 1e-9
         # in its variance: the vega over 2σ

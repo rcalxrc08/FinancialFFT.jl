@@ -148,6 +148,16 @@
         @test only(Zygote.gradient(total, x)) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
         @test mooncake_gradient(total, x) ≈ ForwardDiff.gradient(total, x) rtol = 1e-9
     end
+    # Parameters that move the range or the exponent far more than their size says (#173): with a weight u + 2|ψ(u)| for each term the first case erred by 1.9 ε.
+    @testset "gradient tolerance, $model_name, binary = $binary" for (model_name, model_of, p, T, K, ε) in (
+        ("Kou, rare jumps down", p -> KouProcess(p...), [0.1174, 7.7147, 0.9975, 36.55, 3.167], 2.81, 148.7, 1e-3),
+        ("Heston, correlation near -1", p -> HestonProcess(p[1], p[2], zero(p[1]), p[3], p[4], p[5]), [0.8, 0.2, 1.0, -0.99, 0.04], 1.0, 110.0, 1e-5),
+        ("mixture of laws", p -> LogNormalMixture((p[1], p[2]), (p[3],)), [0.1, 0.5, 0.97], 0.5, 90.0, 1e-5)), binary in (true, false)
+        opt = binary ? BinaryEuropeanOption(T, K, false) : EuropeanOption(T, K, false)
+        x = vcat([S0, r, d], p)
+        relative_gradient(method) = ForwardDiff.gradient(z -> (y = x .* exp.(z); pricer(model_of(y[4:end]), Underlying(y[1], y[3]), ZeroRate(y[2]), method, opt)), zero(x))
+        @test maximum(abs, relative_gradient(CosMethod(ε; gradient_tolerance = ε)) - relative_gradient(CosMethod(2^13; tail = 1e-16))) < ε
+    end
     # the second derivatives with the range of a gradient tolerance
     @testset "second derivatives with the tail of the tolerance" begin
         ε = 1e-6
