@@ -26,7 +26,7 @@ ChainRulesCore.@non_differentiable gridding_factor(::Any, ::Any)
 # The coefficients c_0, …, c_{N-1} followed by the zeros of the longer transform, up to the 2N + 1 entries that brfft_mod(·, 4N) takes.
 # Written into an array of its own: with vcat(c, zeros) Enzyme finds a constant array where it stores the active one, and asks for runtime activity.
 # By a loop: after copyto! the forward mode of Enzyme (0.13.247, 2027-01-02) no longer keeps the tangent of c alive, and a garbage collection may free it before the copy. The
-# derivatives were then wrong without an error: about 1 in 150 when the collector ran all the time, and once on CI (#220). The extension of CUDA has its own method, with copyto!.
+# derivatives were then wrong without an error: about 1 in 150 when the collector ran all the time, and once on CI (#220, EnzymeAD/Enzyme.jl#4517). The extension of CUDA has its own method, with copyto!.
 function gridding_padded(c)
     n = length(c)
     padded = similar(c, 2 * n + 1)
