@@ -104,6 +104,9 @@ _The hooks, what each back-end needs, the upstream issues._ (Layer 3 reference; 
 
 ## Enzyme (#62, `ext/FinancialFFTEnzymeCoreExt.jl`)
 
+- **No `copyto!(similar(...), c)` with an active `c`: a loop.** In forward mode Enzyme does not keep the tangent of `c` alive until the copy, and a garbage collection frees it: a wrong derivative, without an error (#220, EnzymeAD/Enzyme.jl#4517, open on 2027-01-02,
+  Enzyme 0.13.247). It was in `gridding_padded` until 0.11.14. A test that fails once and passes when it runs again is the sign of it: read the error before running CI again. How to reproduce it: `ad-backends/Enzyme.md`.
+
 - With `set_runtime_activity` an array constant only at run time comes to a rule as `Duplicated` with itself as its shadow: `constant_lane` tests for it. Until 0.11.12 the reverse rule of `brfft_mod`
   added the adjoint to it, that is to the data of the caller (2026-12-28). A new rule on an array needs the same test.
 - Supported on the CPU, every method and density, forward and reverse (suite `enzyme`, which loads Enzyme itself;
