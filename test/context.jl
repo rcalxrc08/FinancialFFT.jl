@@ -54,3 +54,13 @@ using Test
     end
     @test occursin(r"Updated: \d{4}-\d{2}-\d{2}", text) || error("state/STATUS.md has no 'Updated: YYYY-MM-DD' date")
 end
+
+# CI runs the suites in parallel jobs: each suite must be in one of them, and in one only.
+const CI_WORKFLOW = joinpath(@__DIR__, "..", ".github", "workflows", "CI.yml")
+isfile(CI_WORKFLOW) && @testset "Every suite is in one job of CI" begin
+    jobs = match(r"^        suites:\n((?:          - .*\n)+)"m, replace(read(CI_WORKFLOW, String), "\r" => ""))
+    names = split(replace(jobs.captures[1], "- " => ""))
+    for suite in SUITES
+        @test count(name -> startswith(suite, name), names) == 1 || error("$suite must be in one line of suites in CI.yml")
+    end
+end

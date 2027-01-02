@@ -9,6 +9,13 @@ end
 FinancialFFT.complex_step(s, e::CountingExponent) = FinancialFFT.complex_step(s, e.exponent)
 FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.exponential_moment_bound(e.exponent)
 
+# The range for the tail probability epss on each side, in the two steps of CosMethod: the optima, constants, and the range at them. Not through the public
+# compute_chernorff_limits, whose tail probability is fixed: a bound against closed forms and a grid search is what no price can isolate (#140).
+function tail_range(model, T, epss, drift, toll = sqrt(eps()))
+    log_epss = log(epss)
+    return FinancialFFT.chernoff_range(model, T, drift, log_epss, FinancialFFT.chernoff_optima(model, T, log_epss, 1.0, toll)...)
+end
+
 @testset "Chernoff extrema" begin
     epss = 1e-12
     S0, r, d, K = 100.0, 0.02, 0.01, 100.0
@@ -19,20 +26,21 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
         driftT = drift - FinancialFFT.characteristic_exponent_i(1, model) * T
         # P(X - driftT > x) ≤ exp(σ²Ts²/2 - sx), minimized over s and set equal to epss
         half_width = sigma * sqrt(-2 * T * log(epss))
-        a, b = FinancialFFT.compute_chernoff_extrema(model, T, epss, drift)
+        a, b = tail_range(model, T, epss, drift)
         @test abs(a - (driftT - half_width)) < 1e-8
         @test abs(b - (driftT + half_width)) < 1e-8
     end
     # Merton with large jumps: the Gaussian guess from s = 1 overflows the exponent at short maturities
     @testset "$name, T = $T" for (name, model) in vcat(model_cases(), ["Merton, large jumps" => MertonProcess(0.2, 5.0, 0.0, 0.1)]), T in (0.001, 0.01, 0.05, 1.1)
         drift = (r - d) * T + log(S0 / K)
-        a, b = FinancialFFT.compute_chernoff_extrema(model, T, epss, drift)
+        driftT = drift - FinancialFFT.characteristic_exponent_i(1, model, T)
+        a, b = tail_range(model, T, epss, drift)
         @test a < drift < b
         # the optimum is admissible (below the exponential moment bound) and matches a grid search over the admissible s
         @testset "mul = $mul" for mul in (-1, 1)
             log_epss = log(epss)
             bound = FinancialFFT.exponential_moment_bound(model, mul, T)
-            t_opt = mul * FinancialFFT.compute_chernoff_extrema_single(model, T, log_epss, 1.0, sqrt(eps()), mul, 0.0)
+            t_opt = mul * ((mul == 1 ? b : a) - driftT)
             grid = exp.(range(log(1e-2), log(min(bound, 1e4) * (1 - 1e-9)), length = 10^5))
             t_grid = minimum(s -> FinancialFFT.compute_ts(s, model, T, log_epss, mul), grid)
             @test t_opt > 0
@@ -44,7 +52,7 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
     @testset "Tolerance and cost of the search, $name, T = $T" for (name, model) in vcat(["BlackScholes" => BlackScholesProcess(0.2)], model_cases()), T in (1e-3, 0.01, 0.25, 1.0, 10.0)
         a, b = FinancialFFT.compute_chernorff_limits(model, r * T, d * T, T)
         epss_range = FinancialFFT.scaled_tolerance(Float64, 1e-14)
-        a_tight, b_tight = FinancialFFT.compute_chernoff_extrema(model, T, epss_range, (r - d) * T, 1.0, 1e-14)
+        a_tight, b_tight = tail_range(model, T, epss_range, (r - d) * T, 1e-14)
         @test abs(a - a_tight) <= 1e-10 * abs(a_tight)
         @test abs(b - b_tight) <= 1e-10 * abs(b_tight)
         @test a <= a_tight + 1e-12 * abs(a_tight)
@@ -61,7 +69,7 @@ FinancialFFT.exponential_moment_bound(e::CountingExponent) = FinancialFFT.expone
     @testset "Skewed models, $name" for (name, model) in ("VarianceGamma" => VarianceGammaProcess(0.12, -0.3, 0.5), "Kou" => KouProcess(0.2, 5.0, 0.1, 50.0, 3.0), "Heston" => HestonProcess(1.0, 0.2, 0.0, 1.5, -0.9, 0.04))
         T = 1.0
         driftT = -FinancialFFT.characteristic_exponent_i(1, model, T)
-        a, b = FinancialFFT.compute_chernoff_extrema(model, T, epss, 0.0)
+        a, b = tail_range(model, T, epss, 0.0)
         @test driftT - a > b - driftT
         # each endpoint is the tightest of the bounds exp(T ψ(mul * s) - s * t) on its own tail, with mul = 1 the upper one
         for (mul, x) in ((-1, a), (1, b)), s in (0.1, 0.5, 0.99) .* min(FinancialFFT.exponential_moment_bound(model, mul, T), 1.0)
@@ -139,7 +147,7 @@ end
         @test isapprox(dκ_sqrt, derivative; rtol = 2e-6)
         @test abs(dκ_eps - derivative) > 0.1 * abs(derivative)
     end
-    a, b = FinancialFFT.compute_chernoff_extrema(model, T, epss, 0.0)
+    a, b = tail_range(model, T, epss, 0.0)
     @test isapprox(a, -0.050048369825669285; rtol = 1e-7)
     @test isapprox(b, 0.04423863426080821; rtol = 1e-7)
 end
@@ -169,7 +177,7 @@ end
 @testset "derivative of the range at constant optima, $name" for (name, model_of) in ("Black Scholes" => (σ -> BlackScholesProcess(σ)), "Heston" => (σ -> HestonProcess(σ, 0.2, 0.0, 1.5, -0.7, 0.04)), "NIG" => (σ -> NormalInverseGaussianProcess(σ, -0.1, 0.2)))
     T, epss, drift, σ = 0.5, 1e-12, 0.01, 0.3
     function width(x)
-        a, b = FinancialFFT.compute_chernoff_extrema(model_of(x[1]), T, epss, drift)
+        a, b = tail_range(model_of(x[1]), T, epss, drift)
         return b - a
     end
     h = 1e-6

@@ -341,23 +341,12 @@ end
 resolved_step(residual, inverse_slope, s, distance, L) = 0 < inverse_slope <= 2 * s / L && 16 * abs(residual) * inverse_slope <= distance
 ChainRulesCore.@non_differentiable polished_optimum(::Any, ::Any, ::Any)
 
-function compute_chernoff_extrema_single(Model, T, log_epss, s_min, toll, mul, driftT)
-    s_opt = chernoff_optimum_constant(Model, T, log_epss, s_min, toll, mul)
-    return chernoff_extremum(Model, T, log_epss, s_opt, mul, driftT)
-end
-
 # The optima of the lower and of the upper tail, constants.
 chernoff_optima(Model, T, log_epss, s_min, toll) = (chernoff_optimum_constant(Model, T, log_epss, s_min, toll, -1), chernoff_optimum_constant(Model, T, log_epss, s_min, toll, 1))
 # The range at the optima of chernoff_optima: differentiable in the model, T and the drift, never through the search.
 function chernoff_range(Model, T, drift, log_epss, s_minus, s_plus)
     driftT = drift - FinancialFFT.characteristic_exponent_i(1, Model, T)
     return chernoff_extremum(Model, T, log_epss, s_minus, -1, driftT), chernoff_extremum(Model, T, log_epss, s_plus, 1, driftT)
-end
-
-function compute_chernoff_extrema(Model, T, epss, drift, s_min = 1.0, toll = sqrt(eps(Float64)))
-    log_epss = log(epss)
-    s_minus, s_plus = chernoff_optima(Model, T, log_epss, s_min, toll)
-    return chernoff_range(Model, T, drift, log_epss, s_minus, s_plus)
 end
 
 # Truncation range [a, b] of log(S_T / S0), for the COS methods and the FFT density: a tail probability of 1e-14 in

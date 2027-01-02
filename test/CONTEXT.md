@@ -31,7 +31,7 @@ The suites, how to select them, what CI runs.
 
 ## Process
 
-- A new suite file is added to `SUITES`; a known failure is a `Broken(toll)` in `cases.jl` (it reports "Unexpected Pass"
+- A new suite file is added to `SUITES` and to one line of `suites` in `.github/workflows/CI.yml` (a job per line, in parallel; `context.jl` checks it); a known failure is a `Broken(toll)` in `cases.jl` (it reports "Unexpected Pass"
   when fixed).
 - Select suites with `test_args` in the fast loop; the full suite takes ~50 minutes locally.
 - Coverage through the public API only (#140): tests reach code through `pricer`, `density`, `density_values` and

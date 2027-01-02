@@ -155,6 +155,6 @@
         @test FinancialMonteCarlo.execution_mode(method) == FinancialMonteCarlo.SerialMode()
         @test FinancialMonteCarlo.execution_mode(FinancialMonteCarlo.with_mode(method, FinancialMonteCarlo.MultiThreading(2))) == FinancialMonteCarlo.MultiThreading(2)
         @test_throws MethodError pricer(model, und, zero_rate, method, EuropeanOption(1.0, 105.0), FinancialMonteCarlo.SerialMode())
-        method isa FinancialFFT.AbstractDensityMethod && @test_throws MethodError density(model, und, zero_rate, method, 1.0, FinancialMonteCarlo.SerialMode())
+        method isa Union{CosDensityMethod, FFTDensityInverter} && @test_throws MethodError density(model, und, zero_rate, method, 1.0, FinancialMonteCarlo.SerialMode())
     end
 end

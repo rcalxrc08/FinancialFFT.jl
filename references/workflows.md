@@ -25,7 +25,7 @@ julia -e 'using JuliaFormatter; format(".")'   # .JuliaFormatter.toml (margin=12
 
 ## CI
 
-`CI.yml`: Julia `1` (the latest release; the lowest supported is 1.11), ubuntu. `Benchmark.yml`: AirspeedVelocity.jl compares the
+`CI.yml`: Julia `1` (the latest release; the lowest supported is 1.11), ubuntu, four jobs in parallel, each with its suites (the lines of `suites`). `Benchmark.yml`: AirspeedVelocity.jl compares the
 suite with master on every pull request, in one comment, and with any ref on demand, in the job summary (D-026).
  `DeployPage.yml` (docs), `TagBot.yml`, `CompatHelper.yml`. CI uses the
 custom registry `rcalxrc08/LocalRegistry` for `PatternVectors`, a dependency registered only there (FinancialMonteCarlo
