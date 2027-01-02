@@ -84,6 +84,13 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         @test price(Float64) ≈ price(BigFloat) atol = 1e-12
     end
 
+    # FFTW has no plan of a BigFloat: a plan keeps the length of the transform alone, and FFTA computes it
+    @testset "Carr-Madan in BigFloat, $(nameof(typeof(method)))" for method in (CarrMadanMethod(400.0, 12), CarrMadanLewisMethod(400.0, 12))
+        prices(FT) = solve(init(method, MertonProcess(FT(0.2), FT(0.6), FT(-0.1), FT(0.2)), Underlying(FT(100), FT(0.01)), ZeroRate(FT(0.02))), FinancialMonteCarlo.EuropeanOptionSmile(FT(1), FT.(Ks), iscall))
+        @test eltype(prices(BigFloat)) == BigFloat
+        @test maximum(abs, prices(BigFloat) - prices(Float64)) < 1e-11
+    end
+
     # CosMethod(ε): the searches of the range start from the optima kept with the sizes (D-028). The prices are those of the same
     # sizes with the whole search, for a model near the first one and for one far from it.
     @testset "kept range of CosMethod, $model_name, $FT" for (model_name, model) in models, FT in (Float64, Float32)

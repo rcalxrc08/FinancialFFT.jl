@@ -39,8 +39,8 @@ ChainRulesCore.@non_differentiable brfft_adjoint_weights(::Any, ::Any)
 # The adjoint of brfft_mod(·, n), for the derivatives ∂L/∂Re x + i ∂L/∂Im x of a real cotangent ȳ: the entries
 # 1, …, n/2 - 1 of x stand for two entries of h, hence the weight 2; x_0 and x_{n/2} get the real values of rfft there,
 # since their imaginary parts are ignored (an odd n has no x_{n/2}: the last weight is 2). The weights are a PatternVector,
-# broadcast with the transform on the device too. A plan of rfft can be passed, to be reused.
-function brfft_adjoint(ȳ, n, plan = plan_rfft(ȳ))
+# broadcast with the transform on the device too. plan: that of rfft(ȳ) (rfft_plan).
+function brfft_adjoint(ȳ, n, plan)
     r = plan * ȳ
     return brfft_adjoint_weights(n, length(r)) .* r
 end
