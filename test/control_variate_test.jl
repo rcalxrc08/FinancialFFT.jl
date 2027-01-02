@@ -6,7 +6,6 @@ struct UndeclaredProcess{M <: FinancialMonteCarlo.BaseProcess} <: FinancialMonte
     model::M
 end
 FinancialFFT.characteristic_exponent_i(imv, process::UndeclaredProcess, T) = FinancialFFT.characteristic_exponent_i(imv, process.model, T)
-FinancialFFT.characteristic_exponent_vi(imv, process::UndeclaredProcess, T) = FinancialFFT.characteristic_exponent_vi(imv, process.model, T)
 
 @testset "ControlVariate" begin
     und, zero_rate = Underlying(100.0, 0.01), ZeroRate(0.02)
