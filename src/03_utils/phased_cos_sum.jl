@@ -4,9 +4,10 @@ column_sums(terms::AbstractMatrix) = vec(sum(terms; dims = 1))
 # The sums of f.(args...) along dims, as a vector. On the device floats are summed as they are computed, one kernel and no array of the terms;
 # dual numbers from such an array, 1.1-2.9 times faster there with 7 partials. A pair of sums in one pass is a complex number: 1.1-6.5 times
 # faster than a tuple on the device, whose reduction is the slow part (#160).
-lazy_sums(f, dims, args...) = vec(sum(reducible_terms(f, args...); dims))
-lazy_total(f, args...) = sum(reducible_terms(f, args...))
-function reducible_terms(f, args...)
+# F and Vararg{Any, N}: Julia does not specialize on a function or on varargs that are only passed along.
+lazy_sums(f::F, dims, args::Vararg{Any, N}) where {F, N} = vec(sum(reducible_terms(f, args...); dims))
+lazy_total(f::F, args::Vararg{Any, N}) where {F, N} = sum(reducible_terms(f, args...))
+function reducible_terms(f::F, args::Vararg{Any, N}) where {F, N}
     terms = Broadcast.instantiate(Broadcast.broadcasted(f, args...))
     return is_reducible(terms, Broadcast.combine_eltypes(f, args)) ? terms : copy(terms)
 end
@@ -36,11 +37,11 @@ function ChainRulesCore.rrule(::typeof(phased_cos_sum), coefficient, phase, u, x
     return FinancialFFT.real.(y_and_slope), phased_cos_sum_back
 end
 @inline function phased_cos_and_slope(c, φ, u, x)
-    s, co = sincos_mod(@muladd(u * x + φ))
+    s, co = sincos_lane(@muladd(u * x + φ))
     return complex(c * co, -u * c * s)
 end
 @inline function phased_cos_and_sin(φ, u, x, ȳ)
-    s, co = sincos_mod(@muladd(u * x + φ))
+    s, co = sincos_lane(@muladd(u * x + φ))
     return complex(co * ȳ, s * ȳ)
 end
 # A cotangent on the device of x: the reverse rule of sum gives a lazy vector (FillArrays, PatternVectors) that a device

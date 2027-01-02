@@ -42,34 +42,47 @@ frequency_bound_error(tolerance) = ArgumentError("a tolerance of $tolerance need
 # the largest frequency down and only as far as the sum reaches ε: the characteristic function is the cost, and half of the
 # nodes or more are below A. Above A it has mostly vanished: a block of 16 nodes (a factor 1.17 in u) between two
 # terms that cannot change the comparison with ε is skipped. Throws if the tail beyond 1e6 is not below it (tolerance: the one asked for, for the message).
-function truncation_frequency_bound(modulus, scale::FT, ε::FT, tolerance) where {FT}
+# The terms are evaluated 16 at a time, the ends of the next 16 blocks or the nodes of one, in a loop that vectorizes if the modulus has no branch:
+# this sum was 55-95% of the choice of a size, one exponent at a time.
+function truncation_frequency_bound(modulus::M, scale::FT, ε::FT, tolerance) where {M, FT}
     log_u = fft_error_log_nodes(FT)
     n = length(log_u)
-    du = step(log_u)
     # the trapezoidal rule in log u: weight du, halved at the last node (the first one is below 1, never reached)
-    function term(i)
-        u = exp(log_u[i])
-        return scale * (i == n ? du / 2 : du) * u * modulus(u) * invπ
-    end
+    weight = scale * step(log_u) * invπ
     negligible = ε * eps(FT) / n
+    ends, nodes = Vector{FT}(undef, 16), Vector{FT}(undef, 16)
     tail = zero(FT)
-    i, term_i = n, term(n)
-    while log_u[i] > 0
-        j = max(i - 16, 1)
-        term_j = term(j)
+    i, term_i = n, zero(FT)
+    for b = 0:(cld(n - searchsortedlast(log_u, 0), 16)-1)
+        m = mod(b, 16) + 1
+        if m == 1
+            b == 0 && (term_i = only(trapezoid_terms!(view(nodes, 1:1), modulus, log_u, n, 1, weight / 2)))
+            trapezoid_terms!(ends, modulus, log_u, i - 16, 16, weight)
+        end
+        term_j = ends[m]
         if !(term_i < negligible && term_j < negligible)
-            for k = i:-1:(j+1)
-                tail += k == i ? term_i : term(k)
+            trapezoid_terms!(nodes, modulus, log_u, i, 1, weight)
+            nodes[1] = term_i
+            for k = 1:16
+                tail += nodes[k]
                 # not tail > ε: a NaN term stops the sum too
                 if !(tail <= ε)
-                    k == n && throw(frequency_bound_error(tolerance))
-                    return max(one(FT), exp(log_u[k+1]))
+                    i - k + 1 == n && throw(frequency_bound_error(tolerance))
+                    return max(one(FT), exp(log_u[i-k+2]))
                 end
             end
         end
-        i, term_i = j, term_j
+        i, term_i = i - 16, term_j
     end
     return one(FT)
+end
+# The terms at the nodes i, i - stride, i - 2 stride, … (no smaller than the first node). @inline: a call would keep the loop scalar.
+function trapezoid_terms!(terms, modulus::M, log_u, i, stride, weight) where {M}
+    @inbounds @simd ivdep for k in eachindex(terms)
+        u = exp_lane(log_u[max(i - stride * (k - 1), 1)])
+        terms[k] = weight * u * @inline(modulus(u))
+    end
+    return terms
 end
 
 # A_min and b_min become constants for differentiation here: ReverseDiff tracks the Chernoff bound (it does not honor
@@ -104,7 +117,8 @@ function fixed_size(method::CarrMadanMethod{<:Tolerance}, model, und, zero_rate,
     k_min = log(K_min / S0)
     # |α + iv|² for a vanilla option, 1 for a binary (carr_madan_factor is identity or one)
     den = carr_madan_factor(opt)
-    modulus(v) = v_value_mod(exp_or_zero(real(FinancialFFT.characteristic_exponent_i(v * im + 1 + α_d, model, T)) - (1 + α_d) * corr) / sqrt(den(α_d^2 + v^2) * ((1 + α_d)^2 + v^2)))
+    ψ = exponent_of_values(model, T)
+    modulus(v) = exp_lane(real(ψ(complex(1 + α_d, v))) - (1 + α_d) * corr) / BranchFreeMath.sqrt(den(α_d^2 + v^2) * ((1 + α_d)^2 + v^2))
     # the price is F0 exp(-α (k - drift)) times the damped call, divided by K for a binary
     scale, P, c, γ = opt isa BinaryPayoff ? (F0 * exp(-α_d * (k_min - drift)) / K_min, exp(-rT), zero(FT), 1 + α_d) : (F0 * exp(-α_d * (k_min - drift)), F0, one(FT), α_d)
     # weight 2 on the copies at ±2b
@@ -123,7 +137,8 @@ function lewis_error_setup(model, und, zero_rate, opt, ε)
     correction = drift - corr
     den = lewis_denominator(opt)
     # |den(x)| = den(|x|) for both abs2 and identity
-    modulus(v) = v_value_mod(exp_or_zero(real(correction * (1 // 2 + v * im) + FinancialFFT.characteristic_exponent_i(1 // 2 + v * im, model, T))) / den(sqrt(1 // 4 + v^2)))
+    ψ = exponent_of_values(model, T)
+    modulus(v) = exp_lane(correction / 2 + real(ψ(complex(one(v) / 2, v)))) / den(BranchFreeMath.sqrt(1 // 4 + v^2))
     # the integral is exp(k / 2) times the binary, exp(-k / 2) (F0 - C) / S0 for a vanilla option
     scale = opt isa BinaryPayoff ? sqrt(S0 / K_min) * exp(-rT) : sqrt(S0 * K_max) * exp(-rT)
     return (; T, S0, rT, F0 = S0 * exp(-dT), K_min, K_max, corr, drift, ε, modulus, scale)

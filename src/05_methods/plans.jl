@@ -2,7 +2,7 @@
 # Fourier methods: what does not depend on the payoff, or on the parameters, computed once.
 # - A given grid (LewisMethod(A, N), CarrMadanMethod(A, Npow), CarrMadanLewisMethod(A, Npow)): the structure keeps the nodes,
 #   their weights and the plans of the FFT; the values, for a LevyProcess, whose exponent is linear in the maturity, are the exponent at the
-#   nodes for a maturity of 1, which every maturity shares; for Heston, the part of the exponent without the maturity (D-028).
+#   nodes for a maturity of 1, which every maturity shares. Nothing for the other models: their exponent is evaluated at each maturity (D-039).
 # - A tolerance, whatever the method, and a ControlVariate on one: the structure keeps the size that fixed_size
 #   chose for each maturity, kind of payoff and range of strikes, at the parameters of the first price, and for COS the
 #   optima of its range, where the search at other parameters starts (D-028). The grids differ by maturity, so no exponent is shared.
@@ -51,16 +51,8 @@ end
 grid_exponent(::Union{LewisMethod, CarrMadanLewisMethod}, structure::FixedGrid, model, T) = lewis_exponent(structure.nodes, model, T)
 grid_exponent(method::CarrMadanMethod, structure::FixedGrid{FT}, model, T) where {FT} = carr_madan_exponent(structure.nodes, carr_madan_damping(model, T, to_float_type(FT, method.α)), model, T)
 FinancialMonteCarlo.plan_values(method::AbstractIntegrationMethod, structure::FixedGrid{FT}, model::FinancialMonteCarlo.LevyProcess) where {FT} = grid_exponent(method, structure, model, one(FT))
-FinancialMonteCarlo.plan_values(::Union{LewisMethod, CarrMadanLewisMethod}, structure::FixedGrid, model::FinancialMonteCarlo.HestonProcess) = heston_grid_values(lewis_arguments(structure.nodes), model)
-# The damping given, which the moments of Heston cap from some maturity on
-FinancialMonteCarlo.plan_values(method::CarrMadanMethod, structure::FixedGrid{FT}, model::FinancialMonteCarlo.HestonProcess) where {FT} = heston_grid_values(carr_madan_arguments(structure.nodes, to_float_type(FT, method.α)), model)
 maturity_exponent(::Nothing, method, structure, model, T) = grid_exponent(method, structure, model, T)
 maturity_exponent(ψ, method, structure, model, T) = ψ .* T
-maturity_exponent(values::HestonGridValues, method, structure, model, T) = maturity_exponent(values, T)
-function maturity_exponent(values::HestonGridValues, method::CarrMadanMethod, structure::FixedGrid{FT}, model, T) where {FT}
-    α = to_float_type(FT, method.α)
-    return carr_madan_damping(model, T, α) == α ? maturity_exponent(values, T) : grid_exponent(method, structure, model, T)
-end
 
 function FinancialMonteCarlo.plan_price(model, und, zero_rate, method::AbstractIntegrationMethod, structure::FixedGrid{FT}, values, payoff::FourierPayoff) where {FT}
     plan_float_type(method, model, und, zero_rate, payoff.T) === FT || return pricer(model, und, zero_rate, method, payoff)

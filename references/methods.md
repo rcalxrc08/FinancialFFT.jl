@@ -113,7 +113,9 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
 - `truncation_frequency_bound` (Lewis and COS) sums the terms from the largest frequency down, stops where the sum reaches
   `ε / 2` and skips blocks of 16 nodes between two negligible terms (2026-12-22): the same node as the sum of all 2048 in
   960 cases (ten models, T from 0.004 to 10, ε from 1e-2 to 1e-12, vanilla and binary, Float32 and Float64, with and
-  without the gradient weight), with 149 evaluations of the exponent in the median and 743 at most. The timings of the
+  without the gradient weight), with 149 evaluations of the exponent in the median and 743 at most.
+  Since 0.11.14 the terms are evaluated 16 at a time (`trapezoid_terms!`), on the values of the model (`exponent_of_values`), so the loop vectorizes: 9-76 to 2.4-23 μs for `CosMethod(1e-5)`, the same sizes
+  in 7350 random cases (D-039). A modulus must have no branch: `BranchFreeMath.sqrt`, `exp_lane`, nothing computed by Base's `exp` at each node. The timings of the
   choice above are from before. Carr-Madan still needs every term (its weight depends on `A`).
 - `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
   compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the range uses `min(ε, ε_g / 2L)`, `L = log(4P / ε_g)` (`cos_range_tolerance`, D-030).
@@ -127,9 +129,8 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
 - **A given grid** (`LewisMethod(A, N)`, `CarrMadanMethod(A, Npow)`, `CarrMadanLewisMethod(A, Npow)`): `FixedGrid` keeps
   the nodes, the weights and the FFTW plans; the values are the exponent `ψ₁` at the nodes for a maturity of 1, for the
   models with an exponent linear in the maturity (`FinancialMonteCarlo.LevyProcess`: Black Scholes, Merton, Kou, Variance Gamma, NIG).
-  Each maturity costs `T ψ₁` instead of logs and exponentials. Heston keeps the part of its exponent without the maturity
-  (`HestonGridValues`, D-028, `charexp.md`), with Carr-Madan at the damping given: where the moments cap it, and in the mixture, the exponent is evaluated at every
-  maturity. The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
+  Each maturity costs `T ψ₁` instead of logs and exponentials. The exponent of Heston and of the mixture is evaluated at every
+  maturity (until 0.11.13 a plan kept the part of Heston's without the maturity, D-028, D-039). The nodes of Carr-Madan do not move with the maturity either: the damping of these models depends on their moments only.
 - **A tolerance**, of any method (`AbstractIntegrationMethod{<:Tolerance}`) or of the method inside a `ControlVariate`: `SizedMethods` keeps the size that `fixed_size` chose for each (maturity, kind of payoff, extreme strikes) at the
   parameters of the first price, and the FFTW plans by length. The sizes differ by maturity, so no exponent is shared.
   For COS the optima of the range at the first price are kept too (`KeptOptimum`, by `kept_grid`), the start of the searches at other parameters (D-028, `range.md`). `ControlVariate(CosMethod(ε))` and the others without a `difference_size`

@@ -1,6 +1,6 @@
 name = "FinancialFFT"
 uuid = "ccc4acef-1676-4a84-946d-4093fe376f06"
-version = "0.11.13"
+version = "0.11.14"
 authors = ["Nicola <nicola.scaramuzzino@yandex.com> and contributors"]
 
 [deps]
@@ -48,7 +48,7 @@ FFTA = "0.3"
 FFTW = "1"
 FinancialClosedForms = "0.1.9"
 FinancialMonteCarlo = "0.13"
-FinancialToolbox = "0.8.9"
+FinancialToolbox = "0.8.17"
 ForwardDiff = "0.10, 1"
 HyperDualNumbers = "4.2, 5"
 IrrationalConstants = "0.2"

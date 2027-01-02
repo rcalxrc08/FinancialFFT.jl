@@ -427,7 +427,7 @@ were set at the same time.
   optimum used as it is, without a step: a valid bound, but a wider range, whose derivatives with dual numbers (D-025) would not be those of the floats. The optima kept for `CosMethod(N)`, where
   the searches are 7-12% of a price. The nodes and the weights of the Carr-Madan tolerance plans: 5% at most. A density per maturity: a calibration prices
   each maturity once per model.
-- **Status:** active; completes D-024.
+- **Status:** active; completes D-024; the part on Heston replaced by D-039
 
 ## D-029 (2026-12-26, #99) A control variate on top of any method, two prices on the same nodes
 
@@ -573,4 +573,44 @@ were set at the same time.
 - **Enzyme:** plain numbers only; dual numbers inside Enzyme take the method of ForwardDiff, which it differentiates. A constant result (a derivative in the spot alone) has rules of its own: Enzyme does not fall back to
   the code of a function with a rule, and stopped with a `MethodError` without them.
 - **Consequences:** a change of the exponent changes `heston_value_and_partials` too; `test/gradients_test.jl` and `test/enzyme_test.jl` compare every back-end with differences and with ForwardDiff.
-- **Status:** active, extends D-031
+- **Status:** replaced by D-039, which does the same for every model
+
+## D-039 (2027-01-01, #182) One branch-free formula per model, and its derivatives for every back-end
+
+- **Decision:** each of the seven models has its constants (`exponent_constants`), a formula with the functions of Base for one argument (`exponent_formula`), and `value_and_partials`: the value and the derivatives
+  in the argument, in every constant and in `T`, without branches, on the functions of `BranchFreeMath` (FinancialToolbox 0.8.17). The grids take their value from the last one, and the rules of ChainRules, Mooncake, ForwardDiff
+  and Enzyme their derivatives. The exponentials and the `sincos` of the elements of a grid are branch-free too (`exp_lane`, `sincos_lane`).
+- **Why:** the loop over a grid now vectorizes. The `exp`, `log`, `log1p` and `sincos` of Base take one number at a time, and in Float32 they compute in Float64, so that Float32 gained little. And the five Lévy models and the
+  mixture had no rule of their own (#182).
+- **One argument keeps Base:** for a single number the branch-free functions are slower. The drift, the range and the search of the number of terms take one argument at a time. There Heston does not compute `exp(-γT)` once it has
+  decayed (`heston_decayed`), which a grid cannot do without a branch.
+- **The other numbers** (Taylor series, hyper-dual, dual and tracked numbers) take the formula with Base on a grid too. There every operation is expensive, and three that cost nothing for a
+  plain number made Heston 1.1 to 2.7 times slower than 0.11.13: products with an `exp(-γT)` of zero (the formula returns before them), `sincos` where the cosine alone is used (`cos_lane`),
+  a product with `T = true` (`times_maturity`). `@muladd` in Heston's formula was 10% slower with DualNumbers. With them, against 0.11.13 in two alternated runs, the time of a price or a gradient with these numbers is 0.9 to 1.1 times the old one, and down to 0.8 for Black-Scholes and ReverseDiff.
+- **Time** (nine maturities of 12 strikes, minima of two alternated runs, i7-8550U, Julia 1.13.4, 0.11.13 → after, ms):
+
+| | Float32, price | Float64, price | Float32, ForwardDiff | Float64, ForwardDiff |
+|:--|--:|--:|--:|--:|
+| `CosMethod(256)`, Black-Scholes | 0.091 → 0.050 | 0.132 → 0.071 | 0.252 → 0.081 | 0.317 → 0.140 |
+| Merton | 0.171 → 0.082 | 0.254 → 0.128 | 0.765 → 0.238 | 0.885 → 0.353 |
+| Kou | 0.138 → 0.069 | 0.314 → 0.109 | 0.858 → 0.458 | 1.047 → 0.603 |
+| Variance Gamma | 0.274 → 0.087 | 0.354 → 0.129 | 0.672 → 0.280 | 0.721 → 0.297 |
+| NIG | 0.183 → 0.074 | 0.238 → 0.114 | 0.657 → 0.278 | 0.763 → 0.343 |
+| Heston | 0.466 → 0.145 | 0.604 → 0.259 | 1.024 → 0.774 | 1.415 → 1.039 |
+| `LewisMethod(100, 2001)`, Variance Gamma | 0.974 → 0.296 | 1.199 → 0.454 | 2.338 → 1.058 | 2.520 → 1.369 |
+| Heston | 1.768 → 0.383 | 2.025 → 0.713 | 3.917 → 1.566 | 4.600 → 2.442 |
+
+- **The choice of a size** was 80-95% of a price with `CosMethod(1e-5)`, most of it the sum of the tail in `truncation_frequency_bound`, one exponent at a time. Its nodes are evaluated 16 at a time with the branch-free exponent, on the values of the
+  parameters, without the partials of dual numbers: one smile of 12 strikes 1.4 to 2.9 times faster (Variance Gamma 50 to 18 μs in Float32, 89 to 36 in Float64), and the sizes are those of 0.11.13 in 7350 random cases, the methods of Lewis and
+  Carr-Madan included. The roots of the Chernoff bounds stay one argument at a time: each step needs the one before.
+- **A function given to `map`** on the components of a mixture is marked `@inline`: as a call it kept the loop scalar, 6 times slower.
+- **The plans keep nothing of Heston's exponent any more** (the first part of D-028): evaluated at every maturity it is faster than with the kept values, 1.43 → 0.42 ms in Float32 and 1.75 → 0.70 in Float64 with `LewisMethod(100, 2001)`.
+  A type, its rules and a second formula go away with it.
+- **The reverse rule** keeps the derivatives of the grid in a matrix, a column for each: a loop that stores tuples does not vectorize, and for Variance Gamma and NIG it was slower in Float32 than in Float64 (52-65 against 33-42 ns per
+  node; 13-16 and 31-39 with the columns). The device and the dual numbers keep the broadcast and its sum in one pass (D-031).
+- **The real arguments have the rule too:** without it Zygote lost the types in Merton's exponential, and a whole gradient took 1.5 times longer.
+- **Rejected:** SLEEFPirates.jl (23 packages to load, slower in both types, D-022 of FinancialToolbox); branch-free functions in the scalar calls; a second evaluation of the derivatives in the reverse pass in place of storing them: that loop
+  vectorizes for two models of six.
+- **Consequences:** a new model is its constants, its formula and its `value_and_partials`; `test/exponents_test.jl` and `test/enzyme_test.jl` check the derivatives with every back-end. The constants of
+  `LogNormalMixture` are its weights and variances, as many as the components. The prices move by a few ulps.
+- **Status:** active; replaces D-037, and the part of D-028 on Heston.

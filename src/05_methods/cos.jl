@@ -100,7 +100,7 @@ smaller(x, y) = ifelse(y < x, y, x)
 larger(x, y) = ifelse(y > x, y, x)
 
 # g_k W for the exponent ψ_re + i ψ_im at u, x the distance of the drift from the start of the range; first flags k = 0.
-@inline @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_or_zero(ψ_re) * cos(u * x + ψ_im))
+@inline @muladd cos_density_coefficient(ψ_re, ψ_im, u, x, first) = (1 + !first) * (exp_lane(ψ_re) * cos_lane(u * x + ψ_im))
 # C_k from g_k: its real part (the weight of -cos(u l) in the payoff) and its imaginary part (that of sin(u l)).
 cos_series_re(::VanillaPayoff, g, u) = @. @muladd(-g / (1 + u * u))
 cos_series_re(::BinaryPayoff, g, _) = zero(g)
@@ -215,14 +215,18 @@ cos_log_tail(tail::Tuple, ::Type{FT}) where {FT} = map(t -> log(to_float_type(FT
 # - binary: 2 sin(uL) / u, below 2 min(L, 1/u), L = h - a.
 # Times the strike K it grows with K (K e^a_j = S0 e^a for every strike, K e^h_j = min(K, S0 e^b)), and so does the binary
 # one: the envelope at the largest strike covers the smile.
-struct CosPayoffEnvelope{V, FT}
-    a::FT
-    h::FT
+# Vanilla: the fields are e^a and e^h; binary: L.
+struct CosVanillaEnvelope{FT}
+    exp_a::FT
+    exp_h::FT
 end
-cos_payoff_envelope(::VanillaPayoff, a, h) = CosPayoffEnvelope{VanillaPayoff, typeof(a)}(a, h)
-cos_payoff_envelope(::BinaryPayoff, a, h) = CosPayoffEnvelope{BinaryPayoff, typeof(a)}(a, h)
-(e::CosPayoffEnvelope{VanillaPayoff})(u) = 2 * @muladd(exp(e.h) * sqrt(1 + inv(u * u)) + exp(e.a)) / @muladd(1 + u * u)
-(e::CosPayoffEnvelope{BinaryPayoff})(u) = 2 * min(e.h - e.a, inv(u))
+struct CosBinaryEnvelope{FT}
+    L::FT
+end
+cos_payoff_envelope(::VanillaPayoff, a, h) = CosVanillaEnvelope(exp(v_value_mod(a)), exp(v_value_mod(h)))
+cos_payoff_envelope(::BinaryPayoff, a, h) = CosBinaryEnvelope(v_value_mod(h - a))
+@inline (e::CosVanillaEnvelope)(u) = 2 * @muladd(e.exp_h * BranchFreeMath.sqrt(1 + inv(u * u)) + e.exp_a) / @muladd(1 + u * u)
+@inline (e::CosBinaryEnvelope)(u) = 2 * min(e.L, inv(u))
 
 # CosMethod(ε): the price is P Σ_k c_k cos(…) with P = K e^{-rT} (vanilla) or e^{-rT} (binary) and |c_k| below
 # envelope(u_k) |φ(u_k)| / (b - a), u_k = k π / (b - a), so that Σ_{k > N} ≈ (1/π) ∫_{u_N}^∞ envelope |φ| du, the
@@ -247,18 +251,17 @@ end
 # |term| of the series at the frequency u, up to 1 / (b - a): a callable, not a closure over a reassigned envelope (a
 # boxed variable makes the pricer not inferred). gradient_weight: ε / ε_g for a gradient tolerance ε_g, so that one sum
 # compared with ε / 2 covers the price and the derivatives, or nothing for the price alone.
-struct CosTermModulus{E, M, TT, W}
+struct CosTermModulus{E, M, W}
     envelope::E
-    model::M
-    T::TT
+    exponent::M # exponent_of_values
     gradient_weight::W
 end
-function (m::CosTermModulus)(u)
-    ψ = FinancialFFT.characteristic_exponent_i(u * im, m.model, m.T)
-    return m.envelope(u) * v_value_mod(exp_or_zero(real(ψ))) * cos_derivative_factor(m.gradient_weight, u, ψ)
+@inline function (m::CosTermModulus)(u)
+    ψ = m.exponent(complex(zero(u), u))
+    return m.envelope(u) * exp_lane(real(ψ)) * cos_derivative_factor(m.gradient_weight, u, ψ)
 end
 cos_derivative_factor(::Nothing, u, ψ) = one(u)
-cos_derivative_factor(weight, u, ψ) = max(one(u), weight * @muladd(u + 2 * hypot(v_value_mod(real(ψ)), v_value_mod(imag(ψ)))))
+cos_derivative_factor(weight, u, ψ) = max(one(u), weight * @muladd(u + 2 * BranchFreeMath.sqrt(abs2(ψ))))
 cos_gradient_weight(::Nothing, ε) = nothing
 cos_gradient_weight(gradient_tolerance, ε) = ε / to_float_type(typeof(ε), gradient_tolerance)
 # The tolerance of the range: ε, or less for a gradient tolerance ε_g. The error of an end is exp(κ(s) - s x) at most, x its distance, and θ ∂/∂θ
@@ -356,7 +359,7 @@ function fixed_size(method::CosMethod{<:Tolerance}, model, und, zero_rate, opt)
     # constants: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
     tail = map(ignore_derivatives_mod, cos_tails(opt, model, T, (; S0, rT, driftT = drift - corr, K_min, K_max, ε = cos_range_tolerance(grid.gradient_tolerance, ε, P))))
     optima, bma, envelope = cos_range_and_envelope(model, T, map(log, tail), drift, S0, K_max, opt)
-    modulus = CosTermModulus(envelope, model, T, cos_gradient_weight(grid.gradient_tolerance, ε))
+    modulus = CosTermModulus(envelope, exponent_of_values(model, T), cos_gradient_weight(grid.gradient_tolerance, ε))
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int
     terms = ceil(u_star * bma * invπ)

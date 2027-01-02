@@ -67,7 +67,7 @@ function carr_madan_lewis_price(mcProcess, und, zero_rate, opt, ψ, x, A, transf
     weights = carr_madan_lewis_weights(x, A / length(x), dk, lewis_inverse_denominator(opt))
     # correction (1/2 + ix) + ψ(1/2 + ix): the real constant correction / 2 leaves the FFT and joins the factor of the
     # integral. brfft_mod has the sign +i: the conjugate entries give the DFT, which is real.
-    coefficients = @. conj(weights * exp_or_zero(ψ + x * im * correction))
+    coefficients = @. conj(weights * exp_lane(ψ + x * im * correction))
     values = brfft_mod(gridding_padded(coefficients), transform)
     # the factor outside the broadcast: a product of three with an irrational and Float32 does not compile under Zygote on the GPU (#160)
     factor = exp(correction / 2 - rT) * invπ

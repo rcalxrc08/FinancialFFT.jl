@@ -49,27 +49,6 @@ end
     @test relative(mooncake_gradient(price, x0)) < 1e-6
 end
 
-# The derivatives of the Heston exponent at a node are written by hand, and every back-end takes its rule from them: in the parameters and the
-# maturity against central differences, first and second order, and with some of the parameters constant, which takes the kernel itself.
-@testset "Heston in its parameters and the maturity, $(nameof(typeof(method)))" for method in (CosMethod(1e-10), LewisMethod(1e-10), CarrMadanMethod(300.0, 12))
-    # (σ, σ₀, κ, ρ, θ, T)
-    price(x) = pricer(HestonProcess(x[1], x[2], 0.0, x[3], x[4], x[5]), Underlying(100.0, 0.01), ZeroRate(0.02), method, EuropeanOption(x[6], 105.0))
-    x0 = [0.3, 0.2, 1.5, -0.7, 0.04, 0.8]
-    # fourth order
-    difference(f, k, h) = (e = h .* (eachindex(x0) .== k); (8 .* (f(x0 + e) .- f(x0 - e)) .- (f(x0 + 2e) .- f(x0 - 2e))) ./ 12h)
-    steps = 2e-3 .* abs.(x0)
-    gradient = ForwardDiff.gradient(price, x0)
-    @test gradient ≈ [difference(price, k, steps[k]) for k in eachindex(x0)] rtol = 1e-7
-    @test only(Zygote.gradient(price, x0)) ≈ gradient rtol = 1e-10
-    @test mooncake_gradient(price, x0) ≈ gradient rtol = 1e-10
-    @test ForwardDiff.hessian(price, x0) ≈ reduce(hcat, [difference(x -> ForwardDiff.gradient(price, x), k, steps[k]) for k in eachindex(x0)]) rtol = 1e-6
-    # forward over reverse: ForwardDiff's numbers in the rules that Zygote takes, those of the truncation range too
-    @test Zygote.hessian(price, x0) ≈ ForwardDiff.hessian(price, x0) rtol = 1e-8
-    some = [2, 4]
-    constant_parts(y) = pricer(HestonProcess(x0[1], y[1], 0.0, x0[3], y[2], x0[5]), Underlying(100.0, 0.01), ZeroRate(0.02), method, EuropeanOption(x0[6], 105.0))
-    @test ForwardDiff.gradient(constant_parts, x0[some]) ≈ gradient[some] rtol = 1e-10
-end
-
 # Zygote through the Clenshaw recurrences of the smiles (SerialMode) goes through their reverse rules (#47): against
 # ForwardDiff, on smiles of several strikes, vanilla and binary, odd and even N.
 @testset "Zygote through the Clenshaw recurrences, $name" for (name, method) in ("LewisMethod" => LewisMethod(600.0, 20000), "LewisMethod, odd N" => LewisMethod(600.0, 20001), "CosMethod" => CosMethod(2^12), "CosDensityMethod" => CosDensityMethod())

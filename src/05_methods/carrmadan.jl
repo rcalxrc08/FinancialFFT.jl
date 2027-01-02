@@ -98,9 +98,6 @@ function pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteC
 end
 # The exponent in 1 + α + iv at the nodes v.
 carr_madan_exponent(v, alfa, mcProcess, T) = @. FinancialFFT.characteristic_exponent_i(v * im + (1 + alfa), mcProcess, T)
-# Its arguments, constants for differentiation.
-carr_madan_arguments(v, alfa) = @. v * im + (1 + alfa)
-ChainRulesCore.@non_differentiable carr_madan_arguments(::Any, ::Any)
 # The price from the exponent ψ at the N nodes v = 0, dx, …, A - dx: the kernel of pricer and of a plan (plans.jl). transform is
 # the length 4N of the FFT, or its kept plans (RealTransform).
 function carr_madan_price(mcProcess, und, zero_rate, opt, ψ, v, alfa, A, transform)
@@ -120,7 +117,7 @@ function carr_madan_price(mcProcess, und, zero_rate, opt, ψ, v, alfa, A, transf
     # linear) and joins the factor of the prices
     drift_corr = drift_rd - corr
     # brfft_mod has the sign +i: the conjugate entries give the DFT, which is real
-    coefficients = @. conj(weights * exp_or_zero(ψ + v * im * drift_corr))
+    coefficients = @. conj(weights * exp_lane(ψ + v * im * drift_corr))
     damped = brfft_mod(gridding_padded(coefficients), transform)
 
     k = @. log(opt.K / S0)

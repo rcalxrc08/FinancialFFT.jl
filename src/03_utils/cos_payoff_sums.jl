@@ -7,21 +7,21 @@
 # The frequencies are positive: the term u = 0 is cos_first_term.
 cos_payoff_sum(kind, c, u, l, h) = sum(cos_payoff_term.(Ref(kind), c, u, l, exp_or_zero(h), exp_or_zero(h - l)))
 @inline function cos_payoff_term(::Val{:vanilla}, c, u, l, e_h, e_a)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * @muladd(e_a - e_h * (co - s / u))
 end
 @inline cos_payoff_term(::Val{:binary}, c, u, l, _, _) = c * sin(u * l) / u
 # Its partial derivatives in u and l; the one in h is the term itself (vanilla) or zero.
 @inline function cos_payoff_term_du(::Val{:vanilla}, c, u, l, e_h, _)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * e_h * @muladd(l * s + (l * co - s / u) / u)
 end
 @inline function cos_payoff_term_du(::Val{:binary}, c, u, l, _, _)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * @muladd(l * co - s / u) / u
 end
 @inline function cos_payoff_term_dl(::Val{:vanilla}, c, u, l, e_h, e_a)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * @muladd(e_h * (u * s + co) - e_a)
 end
 @inline cos_payoff_term_dl(::Val{:binary}, c, u, l, _, _) = c * cos(u * l)
@@ -79,28 +79,28 @@ cos_strike_factors(::Val{:vanilla}, l, h) = exp_or_zero(h), exp_or_zero(h - l)
 cos_strike_factors(::Val{:binary}, l, _) = one(l), zero(l)
 # c and ∂c/∂φ
 @inline function cos_coefficient_and_slope(kind, ψ, u, x, W)
-    s, co = sincos_mod(@muladd(u * x + FinancialFFT.imag(ψ)))
-    amplitude = 2 * exp_or_zero(FinancialFFT.real(ψ)) / (W * cos_coefficient_denominator(kind, u))
+    s, co = sincos_lane(@muladd(u * x + FinancialFFT.imag(ψ)))
+    amplitude = 2 * exp_lane(FinancialFFT.real(ψ)) / (W * cos_coefficient_denominator(kind, u))
     return amplitude * co, -amplitude * s
 end
 cos_coefficient_denominator(::Val{:vanilla}, u) = @muladd(1 + u * u)
 cos_coefficient_denominator(::Val{:binary}, u) = one(u)
 # c w and its derivative in l, ȳ w and its derivative in u, as complex numbers: as cos_payoff_term and its partial derivatives, with one sincos
 @inline function cos_payoff_and_dl(::Val{:vanilla}, (c, _), u, (_, l, e_h, e_a))
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * complex(@muladd(e_a - e_h * (co - s / u)), @muladd(e_h * (u * s + co) - e_a))
 end
 @inline function cos_payoff_and_dl(::Val{:binary}, (c, _), u, (_, l))
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     return c * complex(s / u, co)
 end
 @inline function cos_payoff_and_du(::Val{:vanilla}, u, (_, l, e_h, e_a), ȳ)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     s_u = s / u
     return ȳ * complex(@muladd(e_a - e_h * (co - s_u)), e_h * @muladd(l * s + (l * co - s_u) / u))
 end
 @inline function cos_payoff_and_du(::Val{:binary}, u, (_, l), ȳ)
-    s, co = sincos_mod(u * l)
+    s, co = sincos_lane(u * l)
     s_u = s / u
     return ȳ * complex(s_u, @muladd(l * co - s_u) / u)
 end
