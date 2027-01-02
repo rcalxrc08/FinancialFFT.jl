@@ -5,7 +5,7 @@ the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
-#220 (2027-01-02, not released): with the forward mode of Enzyme a gradient of the Carr-Madan methods could be wrong when a garbage collection ran between the allocation and the `copyto!` of `gridding_padded`: Enzyme does not keep the tangent alive. The padding of the host is a loop. Do not write `copyto!(similar(...), c)` on the path of a derivative.
+0.11.15 (2027-01-02, LocalRegistry), #220: with the forward mode of Enzyme a gradient of the Carr-Madan methods could be wrong when a garbage collection ran between the allocation and the `copyto!` of `gridding_padded`: Enzyme does not keep the tangent alive. The padding of the host is a loop, that of the device is in the CUDA extension. Do not write `copyto!(similar(...), c)` on the path of a derivative.
 
 CI (2027-01-02, #81, #140): the tests run in four parallel jobs, the lines of `suites` in `.github/workflows/CI.yml`, with one report of the coverage; the benchmark suite has a row for each path (D-041), `Float32` and the gradients of every model included; five tests go through the public functions, and two functions that only tests used are gone.
 
