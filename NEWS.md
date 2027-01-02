@@ -1,5 +1,30 @@
 # FinancialFFT.jl release notes
 
+## Unreleased
+
+- **A surface on the GPU is priced in one go (#92).** TIMINGS
+- **The derivatives meet `gradient_tolerance` (#173).** `CosMethod(ε; gradient_tolerance)` guessed how fast the truncation range moves with the parameters, and for a Kou model with rare jumps the derivatives erred by up to 9.9 times the tolerance.
+  It now computes it, for every model. The number of terms stays about the same; choosing it takes 1.4 to 2.7 times longer (10 to 110 μs), once in a pricing plan.
+- `pricer` takes a surface with the same code as a pricing plan.
+
+## 0.11.15 (2027-01-02)
+
+- **Right gradients of the Carr–Madan methods with the forward mode of Enzyme (#220).** A gradient of `CarrMadanMethod` or `CarrMadanLewisMethod` could be wrong, without an error, when the garbage collector ran at the wrong moment. It was rare, and the earlier versions have it too. Reverse mode, the other methods and the other differentiation packages were right.
+- ForwardDiff gradients of the same methods are about 15% faster. The prices do not change.
+
+## 0.11.14 (2027-01-02)
+
+- **Prices and derivatives are faster in every model (#182).** The characteristic exponents are evaluated without branches, so the loops over a grid vectorize. With a given size a price takes 1.1 to 4.6 times less, in `Float32` most of all, and a ForwardDiff gradient 1.04 to 3.2 times less. On a GPU, Zygote gradients are 1.2 to 1.7 times faster.
+- **Every differentiation package takes the derivatives of the exponent from one closed form**, for the seven models: Zygote, Mooncake, Enzyme and ForwardDiff.
+- **A tolerance costs less to choose (#112).** A smile with `CosMethod(1e-5)` is priced 1.5 to 3.6 times faster, with the same number of terms as before.
+- **A new model needs one function**, `characteristic_exponent_i`; `characteristic_exponent_vi` is not needed any more (#211).
+- **Zygote works in `Float32` with the Carr–Madan methods** for one option (#215).
+- **New documentation:** start from a tolerance, one guide for each question, the theory on pages of its own.
+
+Known: the gradient of a smile in Black–Scholes with Mooncake takes a third more memory, and can take 8 to 13% longer with the Carr–Madan methods (#216).
+
+Needs FinancialToolbox 0.8.17.
+
 ## 0.11.13 (2026-12-29)
 
 - `CarrMadanMethod` and `CarrMadanLewisMethod` sum at the strikes themselves, with a non-uniform FFT, in place of an interpolation between the points of the FFT (#165). The interpolation error is gone: the methods with a

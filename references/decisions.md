@@ -630,3 +630,17 @@ were set at the same time.
 - **Rejected:** the certified bound of #151, which needs an envelope of `|φ|`, `∂θψ` and `∂uψ` for each model, by hand, and for Heston holds only with `κ + λ > 0`. The derivatives of `value_and_partials` in place of the differences: they are in the constants of the formula and not in the parameters, and a model of a user has none.
 - **Left as an estimate:** the sum of the terms is an integral on a grid, and the tolerance of the range is that of D-030.
 - **Status:** active, replaces the weight of D-022
+
+## D-043 (2027-01-02, #92) A surface on the device is one batch: every maturity in the same kernels
+
+- **Decision:** in `CudaMode` the prices of a surface are two or three kernels, whatever the maturities, with a model of the package and every method but a `ControlVariate` (`src/05_methods/surface_batch.jl`). The terms of all the maturities are one flat list, and a maturity keeps the number of
+  terms that its tolerance needs: no padding. One reverse rule for the whole surface, `surface_prices`, for Zygote and Mooncake. In `SerialMode`, with a model of the user and with a `ControlVariate`, one maturity after the other as before.
+- **Why:** a kernel costs its launch, 10 to 30 μs, whatever it computes, and a loop launched about 12 for each maturity: a surface of 1920 quotes took as long per maturity as one of 99.
+- **One series for every method:** a put is a function of a sum `Σ C_k exp(i (k + δ) θ)`, `θ` a multiple of the log-moneyness. A method is its nodes, the factor of its coefficients and what turns the sum into the put: a few lines each.
+- **The sum is the recurrence of Clenshaw in Reinsch's form, in blocks of 1024 terms.** The recurrence has no sine for each pair of a term and a strike, and the blocks run in parallel: without them one series of 300,000 terms (Variance Gamma at a short maturity) took 40 ms.
+- **The Carr-Madan methods have no FFT here.** The FFT saves a sum for each strike, and a surface has tens of strikes at a maturity; batched FFTs need the maturities grouped by length, a rule of their own and the sum of `gridding.jl`.
+- **The CPU keeps the loop:** there is no launch to save, and the loops over a grid vectorize there.
+- **`pricer` on a surface is the code of a plan without a structure, not a plan made for one call:** a plan prepares the FFTs of each length, which dual numbers do not use, and the Jacobians of the Carr-Madan methods on the CPU took 1.4 times longer.
+- **The strikes have a rule of their own** (`flat_strikes`): Zygote's projection of a cotangent on the nested vector of ArraysOfArrays (1.5) does not compile on the device.
+- **Scalar indexing is a setting of the user:** the extension of CUDA does not change it any more, the tests do.
+- **Status:** active

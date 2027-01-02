@@ -1,19 +1,24 @@
 # A surface outside SerialMode, every maturity in the same kernels (#92, D-043). On the device a kernel costs its launch, 10-30 μs, whatever it computes, and a
 # loop over the maturities launched about 12 for each. On the CPU there is no launch to save, and the loop is faster: smile_prices of FinancialMonteCarlo.
 #
-# CosMethod and LewisMethod price a put with a series in the strike: with θ_j a multiple of the log-moneyness of the quote j,
+# Every method prices a put with a series in the strike: with θ_j a multiple of the log-moneyness of the quote j,
 #   p_j = f(S_j, …),   S_j = Re Σ_k C_k exp(i (k + δ) θ_j),   k = 0, …, N - 1,
 # and N is different for each maturity. The terms of all the maturities are one flat list, in blocks of SERIES_BLOCK terms. The kernels:
 # 1. the coefficient of every term, from the exponent;
 # 2. the partial sum of every pair of a quote and a block of its maturity, by the recurrence of clenshaw.jl (not with one block for each maturity: kernel 3 does it);
 # 3. the price of every quote.
 # A recurrence runs its terms one after the other: without the blocks a series of 300,000 terms (Variance Gamma at a short maturity) took 40 ms.
-# The reverse rule is one for the whole surface, with three kernels more.
+# The reverse rule is one for the whole surface, with four kernels more.
+# The Carr-Madan methods have no FFT here: their nodes are equally spaced too, so they are the same series. What the FFT saves is a sum for each strike, and a
+# surface has tens of strikes at a maturity.
 
 const SERIES_BLOCK = 1024
 abstract type SurfaceSeries{kind} end
 struct CosSurface{kind} <: SurfaceSeries{kind} end
-struct LewisSurface{kind} <: SurfaceSeries{kind} end
+# the methods on a line of the complex plane, whose nodes do not move with the parameters
+abstract type LineSurface{kind} <: SurfaceSeries{kind} end
+struct LewisSurface{kind} <: LineSurface{kind} end
+struct CarrMadanSurface{kind} <: LineSurface{kind} end
 surface_kind(::FinancialMonteCarlo.AbstractSurface{<:EuropeanOption}) = :vanilla
 surface_kind(::FinancialMonteCarlo.AbstractSurface{<:BinaryEuropeanOption}) = :binary
 
@@ -26,6 +31,7 @@ struct SurfaceMaturity{FT}
     df::FT
     forward::FT
     δ::FT
+    α::FT # of CarrMadanMethod
     n_terms::Int32
     terms::Int32
     quotes::Int32
@@ -58,20 +64,33 @@ end
 @inline put_from_sum(::CosSurface{:vanilla}, (first_term, _, e_h, e_a), S, C, K, m) = @muladd first_term + e_a * C - e_h * S
 @inline put_from_sum(::CosSurface{:binary}, (first_term,), S, _, K, m) = first_term + S
 
-# --- LewisMethod: W the spacing h of the nodes v = (k + δ) h, start = log(S0) + the drift, x is not used.
+# --- LewisMethod and CarrMadanLewisMethod, on the line Re z = 1/2, and CarrMadanMethod, on Re z = 1 + α: W the spacing h of the nodes v = (k + δ) h and
+# start = log(S0) + the drift less the exponent at 1, so that c = start - log(K) is all that the put over K df needs:
+#   Lewis: 1 - e^(c/2) h/2π Σ,  Carr-Madan: 1 - e^(c + x) + e^((1+α) c) h/2π Σ, x the exponent at 1;  for a binary 1 minus the term of the sum.
 @inline series_argument(::LewisSurface, k, m) = (v = (k + m.δ) * m.W; complex(oftype(v, 1 // 2), v))
-@inline function series_coefficient(::LewisSurface{kind}, ψ, z, m) where {kind}
+@inline series_argument(::CarrMadanSurface, k, m) = (v = (k + m.δ) * m.W; complex(oftype(v, 1 + m.α), v))
+@inline function series_coefficient(series::LineSurface, ψ, z, m)
     v = imag(z)
     s, co = sincos_lane(imag(ψ))
     # the node 0 counts once, the others for their opposite too
-    w = ifelse(iszero(v), 1, 2) * exp_lane(real(ψ)) / @muladd(v * v + 1 // 4)
-    return lewis_series_coefficient(Val(kind), w * co, w * s, v)
+    w = ifelse(iszero(v), 1, 2) * exp_lane(real(ψ))
+    return line_coefficient(series, w * co, w * s, v, m)
 end
-@inline lewis_series_coefficient(::Val{:vanilla}, re, im, v) = complex(re, im)
-@inline lewis_series_coefficient(::Val{:binary}, re, im, v) = @muladd complex(re / 2 + v * im, im / 2 - v * re)
-@inline quote_numbers(::LewisSurface, K, m) = (c = m.start - log(K); (c, exp(c / 2) * m.W * oftype(c, invπ) / 2))
-@inline quote_angle(::LewisSurface, (c, _), K, m) = c * m.W
-@inline put_from_sum(::LewisSurface, (_, scale), S, _, K, m) = @muladd 1 - scale * S
+@inline line_coefficient(::LewisSurface{:vanilla}, re, im, v, m) = (d = inv(@muladd(v * v + 1 // 4)); complex(re * d, im * d))
+@inline line_coefficient(::LewisSurface{:binary}, re, im, v, m) = over_point(re, im, oftype(v, 1 // 2), v)
+@inline line_coefficient(::CarrMadanSurface{:binary}, re, im, v, m) = over_point(re, im, 1 + m.α, v)
+@inline line_coefficient(::CarrMadanSurface{:vanilla}, re, im, v, m) = (c = over_point(re, im, 1 + m.α, v); over_point(real(c), imag(c), m.α, v))
+# (re + i im) / (a + i v)
+@inline over_point(re, im, a, v) = (d = inv(@muladd(a * a + v * v)); @muladd complex((re * a + im * v) * d, (im * a - re * v) * d))
+@inline quote_numbers(series::LineSurface, K, m) = (c = m.start - log(K); (c, exp(line(series, m) * c) * m.W * oftype(c, invπ) / 2, growth(series, c, m)))
+@inline line(::LewisSurface, m) = oftype(m.W, 1 // 2)
+@inline line(::CarrMadanSurface, m) = 1 + m.α
+@inline growth(::LineSurface, c, m) = zero(c)
+@inline growth(::CarrMadanSurface{:vanilla}, c, m) = exp(c + m.x)
+@inline quote_angle(::LineSurface, (c,), K, m) = c * m.W
+@inline put_from_sum(series::LineSurface, (_, scale, growth), S, _, K, m) = @muladd sum_sign(series) * (scale * S) + (1 - growth)
+@inline sum_sign(::LineSurface) = -1
+@inline sum_sign(::CarrMadanSurface{:vanilla}) = 1
 
 # --- the kernels
 
@@ -158,12 +177,12 @@ end
 # --- the prices
 
 # The maturities of the kernels, from the numbers of each one: on the host, then one copy.
-function surface_maturities(::Type{FT}, K, offsets, n_terms, δ, T, x, W, start, df, forward) where {FT}
+function surface_maturities(::Type{FT}, K, offsets, n_terms, line_constants, T, x, W, start, df, forward) where {FT}
     maturities = Vector{SurfaceMaturity{FT}}(undef, length(T))
     terms = blocks = pairs = zero(Int32)
     for i in eachindex(maturities)
         quotes = (offsets[i] - first(offsets)) % Int32
-        m = SurfaceMaturity{FT}(T[i], x[i], W[i], start[i], df[i], forward[i], δ[i], n_terms[i], terms, quotes, blocks, pairs)
+        m = SurfaceMaturity{FT}(T[i], x[i], W[i], start[i], df[i], forward[i], line_constants[i]..., n_terms[i], terms, quotes, blocks, pairs)
         maturities[i] = m
         terms += m.n_terms
         blocks += n_blocks(m)
@@ -177,9 +196,9 @@ function surface_coefficients(::Type{FT}, series, maturities, counts, f, numbers
     return coefficients, partial
 end
 # The prices from the numbers of every maturity, the sizes (constants) and the numbers of the exponent: the function with the reverse rule.
-function surface_prices(series, f, offsets, n_terms, δ, is_call, K, T, x, W, start, df, forward, numbers::Vararg{Number, N}) where {N}
+function surface_prices(series, f, offsets, n_terms, line_constants, is_call, K, T, x, W, start, df, forward, numbers::Vararg{Number, N}) where {N}
     FT = promote_type(map(eltype, (K, T, x, W, start, df, forward))..., map(typeof, numbers)...)
-    maturities, counts = surface_maturities(FT, K, offsets, n_terms, δ, T, x, W, start, df, forward)
+    maturities, counts = surface_maturities(FT, K, offsets, n_terms, line_constants, T, x, W, start, df, forward)
     coefficients, partial = surface_coefficients(FT, series, maturities, counts, f, numbers, K, Val(false))
     return surface_kernel(FT, price_of_quote, length(K), K, Ref(series), Ref(maturities), Ref(coefficients), Ref(partial), Ref(K), Ref(is_call))
 end
@@ -189,18 +208,18 @@ end
 # The derivative of a price in its put over the scale: a binary call is the discount minus the put.
 @inline put_scale(::SurfaceSeries{:vanilla}, K, is_call, m) = K * m.df
 @inline put_scale(::SurfaceSeries{:binary}, K, is_call, m) = ifelse(is_call, -m.df, m.df)
-# The derivatives of a put in start and W, with the coefficients constant
+# The derivatives of a put in start, W and x, with the coefficients constant
 @inline function put_slopes(::CosSurface{kind}, (strike, (S, C, dS), put), K, m) where {kind}
     dS_dl = dS * (oftype(m.W, pi) / m.W)
     e_h, e_a = strike[3], strike[4]
     sums = complex(put - first(strike), cos_length_slope(Val(kind), e_h, e_a, C, dS_dl))
     a_K = m.start - log(K)
-    return cos_start_cotangent(Val(kind), strike, sums, one(put), a_K, m.W), cos_width_cotangent(Val(kind), strike, sums, one(put), a_K, m.W)
+    return cos_start_cotangent(Val(kind), strike, sums, one(put), a_K, m.W), cos_width_cotangent(Val(kind), strike, sums, one(put), a_K, m.W), zero(put)
 end
 @inline cos_length_slope(::Val{:vanilla}, e_h, e_a, C, dS_dl) = @muladd -(e_h * dS_dl + e_a * C)
 @inline cos_length_slope(::Val{:binary}, _, _, _, dS_dl) = dS_dl
 # the spacing of the nodes is a constant
-@inline put_slopes(::LewisSurface, ((_, scale), (S, _, dS), _), K, m) = (-scale * @muladd(S / 2 + m.W * dS), zero(S))
+@inline put_slopes(series::LineSurface, ((_, scale, growth), (S, _, dS), _), K, m) = (sum_sign(series) * scale * @muladd(line(series, m) * S + m.W * dS) - growth, zero(S), -growth)
 
 # The cotangents of ψ, x and W for a term, ȳ the cotangent of each put: the sum over the quotes of its maturity, then the exponent.
 @inline function term_cotangents(i, series, maturities, quotes, K, is_call, ȳ, f::F, numbers) where {F}
@@ -232,7 +251,7 @@ end
     return stop - m.quotes
 end
 @inline strike_cotangent(::CosSurface{kind}, strike, u, ȳ) where {kind} = cos_payoff_and_du(Val(kind), u, strike, ȳ)
-@inline strike_cotangent(::LewisSurface, (c, scale), u, ȳ) = ((s, co) = sincos_lane(u * c); -ȳ * scale * complex(co, s))
+@inline strike_cotangent(series::LineSurface, (c, scale), u, ȳ) = ((s, co) = sincos_lane(u * c); sum_sign(series) * ȳ * scale * complex(co, s))
 @inline function coefficient_cotangents(::CosSurface{kind}, ψ, sums, z, m) where {kind}
     u = imag(z)
     coefficient = cos_coefficient_and_slope(Val(kind), ψ, u, m.x, m.W)
@@ -240,10 +259,10 @@ end
     return cos_exponent_cotangent(coefficient, sums), cos_frequency_cotangent(Val(kind), coefficient, sums, u, m.x), real(x̄_W̄), imag(x̄_W̄)
 end
 # S = Re Σ C exp(i v c) and dC = C dψ
-@inline coefficient_cotangents(series::LewisSurface, ψ, sums, z, m) = (o = zero(imag(z)); (conj(series_coefficient(series, ψ, z, m) * sums), o, o, o))
+@inline coefficient_cotangents(series::LineSurface, ψ, sums, z, m) = (o = zero(imag(z)); (conj(series_coefficient(series, ψ, z, m) * sums), o, o, o))
 # ∂u/∂W
 @inline frequency_width(::CosSurface, u, m) = -u / m.W
-@inline frequency_width(::LewisSurface, u, m) = zero(u)
+@inline frequency_width(::LineSurface, u, m) = zero(u)
 # The sum of the terms of a block: all the blocks of a maturity are summed on the host.
 @inline function block_total(i, maturities, terms)
     m = maturity_at(maturities, i, m -> m.blocks)
@@ -254,19 +273,19 @@ end
     end
     return total
 end
-# The cotangents of start, W, df and forward for a maturity
+# The cotangents of start, W, x, df and forward for a maturity
 @inline function maturity_cotangents(j, series, maturities, quotes, K, is_call, ȳ)
     m = @inbounds maturities[j]
-    total = ntuple(_ -> zero(m.df), Val(4))
+    total = ntuple(_ -> zero(m.df), Val(5))
     for q = (m.quotes+one(m.quotes)):quote_end(maturities, m, length(K))
         total = map(+, total, quote_cotangents(series, @inbounds(quotes[q]), @inbounds(K[q]), @inbounds(is_call[q]), @inbounds(ȳ[q]), m))
     end
     return total
 end
 @inline function quote_cotangents(series, quote_, K, is_call, ȳ, m)
-    dstart, dW = put_slopes(series, quote_, K, m)
+    dstart, dW, dx = put_slopes(series, quote_, K, m)
     p̄ = ȳ * put_scale(series, K, is_call, m)
-    return (p̄ * dstart, p̄ * dW, ȳ * discount_slope(series, last(quote_), K, is_call), ȳ * forward_slope(series, is_call, m))
+    return (p̄ * dstart, p̄ * dW, p̄ * dx, ȳ * discount_slope(series, last(quote_), K, is_call), ȳ * forward_slope(series, is_call, m))
 end
 @inline discount_slope(::SurfaceSeries{:vanilla}, p, K, is_call) = K * (p - is_call)
 @inline discount_slope(::SurfaceSeries{:binary}, p, K, is_call) = ifelse(is_call, 1 - p, p)
@@ -275,15 +294,15 @@ end
 @inline function strike_slope(i, series, maturities, quotes, K, is_call, ȳ)
     m = maturity_at(maturities, i, m -> m.quotes)
     K_i, quote_, call_i = @inbounds(K[i]), @inbounds(quotes[i]), @inbounds(is_call[i])
-    dstart, _ = put_slopes(series, quote_, K_i, m)
+    dstart, _, _ = put_slopes(series, quote_, K_i, m)
     return @inbounds(ȳ[i]) * (scale_slope(series, last(quote_), call_i, m) - put_scale(series, K_i, call_i, m) * dstart / K_i)
 end
 @inline scale_slope(::SurfaceSeries{:vanilla}, p, is_call, m) = m.df * (p - is_call)
 @inline scale_slope(::SurfaceSeries{:binary}, p, is_call, m) = zero(p)
 
-function ChainRulesCore.rrule(::typeof(surface_prices), series, f::F, offsets, n_terms, δ, is_call, K, T, x, W, start, df, forward, numbers::Vararg{Number, N}) where {F, N}
+function ChainRulesCore.rrule(::typeof(surface_prices), series, f::F, offsets, n_terms, line_constants, is_call, K, T, x, W, start, df, forward, numbers::Vararg{Number, N}) where {F, N}
     FT = promote_type(map(eltype, (K, T, x, W, start, df, forward))..., map(typeof, numbers)...)
-    maturities, counts = surface_maturities(FT, K, offsets, n_terms, δ, T, x, W, start, df, forward)
+    maturities, counts = surface_maturities(FT, K, offsets, n_terms, line_constants, T, x, W, start, df, forward)
     slope = Val(true)
     coefficients, partial = surface_coefficients(FT, series, maturities, counts, f, numbers, K, slope)
     Q = Base.promote_op(surface_quote, Int, typeof(series), Vector{SurfaceMaturity{FT}}, Vector{Complex{FT}}, Nothing, Vector{FT}, typeof(slope))
@@ -293,9 +312,9 @@ function ChainRulesCore.rrule(::typeof(surface_prices), series, f::F, offsets, n
         ȳ = cotangent_like(K, ChainRulesCore.unthunk(ȳ_))
         terms = surface_kernel(NTuple{N + 3, FT}, term_cotangents, counts.terms, K, Ref(series), Ref(maturities), Ref(quotes), Ref(K), Ref(is_call), Ref(ȳ), Ref(f), Ref(numbers))
         of_blocks = Array(surface_kernel(NTuple{N + 3, FT}, block_total, counts.blocks, K, Ref(maturities), Ref(terms)))
-        of_quotes = Array(surface_kernel(NTuple{4, FT}, maturity_cotangents, length(T), K, Ref(series), Ref(maturities), Ref(quotes), Ref(K), Ref(is_call), Ref(ȳ)))
+        of_quotes = Array(surface_kernel(NTuple{5, FT}, maturity_cotangents, length(T), K, Ref(series), Ref(maturities), Ref(quotes), Ref(K), Ref(is_call), Ref(ȳ)))
         K̄ = surface_kernel(FT, strike_slope, length(K), K, Ref(series), Ref(maturities), Ref(quotes), Ref(K), Ref(is_call), Ref(ȳ))
-        T̄, x̄, W̄ = zeros(FT, length(T)), zeros(FT, length(T)), [o[2] for o in of_quotes]
+        T̄, x̄, W̄ = zeros(FT, length(T)), [o[3] for o in of_quotes], [o[2] for o in of_quotes]
         block = 0
         for i in eachindex(T), _ = 1:cld(n_terms[i], SERIES_BLOCK)
             block += 1
@@ -303,7 +322,7 @@ function ChainRulesCore.rrule(::typeof(surface_prices), series, f::F, offsets, n
             T̄[i], x̄[i], W̄[i] = T̄[i] + t, x̄[i] + x_, W̄[i] + w
         end
         no = ChainRulesCore.NoTangent()
-        return no, no, no, no, no, no, no, K̄, T̄, x̄, W̄, [o[1] for o in of_quotes], [o[3] for o in of_quotes], [o[4] for o in of_quotes], ntuple(k -> sum(o -> o[k], of_blocks), Val(N))...
+        return no, no, no, no, no, no, no, K̄, T̄, x̄, W̄, [o[1] for o in of_quotes], [o[4] for o in of_quotes], [o[5] for o in of_quotes], ntuple(k -> sum(o -> o[k], of_blocks), Val(N))...
     end
     return prices, surface_prices_pullback
 end
@@ -316,26 +335,35 @@ function maturity_numbers(::CosSurface, size, model, und, zero_rate, T)
     rT, dT = FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
     return T, rT - dT - characteristic_exponent_i(1, model, T) - a, b - a, a + log(und.S0), exp(-rT), und.S0 * exp(-dT)
 end
-function maturity_numbers(::LewisSurface, size, model, und, zero_rate, T)
+function maturity_numbers(::LineSurface, size, model, und, zero_rate, T)
     rT, dT = FinancialMonteCarlo.integral(zero_rate.r, T), FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T)
-    return T, zero(rT), 2 * size.A / (size.N - 1), log(und.S0) + rT - dT - characteristic_exponent_i(1, model, T), exp(-rT), und.S0 * exp(-dT)
+    corr = characteristic_exponent_i(1, model, T)
+    return T, corr, node_spacing(size), log(und.S0) + rT - dT - corr, exp(-rT), und.S0 * exp(-dT)
 end
-# The terms of a size, and where the first one is, in units of the spacing
-surface_terms(::CosSurface, size) = (size.N, 1)
-surface_terms(::LewisSurface, size) = (cld(size.N, 2), isodd(size.N) ? 0 : 1 // 2)
+node_spacing(size::QuadratureGrid) = 2 * size.A / (size.N - 1)
+node_spacing(size::FFTGrid) = size.A / 2^size.Npow
+# The terms of a size
+surface_terms(size) = size.N
+surface_terms(size::QuadratureGrid) = cld(size.N, 2)
+surface_terms(size::FFTGrid) = 2^size.Npow
 
 surface_series(::CosMethod, surface) = CosSurface{surface_kind(surface)}()
-surface_series(::LewisMethod, surface) = LewisSurface{surface_kind(surface)}()
+surface_series(::Union{LewisMethod, CarrMadanLewisMethod}, surface) = LewisSurface{surface_kind(surface)}()
+surface_series(::CarrMadanMethod, surface) = CarrMadanSurface{surface_kind(surface)}()
 
 # The size of every maturity, as a smile of it has in the plan: the constants of the surface. The strikes may be on the device, where the extremes of all the
 # maturities are one kernel.
 surface_sizes(method::AbstractIntegrationMethod{<:FixedSize}, ::Type{FT}, structure, model, und, zero_rate, surface) where {FT} = fill(converted_size(FT, method.grid), length(surface.T))
-function surface_sizes(method, ::Type{FT}, structure::SizedMethods, model, und, zero_rate, surface) where {FT}
+function surface_sizes(method::AbstractIntegrationMethod{<:Tolerance}, ::Type{FT}, structure::Union{SizedMethods, Nothing}, model, und, zero_rate, surface) where {FT}
     ranges = strike_ranges(FinancialMonteCarlo.flatview(surface.K), FinancialMonteCarlo.maturity_offsets(surface.K))
-    return [method_grid(planned_method(structure, method, model, und, zero_rate, payoff_of_range(surface, T, collect(range)))) for (T, range) in zip(surface.T, ranges)]
+    return [method_grid(size_of_smile(structure, FT, method, model, und, zero_rate, payoff_of_range(surface, T, collect(range)))) for (T, range) in zip(surface.T, ranges)]
 end
+size_of_smile(structure::SizedMethods, FT, args...) = planned_method(structure, args...)
+# without a plan
+size_of_smile(::Nothing, FT, args...) = sized_method(FT, args...)
 converted_size(::Type, size) = size
 converted_size(::Type{FT}, size::QuadratureGrid) where {FT} = QuadratureGrid(to_float_type(FT, size.A), size.N)
+converted_size(::Type{FT}, size::FFTGrid) where {FT} = FFTGrid(to_float_type(FT, size.A), size.Npow)
 strike_ranges(K, offsets) = Array(surface_kernel(NTuple{2, eltype(K)}, strike_range, length(offsets) - 1, K, Ref(K), Ref(copyto!(similar(K, Int32, length(offsets)), Int32.(offsets .- first(offsets))))))
 @inline function strike_range(i, K, offsets)
     first_quote, last_quote = @inbounds(offsets[i]) + 1, @inbounds(offsets[i+1])
@@ -348,8 +376,14 @@ end
 payoff_of_range(::FinancialMonteCarlo.AbstractSurface{<:EuropeanOption}, T, K) = EuropeanOptionSmile(T, K, fill(false, length(K)))
 payoff_of_range(::FinancialMonteCarlo.AbstractSurface{<:BinaryEuropeanOption}, T, K) = BinaryEuropeanOptionSmile(T, K, fill(false, length(K)))
 ChainRulesCore.@non_differentiable surface_sizes(::Any, ::Any, ::Any, ::Any, ::Any, ::Any, ::Any)
-surface_layout(series, sizes) = (terms = map(size -> surface_terms(series, size), sizes); (map(first, terms), map(last, terms)))
-ChainRulesCore.@non_differentiable surface_layout(::Any, ::Any)
+# The terms of each maturity, and its first node or term in units of the spacing with the damping of CarrMadanMethod.
+first_node(::AbstractIntegrationMethod, size) = 0 // 1
+first_node(::CosMethod, size) = 1 // 1
+first_node(::LewisMethod, size) = isodd(size.N) ? 0 // 1 : 1 // 2
+surface_damping(::AbstractIntegrationMethod, ::Type{FT}, model, T) where {FT} = zero(FT)
+surface_damping(method::CarrMadanMethod, ::Type{FT}, model, T) where {FT} = carr_madan_damping(model, T, to_float_type(FT, method.α))
+surface_constants(method, ::Type{FT}, model, sizes, T) where {FT} = (map(surface_terms, sizes), Tuple{FT, FT}[(first_node(method, size), surface_damping(method, FT, model, T_i)) for (size, T_i) in zip(sizes, T)])
+ChainRulesCore.@non_differentiable surface_constants(::Any, ::Any, ::Any, ::Any, ::Any)
 
 # The strikes and the flags of all the quotes, on the device of the mode, and where each maturity starts. The strikes have a rule: Zygote traces the nested
 # vector of ArraysOfArrays, and its projection of a cotangent on it does not compile on the device (ArraysOfArrays 1.5).
@@ -370,14 +404,14 @@ end
 
 # --- the prices of a surface with a plan
 
-# One maturity after the other on the CPU, and for what has no batch: the FFT methods, a ControlVariate, the densities, and a model without a formula.
+# One maturity after the other on the CPU, and for what has no batch: a ControlVariate, the densities, and a model without a formula.
 surface_price_of(::FinancialMonteCarlo.AbstractMode, model, und, zero_rate, method, structure, values, surface) = FinancialMonteCarlo.smile_prices(model, und, zero_rate, method, structure, values, surface, FinancialMonteCarlo.flatview(surface.K))
-function surface_price_of(::FinancialMonteCarlo.CudaMode, model::Union{LevyFormula, MaturityFormula}, und, zero_rate, method::Union{CosMethod, LewisMethod}, structure, values, surface)
+function surface_price_of(::FinancialMonteCarlo.CudaMode, model::Union{LevyFormula, MaturityFormula}, und, zero_rate, method::Union{CosMethod, LewisMethod, CarrMadanLewisMethod, CarrMadanMethod}, structure, values, surface)
     FT = plan_float_type(method, model, und, zero_rate, one(eltype(surface.T)))
     series = surface_series(method, surface)
     sizes = surface_sizes(method, FT, structure, model, und, zero_rate, surface)
-    n_terms, δ = surface_layout(series, sizes)
+    n_terms, line_constants = surface_constants(method, FT, model, sizes, surface.T)
     numbers = map((size, T) -> maturity_numbers(series, size, model, und, zero_rate, T), sizes, surface.T)
     column(k) = map(n -> n[k], numbers)
-    return surface_prices(series, exponent_formula(model), surface_offsets(surface), n_terms, δ, flat_calls(surface, method.mode), flat_strikes(surface, method.mode), column(1), column(2), column(3), column(4), column(5), column(6), exponent_constants(model)...)
+    return surface_prices(series, exponent_formula(model), surface_offsets(surface), n_terms, line_constants, flat_calls(surface, method.mode), flat_strikes(surface, method.mode), column(1), column(2), column(3), column(4), column(5), column(6), exponent_constants(model)...)
 end

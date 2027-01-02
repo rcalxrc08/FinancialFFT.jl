@@ -28,6 +28,8 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
     vanilla(T) = FinancialMonteCarlo.EuropeanOptionSmile(T, Ks, iscall)
     binary(T) = FinancialMonteCarlo.BinaryEuropeanOptionSmile(T, Ks, iscall)
     surface = FinancialMonteCarlo.EuropeanOptionSurface([0.25, 1.0], [Ks, Ks[2:3]], [iscall, iscall[2:3]])
+    # the prices of the surface without a plan, one smile after the other
+    smile_by_smile(model, und, zero_rate, method) = reduce(vcat, [pricer(model, und, zero_rate, method, smile) for smile in FinancialMonteCarlo.smiles(surface)])
     models = ["BlackScholes" => BlackScholesProcess(0.2), model_cases()...]
     grids = (LewisMethod(400.0, 2001), LewisMethod(400.0, 2000), CarrMadanMethod(400.0, 13), CarrMadanLewisMethod(400.0, 11), CosMethod(256))
     tolerances_ = (LewisMethod(1e-6), CosMethod(1e-6), CarrMadanMethod(1e-4), CarrMadanLewisMethod(1e-4), ControlVariate(LewisMethod(1e-6)), ControlVariate(CarrMadanMethod(1e-4)))
@@ -52,7 +54,7 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         # the terms for the derivatives need the parameters of the model, and nothing else of it (#173)
         with_gradient = CosMethod(1e-6; gradient_tolerance = 1e-6)
         @test pricer(model, und, zero_rate, with_gradient, EuropeanOption(1.0, 105.0)) ≈ pricer(BlackScholesProcess(0.2), und, zero_rate, with_gradient, EuropeanOption(1.0, 105.0)) rtol = 1e-10
-        @test solve(init(method, model, und, zero_rate), surface) == pricer(model, und, zero_rate, method, surface)
+        @test pricer(model, und, zero_rate, method, surface) ≈ smile_by_smile(model, und, zero_rate, method) rtol = 1e-12
         @test reduce(vcat, pricer(model, und, zero_rate, method, surface)) ≈ reduce(vcat, pricer(BlackScholesProcess(0.2), und, zero_rate, method, surface)) rtol = 1e-9
         # in its variance: the vega over 2σ
         price(v) = pricer(VarianceProcess(v), und, zero_rate, method, EuropeanOption(1.0, 105.0))
@@ -65,12 +67,12 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         for (_, model) in models, (_, other) in models[[4, 6]]
             # from any model to a Lévy one (whose exponent is shared by the maturities) and to Heston (whose is not)
             plan = init(method, model, und, zero_rate)
-            @test solve(with_model(plan, other), surface) == pricer(other, und, zero_rate, method, surface)
+            @test solve(with_model(plan, other), surface) == smile_by_smile(other, und, zero_rate, method)
             @test plan.model === model
         end
         plan = init(method, last(models[4]), und, zero_rate)
         rates = ZeroRate(FinancialMonteCarlo.RateCurve([0.01, 0.03], 2.0))
-        @test solve(with_market(plan, Underlying(90.0), rates), surface) == pricer(plan.model, Underlying(90.0), rates, method, surface)
+        @test solve(with_market(plan, Underlying(90.0), rates), surface) == smile_by_smile(plan.model, Underlying(90.0), rates, method)
     end
 
     # Heston: a plan keeps the part of the exponent that the maturities share (D-028), at a week, where exp(-γT) has not decayed at

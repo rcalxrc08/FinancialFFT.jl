@@ -61,6 +61,11 @@ const CONSTANTS = (
     # a dictionary behind a lock (FinancialMonteCarlo.jl#94)
     planned_method,
     planned_transform,
+    # the sizes, the layout and the flags of a surface in one batch (#92)
+    surface_sizes,
+    surface_constants,
+    surface_offsets,
+    flat_calls,
     # the densities. check_density_values returns nothing, but without a rule Enzyme and Mooncake differentiate its sum
     check_density_values,
     density_range,

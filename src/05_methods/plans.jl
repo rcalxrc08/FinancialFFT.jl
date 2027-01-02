@@ -172,3 +172,6 @@ end
 # method of FinancialMonteCarlo for any plan.
 FinancialMonteCarlo.plan_price(model, und, zero_rate, method::AbstractIntegrationMethod, structure::FinancialMonteCarlo.AbstractPlanStructure, values, surface::FinancialMonteCarlo.AbstractSurface) = surface_price_of(FinancialMonteCarlo.execution_mode(method), model, und, zero_rate, method, structure, values, surface)
 FinancialMonteCarlo.plan_price(model, und, zero_rate, method::AbstractIntegrationMethod, structure::Nothing, values, surface::FinancialMonteCarlo.AbstractSurface) = surface_price_of(FinancialMonteCarlo.execution_mode(method), model, und, zero_rate, method, structure, values, surface)
+# The prices of a surface without a plan: the same code without a structure. Not a plan made for one call (D-043): it prepares the FFTs of each length, which dual
+# numbers do not use, and the Jacobians of the Carr-Madan methods on the CPU took 1.4 times longer.
+pricer(mcProcess::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AbstractIntegrationMethod, surface::FinancialMonteCarlo.AbstractSurface) = surface_price_of(FinancialMonteCarlo.execution_mode(method), mcProcess, und, zero_rate, method, nothing, nothing, surface)
