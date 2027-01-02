@@ -5,7 +5,7 @@ the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
-Unreleased, #92 (D-043): a surface on the GPU is one batch, every maturity in the same kernels, with COS, Lewis and the two Carr-Madan methods, and one reverse rule. Prices 14 to 60 times faster than one maturity after the other, gradients 9 to 60 times (MX150, `Float32`). The CPU keeps its loop.
+Unreleased, #92 (D-043): a surface on the GPU is one batch, every maturity in the same kernels, with COS, Lewis and the two Carr-Madan methods, and one reverse rule. Prices 14 to 70 times faster than one maturity after the other, gradients 7 to 64 times (MX150, `Float32`). The CPU keeps its loop.
 
 Unreleased, #173 (D-042): `gradient_tolerance` computes how the range and the exponent move with each parameter, in place of guessing it: the derivatives of Kou with rare jumps down erred by up to 9.9 times the tolerance. The bound of #151 with computed slopes, for every model.
 
