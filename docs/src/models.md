@@ -34,9 +34,7 @@ A method needs one function of the model: its [characteristic exponent](exponent
 struct MyProcess{T} <: FinancialMonteCarlo.LevyProcess
     σ::T
 end
-# at one point, and at every point of an array
 FinancialFFT.characteristic_exponent_i(z, model::MyProcess) = model.σ^2 * z^2 / 2
-FinancialFFT.characteristic_exponent_vi(z, model::MyProcess) = @. model.σ^2 * z^2 / 2
 
 und, rate, method = Underlying(100.0, 0.01), ZeroRate(0.02), CosMethod(1e-6)
 [pricer(m, und, rate, method, option) for m in (MyProcess(0.2), BlackScholesProcess(0.2))]
@@ -44,7 +42,7 @@ und, rate, method = Underlying(100.0, 0.01), ZeroRate(0.02), CosMethod(1e-6)
 
 - `z` can be a real or a complex number, or the number of a differentiation package. Write no type for it
 - **If large moves are not too rare, say where the moments end.** When ``E[e^{s X}]`` is infinite from some ``s`` on, as with jumps of exponential size, define `FinancialFFT.exponential_moment_bound(model, side)`, with `side` 1 for gains and -1 for losses. Without it the package takes all the moments as finite, and the error can be larger than the tolerance
-- A model that is not a Lévy process, such as Heston, has no exponent for one year. Define the two functions with the maturity as a third argument
+- A model that is not a Lévy process, such as Heston, has no exponent for one year. Define the same function with the maturity as a third argument
 
 ### Martingale correction
 

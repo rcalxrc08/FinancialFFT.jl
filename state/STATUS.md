@@ -1,12 +1,14 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth for tasks, this file is
-the index an agent reads first._ Updated: 2027-01-01
+the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
 0.11.14 (not released): #182, D-039. Whole suite on aarch64 and GPU suite (629 of 629, MX150) pass with the final code, 2027-01-01. One branch-free formula per model with its derivatives, for every back-end, on FinancialToolbox 0.8.17: the loops over a grid vectorize. Prices 1.1 to 4.6 times faster with a given size,
-ForwardDiff gradients 1.04 to 3.2; a plan keeps nothing of Heston's exponent any more. The choice of a size evaluates 16 nodes at a time on the values of the model (#112): a smile with `CosMethod(1e-5)` 1.5 to 3.6 times faster, same sizes. Next: whether `characteristic_exponent_vi` and the explicit loops are still needed (#211), FinancialFFT.jl#199 (`ShiftedProcess`), #92 (a surface in one launch on the GPU), #210.
+ForwardDiff gradients 1.04 to 3.2; a plan keeps nothing of Heston's exponent any more. The choice of a size evaluates 16 nodes at a time on the values of the model (#112): a smile with `CosMethod(1e-5)` 1.5 to 3.6 times faster, same sizes. Black–Scholes with Mooncake takes a third more memory than 0.11.13 and can be 8 to 13% slower (#216).
+A model of the user needs one function, `characteristic_exponent_i` (#211, point 1), and Zygote differentiates one option in `Float32` with the Carr–Madan methods (#215). Then the documentation (#214) and the release.
+#211, point 2, is answered: the separate loop of the exponent stays, prices are up to 5 times slower without it. Next: the rest of #211 (the explicit loops; `Float64`, Carr–Madan and the GPU to measure), FinancialFFT.jl#199 (`ShiftedProcess`), #92 (a surface in one launch on the GPU), #210.
 
 0.11.13 (2026-12-29, LocalRegistry): #205 and #165 below, and the Enzyme rules with runtime activity (#203). GPU suite 629 of 629 (MX150, 2026-12-29).
 

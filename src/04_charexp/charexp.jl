@@ -181,6 +181,10 @@ characteristic_exponent_i(imv, mcProcess::LevyFormula) = exponent_at(exponent_fo
 characteristic_exponent_vi(imv, mcProcess::LevyFormula, T = true) = exponent_values(exponent_formula(mcProcess), imv, exponent_constants(mcProcess)..., T)
 characteristic_exponent_i(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_i(imv, mcProcess) * T
 characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.LevyProcess, T) = characteristic_exponent_vi(imv, mcProcess) .* T
+# A model of a user defines the exponent at one argument, and no form for a grid (#211). In a closure: the broadcast of characteristic_exponent_i over a lazy grid
+# comes back to characteristic_exponent_vi, see the method of Base.broadcasted below.
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess) = (z -> characteristic_exponent_i(z, mcProcess)).(imv)
+characteristic_exponent_vi(imv, mcProcess::FinancialMonteCarlo.BaseProcess, T) = (z -> characteristic_exponent_i(z, mcProcess, T)).(imv)
 
 exponent_of_values(model::Union{LevyFormula, MaturityFormula}, T) = ExponentOfValues(exponent_formula(model), (map(v_value_mod, exponent_constants(model))..., v_value_mod(T)))
 exponent_of_values(model, T) = imv -> (ψ = characteristic_exponent_i(imv, model, T); complex(v_value_mod(real(ψ)), v_value_mod(imag(ψ))))
@@ -209,17 +213,19 @@ function ChainRulesCore.rrule(::typeof(exponent_at), f::F, imv::Number, numbers:
     return imv isa Real ? exponent_at(f, imv, numbers...) : first(partials), exponent_at_pullback
 end
 function ChainRulesCore.rrule(::typeof(exponent_values), f::F, imv, numbers::Vararg{Number, N}) where {F, N}
-    partials = grid_partials(f, imv, numbers...)
+    ψ, partials = grid_partials(f, imv, numbers...)
     function exponent_values_pullback(ψ̄_)
         ψ̄ = ChainRulesCore.unthunk(ψ̄_)
         x̄, sums = grid_cotangents(partials, ψ̄, Val(N))
         return NoTangent(), NoTangent(), x̄, sums...
     end
-    return grid_value(partials), exponent_values_pullback
+    return ψ, exponent_values_pullback
 end
-# The value and the partials of every node: an array of tuples, and the sums of every number in one pass, as a tuple
-grid_partials(f::F, imv, numbers::Vararg{Any, N}) where {F, N} = value_and_partials.(f, imv, numbers...)
-grid_value(partials) = first.(partials)
+# The values, and the partials of every node: an array of tuples, and the sums of every number in one pass, as a tuple
+function grid_partials(f::F, imv, numbers::Vararg{Any, N}) where {F, N}
+    partials = value_and_partials.(f, imv, numbers...)
+    return first.(partials), partials
+end
 function grid_cotangents(partials, ψ̄, ::Val{N}) where {N}
     zero_sum = zero(real(first(eltype(partials).parameters)))
     sums = mapreduce(identity, (a, b) -> map(+, a, b), Broadcast.instantiate(Broadcast.broadcasted(number_cotangents, partials, ψ̄)); init = ntuple(_ -> zero_sum, Val(N)))
@@ -227,15 +233,16 @@ function grid_cotangents(partials, ψ̄, ::Val{N}) where {N}
 end
 # On the host a matrix with a column for each: a loop that stores tuples does not vectorize, and took up to 4 times longer
 function grid_partials(f::F, imv::Vector{Complex{T}}, numbers::Vararg{Union{PlainFloat, Integer}, N}) where {F, T <: PlainFloat, N}
-    partials = Matrix{Complex{promote_type(T, map(typeof, numbers)...)}}(undef, length(imv), N + 2)
+    R = Complex{promote_type(T, map(typeof, numbers)...)}
+    ψ, partials = Vector{R}(undef, length(imv)), Matrix{R}(undef, length(imv), N + 1)
     @inbounds @simd ivdep for i in eachindex(imv)
         at_node = value_and_partials(f, imv[i], numbers...)
-        ntuple(k -> (@inbounds partials[i, k] = at_node[k]; nothing), Val(N + 2))
+        ψ[i] = at_node[1]
+        ntuple(k -> (@inbounds partials[i, k] = at_node[k+1]; nothing), Val(N + 1))
     end
-    return partials
+    return ψ, partials
 end
-grid_value(partials::Matrix) = partials[:, 1]
-grid_cotangents(partials::Matrix, ψ̄, ::Val{N}) where {N} = conj.(view(partials, :, 2)) .* ψ̄, ntuple(k -> column_cotangent(partials, k + 2, ψ̄), Val(N))
+grid_cotangents(partials::Matrix, ψ̄, ::Val{N}) where {N} = conj.(view(partials, :, 1)) .* ψ̄, ntuple(k -> column_cotangent(partials, k + 1, ψ̄), Val(N))
 function column_cotangent(partials, k, ψ̄)
     s = zero(real(eltype(partials)))
     @inbounds @simd for i in eachindex(ψ̄)

@@ -7,7 +7,6 @@ struct VarianceProcess{num <: Number} <: FinancialMonteCarlo.LevyProcess
     v::num
 end
 FinancialFFT.characteristic_exponent_i(imv, model::VarianceProcess) = imv * imv * (model.v / 2)
-FinancialFFT.characteristic_exponent_vi(imv, model::VarianceProcess) = @. imv^2 * (model.v / 2)
 
 # A method of a user with a tolerance (#167): the supertype, whose parameter is the sizing, and the function that gives the size. In no list of the package. It
 # counts its choices: a method that takes the default plan gives the same prices, and chooses a size at every one.
@@ -52,6 +51,11 @@ FinancialMonteCarlo.pricer(model::FinancialMonteCarlo.BaseProcess, und::Financia
         model = VarianceProcess(0.04)
         @test solve(init(method, model, und, zero_rate), surface) == pricer(model, und, zero_rate, method, surface)
         @test reduce(vcat, pricer(model, und, zero_rate, method, surface)) ≈ reduce(vcat, pricer(BlackScholesProcess(0.2), und, zero_rate, method, surface)) rtol = 1e-9
+        # in its variance: the vega over 2σ
+        price(v) = pricer(VarianceProcess(v), und, zero_rate, method, EuropeanOption(1.0, 105.0))
+        vega = ForwardDiff.derivative(σ -> pricer(BlackScholesProcess(σ), und, zero_rate, method, EuropeanOption(1.0, 105.0)), 0.2)
+        @test ForwardDiff.derivative(price, 0.04) ≈ vega / 0.4 rtol = 1e-6
+        @test only(Zygote.gradient(price, 0.04)) ≈ vega / 0.4 rtol = 1e-6
     end
 
     @testset "another model and another market, $(name(method))" for method in grids

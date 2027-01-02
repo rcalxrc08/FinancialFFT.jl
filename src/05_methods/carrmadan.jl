@@ -121,6 +121,8 @@ function carr_madan_price(mcProcess, und, zero_rate, opt, ψ, v, alfa, A, transf
     damped = brfft_mod(gridding_padded(coefficients), transform)
 
     k = @. log(opt.K / S0)
-    prices = @. S0 * invπ * exp(-dT - (1 + alfa) * corr - alfa * (k - drift_rd)) * $grid_sum(damped, dk, k)
+    # the factor outside the broadcast: Zygote cannot differentiate a product of four with an irrational in Float32, for one option
+    factor = S0 * invπ
+    prices = @. factor * exp(-dT - (1 + alfa) * corr - alfa * (k - drift_rd)) * $grid_sum(damped, dk, k)
     return call_to_put(carr_madan_call(prices, opt), S0 * exp(-dT), exp(-rT), opt)
 end

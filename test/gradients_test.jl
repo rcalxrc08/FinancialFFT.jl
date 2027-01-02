@@ -26,6 +26,17 @@
     end
 end
 
+# In Float32 a broadcast over one option is differentiated by rules for Float32 numbers and irrational constants: the Carr-Madan price had none under Zygote.
+@testset "Zygote in Float32, $(nameof(typeof(method))), $(nameof(typeof(option)))" for method in (CosMethod(256), LewisMethod(200.0f0, 2001), CarrMadanMethod(200.0f0, 11), CarrMadanLewisMethod(200.0f0, 11)),
+    option in (EuropeanOption(1.0f0, 105.0f0), FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32[90, 105, 120], [false, true, true]))
+
+    price(x) = sum(pricer(MertonProcess(x[3], x[4], x[5], x[6]), Underlying(x[1], 0.01f0), ZeroRate(x[2]), method, option))
+    x0 = Float32[100, 0.02, 0.15, 0.6, -0.1, 0.2]
+    gradient = only(Zygote.gradient(price, x0))
+    @test eltype(gradient) == Float32
+    @test gradient ≈ ForwardDiff.gradient(price, x0) rtol = 1e-3
+end
+
 # CosMethod differentiates its truncation range (#64, D-016): at a small N, where the series has not converged and the price
 # depends on the range, every back-end gives the derivative of the price as computed (with a constant range they were
 # 5e-5 off central differences here).
