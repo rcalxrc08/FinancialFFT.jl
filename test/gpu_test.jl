@@ -20,7 +20,6 @@ function gpu_bs_pricer(method, kind, iscall)
 end
 
 @testset "GPU" begin
-    @test !isnothing(Base.get_extension(FinancialFFT, :FinancialFFTCUDAExt))
     if !CUDA.functional()
         @warn "No functional CUDA GPU: only the loading of the extension is tested."
     else

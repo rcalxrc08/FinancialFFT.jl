@@ -143,10 +143,6 @@ function ChainRulesCore.rrule(::typeof(clenshaw_exp_sum), c_re, c_im, θ, only::
     end
     return y, clenshaw_exp_sum_back
 end
-function ChainRulesCore.rrule(::typeof(clenshaw_exp_sum), c_re, c_im, θ)
-    y, back = ChainRulesCore.rrule(clenshaw_exp_sum, c_re, c_im, θ, Val(false))
-    return y, ȳ -> back(ȳ)[1:4]
-end
 # The real series of clenshaw_cos_sum, Re Σ c_k exp(i k θ) with real c_k (#74): the pullback of the complex one with
 # c_im = 0 and b̄ = 0, without the terms that vanish there: c̄_k = ā cos kθ and θ̄ = -ā Σ k c_k sin kθ.
 @muladd function clenshaw_cos_sum_pullback!(c̄, coefficients, θ, ā, add::Val)

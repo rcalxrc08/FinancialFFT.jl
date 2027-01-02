@@ -35,7 +35,7 @@
         for opt in type_payoffs(Float64)
             @test @inferred(pricer(model, type_und(Float64), zero_rate, case.method, opt)) isa Union{Float64, Vector{Float64}}
         end
-        if case.method isa FinancialFFT.AbstractDensityMethod
+        if case.method isa Union{CosDensityMethod, FFTDensityInverter}
             f = @inferred density(model, type_und(Float64), zero_rate, case.method, 1.0)
             @test (@inferred FinancialFFT.density_values(f, [-0.1, 0.0, 0.1])) isa Vector{Float64}
         end

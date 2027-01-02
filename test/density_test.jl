@@ -24,7 +24,7 @@
     # the Clenshaw recurrence of a point and the broadcast of the pricer
     f = density(model(σ), und, ZeroRate(r), CosDensityMethod(), T)
     y = collect(range(-6σ, 6σ, length = 101))
-    @test maximum(abs.(f.(y) .- FinancialFFT.density_array(f, y))) < 1e-13
+    @test maximum(abs.(f.(y) .- FinancialFFT.density_values(f, y))) < 1e-13
     @testset "size and mode, $(nameof(constructor))" for constructor in (CosDensityMethod, FFTDensityInverter)
         threads = FinancialMonteCarlo.MultiThreading()
         method = constructor(12, 2^8)

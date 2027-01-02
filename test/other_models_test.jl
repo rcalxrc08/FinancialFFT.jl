@@ -142,11 +142,16 @@ end
     @testset "Damping below the moment bound" begin
         # the default damping would need E[S^1.75], which is not finite
         kou = KouProcess(0.2, 1.0, 0.1, 1.1, 20.0)
-        @test FinancialFFT.carr_madan_damping(kou, T, 0.75) ≈ 0.05
-        @test FinancialFFT.carr_madan_damping(kou, T, 0.01) == 0.01
+        price(model, maturity, damping...) = pricer(model, und, ZeroRate(r), CarrMadanMethod(100.0, 14, damping...), EuropeanOption(maturity, S0))
+        # half of the distance from the bound, 0.05, and a smaller one is kept
+        @test price(kou, T) ≈ price(kou, T, 0.05) rtol = 1e-12
+        @test price(kou, T, 0.5) ≈ price(kou, T, 0.05) rtol = 1e-12
+        @test abs(price(kou, T, 0.01) - price(kou, T, 0.05)) > 1e-12
         @test abs(pricer(kou, und, ZeroRate(r), CarrMadanMethod(100.0, 14), opt) - pricer(kou, und, ZeroRate(r), reference_method, opt)) < 1e-9
         heston = HestonProcess(1.5, 0.3, 0.0, 0.5, 0.9, 0.04)
-        @test FinancialFFT.carr_madan_damping(heston, 2.0, 0.75) < FinancialFFT.carr_madan_damping(heston, 0.5, 0.75)
+        # the moments of Heston explode sooner at a longer maturity: a damping of 0.5 is kept at six months, and is beyond the bound at two years, as the default one
+        @test abs(price(heston, 0.5) - price(heston, 0.5, 0.5)) > 1e-12
+        @test price(heston, 2.0) ≈ price(heston, 2.0, 0.5) rtol = 1e-12
     end
     @testset "User defined damping" begin
         model = last(first(model_cases()))

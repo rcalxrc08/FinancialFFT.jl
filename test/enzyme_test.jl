@@ -12,7 +12,6 @@ enzyme_bs_pricer(method, kind::Val, iscall) = x -> first(pricer(BlackScholesProc
 
 @testset "Enzyme" begin
     args = bs_args()
-    @test !isnothing(Base.get_extension(FinancialFFT, :FinancialFFTEnzymeCoreExt))
     for case in METHOD_CASES, (kind, toll) in case.payoffs, iscall in (true, false)
         price = enzyme_bs_pricer(case.method, Val(kind), iscall)
         g = analytic_bs_pricer(kind, iscall)

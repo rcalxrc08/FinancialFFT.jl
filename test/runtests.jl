@@ -10,12 +10,13 @@ using DualNumbers, HyperDualNumbers, TaylorSeries, ForwardDiff, ReverseDiff, Zyg
 
 include("utils.jl")
 include("cases.jl")
-include("context.jl")
 
 # Suites can be selected with `Pkg.test("FinancialFFT"; test_args = ["gradients"])`.
 # The "gpu" suite (gpu_test.jl) needs a CUDA GPU, so it is not in SUITES and runs only when selected.
 const SUITES = ["extrema_computation", "fft_parameters", "control_variate", "plans", "black_scholes", "gradients", "enzyme", "constants", "other_models", "exponents", "multiple_options", "density", "spectral", "types", "aqua"]
 const SELECTED_SUITES = isempty(ARGS) ? SUITES : ARGS
+
+include("context.jl")
 
 @testset "FinancialFFT" begin
     for suite in SELECTED_SUITES

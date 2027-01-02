@@ -5,6 +5,8 @@ the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
+CI (2027-01-02, #81, #140): the tests run in four parallel jobs, the lines of `suites` in `.github/workflows/CI.yml`, with one report of the coverage; the benchmark suite has a row for each path (D-041), `Float32` and the gradients of every model included; five tests go through the public functions, and two functions that only tests used are gone.
+
 0.11.14 (not released): #182, D-039. Whole suite on aarch64 and GPU suite (629 of 629, MX150) pass with the final code, 2027-01-01. One branch-free formula per model with its derivatives, for every back-end, on FinancialToolbox 0.8.17: the loops over a grid vectorize. Prices 1.1 to 4.6 times faster with a given size,
 ForwardDiff gradients 1.04 to 3.2; a plan keeps nothing of Heston's exponent any more. The choice of a size evaluates 16 nodes at a time on the values of the model (#112): a smile with `CosMethod(1e-5)` 1.5 to 3.6 times faster, same sizes. Black–Scholes with Mooncake takes a third more memory than 0.11.13 and can be 8 to 13% slower (#216).
 A model of the user needs one function, `characteristic_exponent_i` (#211, point 1), and Zygote differentiates one option in `Float32` with the Carr–Madan methods (#215). Then the documentation (#214) and the release.

@@ -614,3 +614,9 @@ were set at the same time.
 - **Consequences:** a new model is its constants, its formula and its `value_and_partials`; `test/exponents_test.jl` and `test/enzyme_test.jl` check the derivatives with every back-end. The constants of
   `LogNormalMixture` are its weights and variances, as many as the components. The prices move by a few ulps.
 - **Status:** active; replaces D-037, and the part of D-028 on Heston.
+
+## D-041 (2027-01-02) The benchmark suite: every exponent in both types, and its gradient in every parameter
+
+- **Decision:** about 100 rows in place of 170. Every model with COS and with a quadrature, in `Float64` and `Float32`; the methods on Black–Scholes only, where the exponent costs least; the gradients of every method, and of every model in all of its parameters.
+- **Why:** on the past pull requests 28 rows never moved by more than 13%. No row was in `Float32`, and only ForwardDiff differentiated a model other than Black–Scholes: the work on the exponents (#182) was measured by hand. An hour for each pull request.
+- **Status:** active
