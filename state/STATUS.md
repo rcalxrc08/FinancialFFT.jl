@@ -5,6 +5,8 @@ the index an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
+Unreleased, #173 (D-042): `gradient_tolerance` computes how the range and the exponent move with each parameter, in place of guessing it: the derivatives of Kou with rare jumps down erred by up to 9.9 times the tolerance. The bound of #151 with computed slopes, for every model.
+
 0.11.15 (2027-01-02, LocalRegistry), #220: with the forward mode of Enzyme a gradient of the Carr-Madan methods could be wrong when a garbage collection ran between the allocation and the `copyto!` of `gridding_padded`: Enzyme does not keep the tangent alive. The padding of the host is a loop, that of the device is in the CUDA extension. Do not write `copyto!(similar(...), c)` on the path of a derivative.
 
 CI (2027-01-02, #81, #140): the tests run in four parallel jobs, the lines of `suites` in `.github/workflows/CI.yml`, with one report of the coverage; the benchmark suite has a row for each path (D-041), `Float32` and the gradients of every model included; five tests go through the public functions, and two functions that only tests used are gone.
@@ -61,7 +63,7 @@ the time value. Implemented as `ControlVariate(method)` (D-029): about a third o
 A one-off price is usually slower than with `CosMethod(ε)`, the gain is in the plans (`references/methods.md`). Next: FinancialCalibrator with it.
 
 #151 investigated (2026-12-26, `state/2026-12-26-issue-151.md`): a closed-form bound of the differentiated series for the six models, at about
-the terms of the estimate of #153. That estimate misses its tolerance on Kou with `p` near 1 (up to 10 times). No pricing code changed.
+the terms of the estimate of #153, which missed its tolerance on Kou with `p` near 1. For Heston it holds with `κ + λ > 0` only. The package uses its structure with computed slopes (#173, D-042).
 
 #174 (D-030): a shorter range for `CosMethod(ε)`, 15-35% fewer terms, one tail a side, which the plans of D-028 keep too. GPU suite with both: 549 of 549 (MX150, Julia 1.13).
 
@@ -107,7 +109,7 @@ time: #160. Next: FinancialCalibrator's docs settings (proposal 5 of its #66).
 #141, D-022, PR #153), the terms of `CosMethod(ε)` and `LewisMethod(ε)` chosen 5-12x faster (PR #154), one Chernoff complex
 step (#149, PR #150). FinancialCalibrator on DAX: the same optima, `CosMethod(1e-6)` 3.8x faster (FinancialCalibrator.jl#66).
 Julia 1.10 is inferred, its workarounds removed, with PatternVectors 0.1.16 (#137, PR #156). Next: #140 (two dead
-functions), #151 (a certified bound of the differentiated series).
+functions), #151 (a certified bound of the differentiated series: open as the record, D-042 uses its structure).
 
 0.11.0 (2026-12-19, LocalRegistry): the complex `fft` support removed (#143, breaking; the downstream suites passed),
 CosMethod(ε) range tail ε/(4P) (#139, 1.5-1.8x faster), `v_value_mod` through FinancialToolbox's `innermost_value`

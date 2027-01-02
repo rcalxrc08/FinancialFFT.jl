@@ -117,7 +117,7 @@ The derivations are in `docs/src/error_control.md`: keep it in step.
   Since 0.11.14 the terms are evaluated 16 at a time (`trapezoid_terms!`), on the values of the model (`exponent_of_values`), so the loop vectorizes: 9-76 to 2.4-23 μs for `CosMethod(1e-5)`, the same sizes
   in 7350 random cases (D-039). A modulus must have no branch: `BranchFreeMath.sqrt`, `exp_lane`, nothing computed by Base's `exp` at each node. The timings of the
   choice above are from before. Carr-Madan still needs every term (its weight depends on `A`).
-- `gradient_tolerance = ε_g` (#148, D-022): `CosTermModulus` multiplies a term by `max(1, (ε / ε_g)(u + 2|ψ(u)|))`, so one sum
+- `gradient_tolerance = ε_g` (#148, #173, D-042): `CosGradientModulus` takes the larger of a term and of `ε / ε_g` times the bound of its relative derivatives, from the slopes of the range and of the exponent, so one sum
   compared with `ε / 2` covers the price and the relative derivatives `θ ∂V/∂θ`; the range uses `min(ε, ε_g / 2L)`, `L = log(4P / ε_g)` (`cos_range_tolerance`, D-030).
 - Open: #109 for the densities (#48 closed after its Lewis and COS parts).
 

@@ -43,7 +43,8 @@ function `φ`:
 The derivatives of the price converge more slowly than the price: each term gains a factor of about its frequency, so the
 gradient of a price with an error of `ε` may err by tens of `ε`. `gradient_tolerance` sizes the series for the first
 derivatives too: the error of `θ ∂V/∂θ` (a relative change of the spot, a rate or a parameter of the model, in units of
-the price) stays below it. It is an estimate, like the bound on the price series, not a certificate.
+the price) stays below it. It is an estimate, like the bound on the price series, not a certificate. It changes the parameters one at
+a time with `with_parameters(model, vector)`, which a model of your own has if its fields are numbers.
 
 The choice costs about one price; for repeated pricing resolve it once with `FinancialFFT.cos_fixed_method`, which
 returns the `CosMethod(N; tail)` that prices as the tolerance does at those parameters, `tail` one probability for each side. The bounds do not cover the
@@ -235,9 +236,7 @@ cos_payoff_envelope(::BinaryPayoff, a, h) = CosBinaryEnvelope(v_value_mod(h - a)
 #   extension of the put (its coefficients are absolutely summable), so its error is E|put - extension| outside [a, b]; ε / 4 a side
 #   (cos_tails below, #174).
 # - the series: the smallest u* whose tail integral is below ε / 2, and N = ceil(u* (b - a) / π).
-# With a gradient tolerance ε_g, the terms of the relative derivatives θ ∂/∂θ get ε_g / 2 in the same way: the derivative
-# brings down i u from the phase (the spot, the ends of the range) and θ ∂ψ/∂θ from the characteristic function, of the
-# size of 2 |ψ| (exact for σ in Black Scholes), so a term is weighted by u + 2 |ψ(u)|.
+# With a gradient tolerance ε_g, the terms of the relative derivatives θ ∂/∂θ get ε_g / 2 in the same way, for the largest of them (CosGradientModulus).
 # The range of log(S_T / S0) for the tail probabilities, its width, and the envelope of the payoff coefficients on the range of
 # the largest strike.
 function cos_range_and_envelope(model, T, log_tail, drift, S0, K_max, opt)
@@ -249,21 +248,84 @@ function cos_range_and_envelope(model, T, log_tail, drift, S0, K_max, opt)
     return optima, W, cos_payoff_envelope(opt, h - cos_payoff_length(a, W), h)
 end
 # |term| of the series at the frequency u, up to 1 / (b - a): a callable, not a closure over a reassigned envelope (a
-# boxed variable makes the pricer not inferred). gradient_weight: ε / ε_g for a gradient tolerance ε_g, so that one sum
-# compared with ε / 2 covers the price and the derivatives, or nothing for the price alone.
-struct CosTermModulus{E, M, W}
+# boxed variable makes the pricer not inferred).
+struct CosTermModulus{E, M}
     envelope::E
     exponent::M # exponent_of_values
-    gradient_weight::W
 end
-@inline function (m::CosTermModulus)(u)
-    ψ = m.exponent(complex(zero(u), u))
-    return m.envelope(u) * exp_lane(real(ψ)) * cos_derivative_factor(m.gradient_weight, u, ψ)
+@inline (m::CosTermModulus)(u) = m.envelope(u) * exp_lane(real(m.exponent(complex(zero(u), u))))
+
+# The same for a gradient tolerance (#151, #173, D-042): the term is (P / W) c(u) Re exp(ψ(u) + i u x), x the distance of the drift from the start of the
+# range, and with ' the relative derivative in the spot, a rate or a parameter, a = W' / W, its derivative is below
+#   (P / W) |φ(u)| (|c'| + |c| (|P' / P - a| + |ψ'| + |a| |u ∂ψ/∂u| + u |x' - a x|)),
+# since u' = -a u. |c'| has a bound of its own (cos_slope_envelope). Nothing is guessed from the size of ψ: every ' is a difference of the same quantity at
+# the parameter θ and at θ (1 - h), h = √eps, for the model of a user too. The step is towards zero, so that the parameter stays in its domain. It is a size
+# and not a derivative that is returned: a few digits are enough.
+# The slopes of one parameter, h times the relative derivatives, in absolute value: a, h' - l', h', l' - a l, P' / P - a and x' - a x.
+struct CosSlope{FT}
+    width::FT
+    start::FT
+    stop::FT
+    length::FT
+    scale::FT
+    phase::FT
 end
-cos_derivative_factor(::Nothing, u, ψ) = one(u)
-cos_derivative_factor(weight, u, ψ) = max(one(u), weight * @muladd(u + 2 * BranchFreeMath.sqrt(abs2(ψ))))
-cos_gradient_weight(::Nothing, ε) = nothing
-cos_gradient_weight(gradient_tolerance, ε) = ε / to_float_type(typeof(ε), gradient_tolerance)
+# |c'(u)|, c = 2 (e^(h-l) - e^h q) / (1 + u²), q = cos(u l) - sin(u l) / u: |q| is below √(1 + 1/u²), and |q'| below u |l' - a l| √(1 + 1/u²) + |a| / u.
+# For a binary c = 2 sin(u l) / u. Written with c, the envelope of |c|.
+@inline @muladd function cos_slope_envelope(e::CosVanillaEnvelope, s, u, c)
+    root, inv_den = BranchFreeMath.sqrt(1 + inv(u * u)), inv(1 + u * u)
+    return 2 * inv_den * (e.exp_a * s.start + e.exp_h * (root * (s.stop + u * s.length) + s.width / u) + s.width * (u * u) * c)
+end
+@inline cos_slope_envelope(::CosBinaryEnvelope, s, u, c) = @muladd 2 * s.length + s.width * c
+# What a block of 16 nodes needs of each one: u, ψ, the envelope of |c|, |ψ(u) - ψ(u (1 - h))| and the largest bound so far.
+struct CosNodes{FT}
+    u::Vector{FT}
+    ψ::Vector{Complex{FT}}
+    c::Vector{FT}
+    dψ_du::Vector{FT}
+    largest::Vector{FT}
+    CosNodes{FT}() where {FT} = new{FT}(ntuple(i -> i == 2 ? Vector{Complex{FT}}(undef, 16) : Vector{FT}(undef, 16), Val(5))...)
+end
+# The modulus is the largest over the parameters, times ε / ε_g, or that of the price: one sum compared with ε / 2 covers both.
+struct CosGradientModulus{E, M, FT}
+    price::CosTermModulus{E, M}
+    slopes::Vector{CosSlope{FT}} # for the spot, the rate, the dividend, and each parameter of the model
+    exponents::Vector{M} # of the model at θ (1 - h), for each parameter
+    h::FT
+    weight::FT # ε / ε_g
+    nodes::CosNodes{FT}
+end
+# One loop over the nodes for each parameter, so that each one vectorizes: with the loop over the parameters inside, the choice took up to three times longer.
+function trapezoid_terms!(terms, m::CosGradientModulus{<:Any, <:Any, FT}, log_u, i, stride, weight) where {FT}
+    (; u, ψ, c, dψ_du, largest) = m.nodes
+    envelope, exponent, less = m.price.envelope, m.price.exponent, 1 - m.h
+    @inbounds @simd ivdep for k in eachindex(terms)
+        u_k = exp_lane(log_u[max(i - stride * (k - 1), 1)])
+        ψ_k = exponent(complex(zero(u_k), u_k))
+        u[k], ψ[k], c[k], largest[k] = u_k, ψ_k, envelope(u_k), zero(FT)
+        dψ_du[k] = complex_modulus(ψ_k - exponent(complex(zero(u_k), u_k * less)))
+    end
+    n_market = length(m.slopes) - length(m.exponents)
+    for j in eachindex(m.slopes)
+        largest_slope!(m.nodes, eachindex(terms), envelope, m.slopes[j], m.h, j > n_market ? m.exponents[j-n_market] : nothing)
+    end
+    @inbounds @simd ivdep for k in eachindex(terms)
+        terms[k] = weight * u[k] * exp_lane(real(ψ[k])) * max(c[k], m.weight * largest[k] / m.h)
+    end
+    return terms
+end
+@inline complex_modulus(z) = BranchFreeMath.sqrt(abs2(z))
+# |ψ(u)| of the model minus that of the shifted one; the spot and the rates are not in ψ
+@inline exponent_slope(exponent, ψ, u) = complex_modulus(ψ - exponent(complex(zero(u), u)))
+@inline exponent_slope(::Nothing, _, u) = zero(u)
+function largest_slope!(nodes, indices, envelope, s, h, shifted)
+    (; u, ψ, c, dψ_du, largest) = nodes
+    @inbounds @simd ivdep for k in indices
+        scale = @muladd(s.scale + exponent_slope(shifted, ψ[k], u[k]) + s.width * (dψ_du[k] / h) + u[k] * s.phase)
+        largest[k] = max(largest[k], @muladd(cos_slope_envelope(envelope, s, u[k], c[k]) + c[k] * scale))
+    end
+    return nothing
+end
 # The tolerance of the range: ε, or less for a gradient tolerance ε_g. The error of an end is exp(κ(s) - s x) at most, x its distance, and θ ∂/∂θ
 # brings down s x or up to 2 κ(s) (exact for σ in Black Scholes), both of the size of 2L, L = -log(ε_g / 4P) (#174).
 cos_range_tolerance(::Nothing, ε, P) = ε
@@ -350,6 +412,34 @@ function cos_tails(opt, model, T, setup)
     log_tail_max = log(to_float_type(FT, 1e-4))
     return exp(chernoff_log_tail(RangeErrorExponent{:lower_tail}(model, T, bounds[1]), x_lower, s_lower, log_tail_max)), exp(chernoff_log_tail(RangeErrorExponent{:upper_tail}(model, T, bounds[2]), x_upper, s_upper, log_tail_max))
 end
+# What a slope compares, at the optima and the tails of the range: its width and x, the length and the end of the payoff of the smallest and of the largest
+# strike, and log P.
+function cos_geometry(model, T, log_tail, optima, S0, rT, dT, K_min, K_max)
+    a, b = cos_range(model, T, rT - dT, log_tail, optima)
+    W = b - a
+    a_min, a_max = a + log(S0 / K_min), a + log(S0 / K_max)
+    return (; W, x = rT - dT - characteristic_exponent_i(1, model, T) - a, l_min = cos_payoff_length(a_min, W), l = cos_payoff_length(a_max, W), h = cos_payoff_end(a_max, W), log_P = -rT)
+end
+# l' - a l is linear in the strike where it is not zero: the largest of the two ends of a smile.
+function CosSlope(g, shifted)
+    d = map(-, g, shifted)
+    a = d.W / g.W
+    return CosSlope(abs(a), abs(d.h - d.l), abs(d.h), max(abs(@muladd(d.l - a * g.l)), abs(@muladd(d.l_min - a * g.l_min))), abs(d.log_P - a), abs(@muladd(d.x - a * g.x)))
+end
+cos_modulus_of(::Nothing, price, model, T, log_tail, optima, setup) = price
+function cos_modulus_of(gradient_tolerance, price, model, T, log_tail, optima, setup)
+    (; S0, rT, dT, K_min, K_max, ε) = setup
+    FT = typeof(ε)
+    h = sqrt(eps(FT))
+    less = 1 - h
+    parameters = to_float_type.(FT, v_value_mod.(FinancialMonteCarlo.parameter_vector(FinancialMonteCarlo.get_parameters(model))))
+    models = [FinancialMonteCarlo.with_parameters(model, [ifelse(i == j, less * p, p) for (i, p) in enumerate(parameters)]) for j in eachindex(parameters)]
+    geometry(model, S0, rT, dT) = map(x -> to_float_type(FT, x), cos_geometry(model, T, log_tail, optima, S0, rT, dT, K_min, K_max))
+    g = geometry(FinancialMonteCarlo.with_parameters(model, parameters), S0, rT, dT)
+    slopes = [CosSlope(g, shifted) for shifted in vcat([geometry(model, S0 * less, rT, dT), geometry(model, S0, rT * less, dT), geometry(model, S0, rT, dT * less)], [geometry(m, S0, rT, dT) for m in models])]
+    return CosGradientModulus(price, slopes, [exponent_of_values(m, T) for m in models], h, ε / to_float_type(FT, gradient_tolerance), CosNodes{FT}())
+end
+
 # The size of CosMethod(ε): the optima of the range, its tail probabilities and N.
 function fixed_size(method::CosMethod{<:Tolerance}, model, und, zero_rate, opt)
     grid = method.grid
@@ -359,7 +449,7 @@ function fixed_size(method::CosMethod{<:Tolerance}, model, und, zero_rate, opt)
     # constants: a dual tail reaches the bracketing of the Chernoff optimum (ForwardDiff, large strikes)
     tail = map(ignore_derivatives_mod, cos_tails(opt, model, T, (; S0, rT, driftT = drift - corr, K_min, K_max, ε = cos_range_tolerance(grid.gradient_tolerance, ε, P))))
     optima, bma, envelope = cos_range_and_envelope(model, T, map(log, tail), drift, S0, K_max, opt)
-    modulus = CosTermModulus(envelope, exponent_of_values(model, T), cos_gradient_weight(grid.gradient_tolerance, ε))
+    modulus = cos_modulus_of(grid.gradient_tolerance, CosTermModulus(envelope, exponent_of_values(model, T)), model, T, map(log, tail), optima, (; S0, rT, dT, K_min, K_max, ε))
     u_star = ignore_derivatives_mod(truncation_frequency_bound(modulus, P, ε / 2, ε))
     # compared before the conversion: at extreme parameters (a trial point of a calibration) it does not fit an Int
     terms = ceil(u_star * bma * invπ)

@@ -620,3 +620,13 @@ were set at the same time.
 - **Decision:** about 100 rows in place of 170. Every model with COS and with a quadrature, in `Float64` and `Float32`; the methods on Black–Scholes only, where the exponent costs least; the gradients of every method, and of every model in all of its parameters.
 - **Why:** on the past pull requests 28 rows never moved by more than 13%. No row was in `Float32`, and only ForwardDiff differentiated a model other than Black–Scholes: the work on the exponents (#182) was measured by hand. An hour for each pull request.
 - **Status:** active
+
+## D-042 (2027-01-02, #173, #151) `gradient_tolerance` weights a term with the slopes of the range and of the exponent, computed
+
+- **Decision:** the weight `u + 2|ψ(u)|` of D-022 becomes the bound of #151 with numbers in the place of its envelopes: `CosGradientModulus`. For the spot, the two rates and each parameter of the model it takes the relative slopes of the width, of the distance of the drift, of the ends of the payoff and of `ψ(u)`, and the bound of the slope of the payoff coefficient. The largest over the parameters counts.
+- **Why:** the old weight assumed slopes of the size of the quantities. In Kou with rare jumps down the end of the range moves much faster with `p`, and the derivatives erred by up to 9.9 times the tolerance (#173).
+- **How the slopes are computed:** as the difference of the same quantity at `θ` and at `θ (1 - √eps)`. One formula for every model, that of a user included, and no derivative that is returned depends on it. Towards zero, so that a probability or a correlation stays in its domain.
+- **Measured:** 2,715 random cases of the six models, vanilla and binary, `ε` from 1e-3 to 1e-6, against `CosMethod(2^14; tail = 1e-16)`: none above the tolerance, the worst 0.53 (Kou with `p` near 1, 4.4 with the old weight) and 0.24 elsewhere. The same terms: the median ratio is 0.98 to 1.00 for each model, the largest 1.27. Heston with `κ + λ < 0` too. The choice of the size takes 1.4 to 2.7 times longer (Black–Scholes 10 to 14 μs, Heston 40 to 108 μs); a plan makes it once.
+- **Rejected:** the certified bound of #151, which needs an envelope of `|φ|`, `∂θψ` and `∂uψ` for each model, by hand, and for Heston holds only with `κ + λ > 0`. The derivatives of `value_and_partials` in place of the differences: they are in the constants of the formula and not in the parameters, and a model of a user has none.
+- **Left as an estimate:** the sum of the terms is an integral on a grid, and the tolerance of the range is that of D-030.
+- **Status:** active, replaces the weight of D-022
