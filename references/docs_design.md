@@ -1,34 +1,53 @@
 # Documentation design
 
-_The site, its figures and the shared design._ (Layer 3 reference.)
+_The Documenter site: who reads it, what each page is for, how it looks._ (Layer 3 reference: stable facts, loaded only when a stage CONTEXT.md lists it.)
 
-- `docs/make.jl` (Documenter) first runs `docs/figures.jl`, which computes the figures with the package and saves each
-  as SVG in a light and a dark variant in `docs/src/assets/figures/` (git-ignored); `assets/figures.css` shows the one
-  of the reader's theme. Figure palette (`THEMES`): blue, teal, amber, cyan, green, darker steps in the light theme.
-- `references.md` lists the papers cited by the pages. `truncation_range.md` (Theory) explains the Chernoff range: the bound, the moment bound, the tolerance, the search; figure
-  `chernoff`, the bound `t(s)` of the lower tail per model with the optimum of `chernoff_optimum`. Keep it in step with `src/02_range/extrema_computation_opt.jl`. `smile_series.md` (Theory) has the
-  recurrences and the range per strike. `models.md` documents the characteristic exponents. Plots exports a `density` too: qualify it as `FinancialFFT.density` there.
-- The guides say what to do and the theory says why, with the derivations: `methods.md` starts from a table of what one prices and the method for it, and links the theory. A calibration is the subject of
-  FinancialCalibrator.jl: the page that did one by hand was dropped (2026-12-28), its address leads there (`make.jl`).
-- The design is shared by the docs of all the rcalxrc08 packages (identical copies, edit them together): `assets/style.css` (Dark Quant palette), `theme.js` (the theme of the system, unless the reader picks one), `figures.css`,
-  `site.css`, `home.css` (the landing page: hero, stat tiles, quick start steps, feature cards, flow diagram, results behind radio-button tabs) and `page.js`, which lists the sections of a page on the right of a wide
-  screen. Its rules (2026-12-28):
-    - text at about 75 characters a line (`--fc-measure`), code, tables, figures and formulas across the column (`--fc-column`): lines of code up to about 90 characters, or they scroll;
-    - one colour for links, underlined in the text; inline code without colour; no numbers, chips or strips of links by hand;
-    - table headers as they are written, never in capitals (ε, σ); a table first where the reader chooses;
-    - statements as `!!! theorem "…"` or `!!! definition "…"`, a long proof as `!!! details "Proof"`;
-    - the home page: what it is, how to start, the mathematics in short, then the rest. Every package keeps its Theory pages.
-- The hero is `hero_figure` at the end of `figures.jl`: the densities of the six showcase models by
-  `FFTDensityInverter`, as ridges (no volatility surface: that is FinancialCalibrator's hero). The sidebar groups the
-  pages into Guides, Theory and Reference. `index.md` is the landing page; its GPU section is the target of `[GPU](@ref)` in
-  `ad.md` and `methods.md`.
-- `ad.md`, "Choosing a back-end": the tables printed by `benchmark/ad.jl` and `benchmark/ad_gpu.jl` (#61).
-- Markdown tables need `|:--|` columns.
-- `spectral.md` (Theory, #49): the Dual Spectral Theorem, `Taylor1` through `LewisMethod`; its `@example spectral` blocks check the identities of `d`, `r`, `S0` at build time (the same as `test/spectral_test.jl`) and link the VibratoMonteCarlo.jl page `spectral/` by its anchors (`#dual-spectral-theorem`, `#The-general-dual-theorem`, ...): keep them in step when either page changes.
-- `error_control.md` (Theory): the mathematics of the tolerances, for a reader who wants the bounds and the proofs: notation and error budget, the Chernoff ends, the tail
-  of a frequency integral, then one section a method, the plans, the rounding, a table of what is proved and what is estimated, and the measured errors. A rule that changes in
-  `src` changes there too, with its row in that table; a bound without a proof is called an estimate.
-- The logo and favicon live in `etc/` (drawn by `etc/logo.jl`).
-- Derived formulas are generated with Symbolics at build time (`docs/formulas.jl`, a module `DocumentationFormulas` of
-  its own in `make.jl`, called by `@eval` blocks), from the package's own functions, and each is checked numerically
-  against the package before it is shown (as in VibratoMonteCarlo.jl): no derived formula is typed by hand.
+## The reader
+
+A quant or a Julia programmer who prices European options in a model with jumps or with a volatility that moves. They want a price that they can trust, and do not have to know what a characteristic function is.
+
+What the package does and similar ones do not, in the order the home page shows it, each with code and its result:
+
+1. The reader gives an error, and the package chooses the rest, in every model.
+2. It takes the same call as a simulation of FinancialMonteCarlo.
+3. The Greeks have no noise, also those of a binary option.
+4. The density of the return, in models where no formula exists.
+
+## The pages
+
+One job for each page ([Diataxis](https://diataxis.fr)): how-to guides, explanations, a reference. `make.jl` has their order.
+
+| Page | The question it answers |
+|:--|:--|
+| `index.md` | What is it, and is it for me? |
+| `methods.md` | Which method, and what does its tolerance mean? |
+| `models.md` | Which model, and how do I add mine? |
+| `payoffs.md` | How do I price many strikes or maturities? |
+| `ad.md` | Which differentiation package, and when are the derivatives wrong? |
+| `plans.md` | How do I price the same options many times? |
+| `densities.md` | How do I get the density? |
+| `gpu.md` | How do I use a GPU or another number type? |
+| `exponents.md`, `error_control.md`, `truncation_range.md`, `smile_series.md`, `spectral.md` | Why is it right? All the mathematics, with its proofs |
+| `api.md`, `references.md` | Reference |
+
+- An address never disappears: `make.jl` leads the old `calibration/` to FinancialCalibrator.jl. FinancialMonteCarlo.jl links to `models/#Martingale-correction`, and VibratoMonteCarlo.jl and the personal website to `spectral/`: keep them.
+- `spectral.md` links to VibratoMonteCarlo.jl's page `spectral/` by its anchors: keep them in step when either page changes.
+
+## Rules for the content and the look
+
+They are those of FinancialCalibrator.jl, in its `references/docs_design.md`: the answer first, plain English, no internal names nor issue numbers, a table only for a lookup with two or three columns, one picture on the home page. For this package:
+
+- An example calls a method with a tolerance, `CosMethod(1e-6)`. A fixed size is for a reference, and in "Give the size yourself".
+- Say "an error below 1e-6", and where it is an estimate. A limit that changes a result is in `methods.md` or in "When are the derivatives wrong?" of `ad.md`.
+- A rule of the tolerances that changes in `src` changes in `error_control.md` too, with its row in "Proved and estimated". A bound without a proof is called an estimate.
+- A list with a link to a heading of its own page must not have that link as code: `site.css` takes such a list for the index of a reference and sets it in columns.
+
+## How it is built
+
+- Derived formulas are never typed by hand: `docs/formulas.jl` generates them with Symbolics from `characteristic_exponent_i`, and checks each one numerically.
+- `figures.jl` draws the picture of the home page (an SVG written by hand, from the variables of its `@example` block) and the charts, each in a light and a dark variant. Plots exports a `density` too: write `FinancialFFT.density` there.
+- The measured times are in `src/assets/measurements.toml`, with the machine, the version and the date. They come from `benchmark/ad.jl`: run it on an idle machine, edit the file, and the chart follows.
+- The `julia` blocks of `ad.md` and `gpu.md` are run by hand, because their packages are not in `docs/Project.toml`.
+- `style.css`, `site.css`, `home.css`, `figures.css`, `theme.js` and `page.js` are identical in the docs of all the rcalxrc08 packages: edit them together.
+- The logo is drawn by `etc/logo.jl`; `make.jl` copies it and the favicon from `etc/`.
+- Local preview: `CI=true julia --project=docs docs/make.jl`, three minutes, then serve `docs/build` over HTTP. `DeployPage.yml` publishes the site from Actions.

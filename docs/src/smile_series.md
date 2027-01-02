@@ -1,19 +1,6 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> One recurrence per strike</p>
-```
-
 # Series of a smile
 
-`CosMethod` and `LewisMethod` price each strike of a smile as a sum of a few hundred to a few thousand terms of the
-form ``c_k \cos(k \theta + \varphi)``. The coefficients ``c_k`` come from the characteristic function and are shared by
-every strike; only ``\theta`` and ``\varphi`` change from strike to strike. On the CPU the package does not evaluate one
-cosine per term. It sums the series with the recurrence of Clenshaw (1955), which needs one `sincos` per strike and one
-multiply-add per term.
-
-```@raw html
-</div>
-```
+`CosMethod` and `LewisMethod` price each strike as a sum of many terms ``c_k \cos(k \theta + \varphi)``. All the strikes share the ``c_k``, and the package computes no cosine for each term. This page shows how, and why a smile costs little more than one option.
 
 ## The recurrence
 
@@ -53,8 +40,7 @@ level of rounding.
 Each step of the recurrence needs the result of the step before, so one strike leaves
 most of the processor idle while it waits. The package runs four strikes in the same loop, and eight points for the
 real series of [`CosDensityMethod`](@ref). The recurrences are independent, so the processor overlaps them (Fog,
-*Instruction tables*). A whole calibration loss gets 18-25% faster. Four strikes per loop was the fastest choice on every
-processor measured: Intel with AVX2 and with AVX-512, and Arm.
+*Instruction tables*).
 
 ## Derivatives of the sum
 
@@ -63,10 +49,7 @@ by step.
 
 With ForwardDiff, ``\theta`` itself can carry derivatives: the range of `CosMethod` depends on the model parameters. The
 derivative of the sum with respect to ``\theta`` is a series of the same kind, with coefficients ``i k c_k``. So the
-package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``. The gradient
-of a Heston smile in three parameters gets 1.5 times faster on Julia 1.12, and 2.4 times on Julia 1.13. The gain is
-larger on 1.13 because its compiler handles recurrences on dual numbers of three or four partials badly
-([JuliaLang/julia#65855](https://github.com/JuliaLang/julia/issues/65855)).
+package moves it into the coefficients, and the recurrence always runs with a plain number for ``\theta``.
 
 On the GPU the series stays one broadcast over terms and strikes.
 

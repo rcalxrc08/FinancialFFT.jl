@@ -1,22 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> Where the density ends</p>
-```
-
 # Truncation range
 
-`CosMethod`, `CosDensityMethod` and `FFTDensityInverter` work on a finite interval `[a, b]` of the log-return
-``X = \log(S_T / S_0)``: the cosine expansion and the FFT grid represent the density there and take it as zero outside.
-The interval must hold all but a negligible probability, or the prices lose the mass left outside, and it should be no
-wider than that, since the number of terms (or grid points) needed for an accuracy grows with its width. The usual rule
-of the COS method, ``c_1 \pm L \sqrt{c_2 + \sqrt{c_4}}`` from the cumulants with ``L = 10`` (Fang and Oosterlee, 2008),
-is a heuristic: it does not bound the mass outside, it is symmetric even for skewed models, and `L` needs tuning for
-heavy tails. The package computes the range from the characteristic function instead, with a Chernoff bound on each
-tail, so these methods have no range parameter.
+`CosMethod` and the two density methods work on an interval `[a, b]` of the log-return ``X = \log(S_T / S_0)``, and take the density as zero outside. This page says how the package finds the interval from the model, with a bound on what it leaves out.
 
-```@raw html
-</div>
-```
+If the interval is too short, the prices lose what is outside. If it is too wide, more terms are needed for the same error. The usual rule, ``c_1 \pm L \sqrt{c_2 + \sqrt{c_4}}`` from the cumulants with ``L = 10`` (Fang and Oosterlee, 2008), does not bound what is outside, is symmetric also for skewed models, and needs another `L` for heavy tails. A Chernoff bound on each tail has none of these limits, so these methods have no parameter for the range.
 
 ## Chernoff bounds
 
@@ -28,7 +14,7 @@ P(X - m \geq t) \leq E\left[e^{s (X - m)}\right] e^{-s t} = e^{\kappa(s) - s t},
 
 where ``m`` is the drift of the log-return and ``\kappa(s) = \log E[e^{s (X - m)}]`` its cumulant generating function,
 the characteristic exponent at an imaginary argument (`characteristic_exponent_i(s, process, T)`, see
-[Adding a model](@ref)). Setting the bound equal to a tolerance ``\varepsilon``, the probability beyond
+[Add a model](models.md#Add-a-model)). Setting the bound equal to a tolerance ``\varepsilon``, the probability beyond
 
 ```math
 t(s) = \frac{\kappa(s) - \log \varepsilon}{s}
@@ -70,7 +56,7 @@ derivatives weight the tail with the scores, so that the second derivative in ``
 ``2500 \varepsilon``. `CosMethod` differentiates its range: the optimum ``s^*`` of each tail is a constant and the end
 ``t(s^*)`` follows the parameters, which is the exact derivative of the bound since ``t'(s^*) = 0``. With a constant
 range the derivatives would be those of a series whose range does not follow the parameters: once the series has not
-converged, they are not the derivatives of the price (#64). The densities keep a constant range.
+converged, they are not the derivatives of the price. The densities keep a constant range.
 
 ## Finding the minimum
 
@@ -89,6 +75,5 @@ root without reaching the moment bound, and solves ``g(s) = L`` with Brent's met
 
 The minimum is flat: an error ``\delta`` in ``s`` changes ``t`` by ``O(\delta^2)``, so ``s`` to a relative
 ``\sqrt{\epsilon}`` gives the ends of the range to about the machine epsilon, and since every ``s`` gives a valid bound,
-an inexact search can only widen the range, never narrow it. Both tails take 4 to 26 evaluations of the characteristic
-exponent, a few microseconds, against about 110 for a bisection. The tolerance of the
-[Carr-Madan methods](methods.md#Carr-Madan-methods) uses the same search for its aliasing bound.
+an inexact search can only widen the range, never narrow it. The tolerance of the
+[Carr–Madan methods](error_control.md#FFT-and-the-sum-at-the-strikes) uses the same search for its aliasing bound.
